@@ -7,6 +7,7 @@ import { useProgress, useLazyNumber } from '../progress';
 import { loadQuestData, useOpenTaskIds, QuestData, QuestTask, Gunsmith } from '../questdata';
 import { signIn } from '../auth';
 import PageHeader from '../components/PageHeader';
+import TeamPlan from '../components/TeamPlan';
 
 
 const OBJ_ICON: Record<string, string> = {
@@ -55,6 +56,7 @@ export default function Overview() {
           <input className="search level-input" type="number" min={1} max={79} placeholder="любой" disabled={!progress.canEdit} {...levelInput} />
         </label>
       } />
+      {data && <TeamPlan mode={mode} progress={progress} data={data} openIds={openIds} goMap={goMap} />}
       <p className="muted small ov-note">Задания, открытые у торговцев по вашему уровню и квестам. Лояльность и фракция — на странице <a className="link" href="#/quests">Квесты</a>.</p>
       {noMarks && !progress.loading && !progress.loadError && (
         <div className="alert info ov-line">
@@ -137,11 +139,14 @@ function calcMapRows(data: QuestData, current: QuestTask[]): MapRow[] {
 }
 
 // ---------- Приоритет карт ----------
+// Топ-3 уже в «Куда идти», поэтому полный список свёрнут: на телефоне закрыт, на ПК открыт
+const wide = () => !window.matchMedia?.('(max-width: 640px)').matches;
 function MapPriority({ rows }: { rows: MapRow[] }) {
   const max = Math.max(1, ...rows.map((r) => r.tasks));
+  const [open] = useState(wide);
   return (
-    <div className="card ov-block">
-      <h3>Приоритет карт</h3>
+    <details className="card ov-block ov-allmaps" open={open}>
+      <summary><b>Все карты по заданиям</b> <span className="muted small">· {rows.length}</span></summary>
       <p className="muted small">Где больше всего ваших текущих заданий.</p>
       {rows.length === 0 && <div className="muted small">Нет заданий, привязанных к картам.</div>}
       {rows.map((r, i) => (
@@ -153,7 +158,7 @@ function MapPriority({ rows }: { rows: MapRow[] }) {
         </a>
       ))}
       {rows.length > 0 && <p className="muted small">Нажмите на карту — откроется схема с точками заданий.</p>}
-    </div>
+    </details>
   );
 }
 
