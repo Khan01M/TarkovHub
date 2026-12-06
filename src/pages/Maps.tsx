@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData, State, safeUrl } from '../ui';
 import { loadMaps, getGameMode } from '../api';
 import { useProgress } from '../progress';
@@ -17,11 +17,15 @@ const FACTION: Record<string, { label: string; color: string; hint: string }> = 
   shared: { label: 'Общий', color: '#4fa3d9', hint: 'Для ЧВК и Дикого. Часто с условием: заплатить, снять рюкзак, включить рубильник' },
 };
 
+// Та же ширина, что в styles.css (@media max-width: 860px): там карта и список — в одну колонку
+const ONE_COLUMN = '(max-width: 860px)';
+
 type View = { rot: number; flip: boolean };
 const loadView = (id: string): View => { try { return JSON.parse(localStorage.getItem('view:' + id) || '') || { rot: 0, flip: false }; } catch { return { rot: 0, flip: false }; } };
 
 export default function Maps() {
-  const { data, error, loading } = useData(loadMaps);
+  const { data, error, loading, reload } = useData(loadMaps);
+  const mapRef = useRef<HTMLDivElement>(null);
   const maps = useMemo(() => (data?.maps || []).filter((m: any) => m.name).sort((a: any, b: any) => a.name.localeCompare(b.name, 'ru')), [data]);
   const [sel, setSel] = useState<string>(() => { try { return localStorage.getItem('map') || ''; } catch { return ''; } });
   // Переход из «Обзора»: карта выбрана по id
@@ -77,6 +81,8 @@ export default function Maps() {
   const chooseTask = (id: string | null, fromList: boolean) => {
     setSelTask(id);
     if (id && fromList) setFocus({ n: Date.now(), pts: questPoints.filter((p) => p.taskId === id).map((p) => [p.x, p.z]) });
+    // В одну колонку карта выше списка: прокручиваем к ней, иначе выбор квеста не виден
+    if (id && fromList && window.matchMedia?.(ONE_COLUMN).matches) mapRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     if (id && !fromList) setTimeout(() => document.getElementById('mq-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   };
   const [track, setTrack] = useState<Pos[]>([]);
@@ -107,14 +113,14 @@ export default function Maps() {
     <section className="ref-page">
       <h1>Карты локаций</h1>
       <p className="lead">Выходы, точки квестов и боссы. Перед рейдом найдите свои выходы — цвет точки показывает, кому они доступны.</p>
-      <State loading={loading} error={error} />
+      <State loading={loading} error={error} onRetry={reload} />
       {map && (
         <>
           <div className="chips" role="group" aria-label="Выбор карты">
             {maps.map((m: any) => <button key={m.id} className={m.id === map.id ? 'chip on' : 'chip'} onClick={() => pick(m.normalizedName)}>{m.name}</button>)}
           </div>
           <div className="map-layout">
-            <div className="card">
+            <div className="card map-main" ref={mapRef}>
               {hasMapImage(map.normalizedName)
                 ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} />
                 : <MapCanvas map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} />}
@@ -360,8 +366,7 @@ function MapQuestList({ quests, data, selected, onSelect, scope, setScope, done,
         </div>
       </div>
       <p className="muted small">Нажмите на квест — карта покажет его точки. Нажмите на булавку на карте — откроется квест здесь.</p>
-      {waiting && <State loading={wait.loading} error={wait.error} />}
-      {waiting && !wait.loading && wait.retry && <button className="btn small" onClick={wait.retry}>Повторить</button>}
+      {waiting && <State loading={wait.loading} error={wait.error} onRetry={wait.retry} />}
       {quests.length === 0 && !waiting && <div className="muted small">{scope === 'current' ? 'Текущих квестов с точками на этой карте нет. Переключитесь на «Все».' : 'Квестов с точками на этой карте нет.'}</div>}
       <div className="mq-list">
         {quests.map(({ task, objs }) => {

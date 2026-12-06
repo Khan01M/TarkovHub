@@ -17,8 +17,10 @@ h4 { font-size: 13px; margin: 12px 0 4px; color: var(--accent); text-transform: 
 .muted { color: var(--muted); } .small { font-size: 13px; }
 .lead { color: var(--muted); margin: 0 0 14px; max-width: 760px; }
 
-.app { min-height: 100vh; display: flex; flex-direction: column; }
-.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 18px;
+/* --topbar-h — высота верхней панели вместе с вырезом экрана: по ней отступают липкие заголовки и подсказки.
+   Задаётся на .app, чтобы её видели и шапка, и содержимое страниц; шапка не ниже этой высоты. */
+.app { min-height: 100vh; display: flex; flex-direction: column; --topbar-h: calc(max(10px, env(safe-area-inset-top, 0px)) + 46px); }
+.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 18px; min-height: var(--topbar-h);
   padding: 10px 20px; padding-top: max(10px, env(safe-area-inset-top));
   background: var(--topbar); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--accent); white-space: nowrap; }
@@ -78,7 +80,8 @@ h4 { font-size: 13px; margin: 12px 0 4px; color: var(--accent); text-transform: 
 kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
 
 .state { padding: 24px; text-align: center; color: var(--muted); }
-.state.error { color: var(--bad); }
+.state.error { color: var(--bad); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.state-retry.btn { margin-top: 6px; min-height: 40px; padding: 8px 22px; }
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; vertical-align: -2px; margin-right: 6px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -109,6 +112,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-
 .quest ol { margin: 0 0 6px; padding-left: 20px; }
 
 .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
+.map-main { scroll-margin-top: calc(var(--topbar-h) + 8px); }
 .side { display: flex; flex-direction: column; gap: 12px; }
 .map-wrap { position: relative; }
 .map-svg { width: 100%; height: auto; background: var(--sunken); border-radius: 8px; display: block; }
@@ -125,19 +129,19 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .guide { max-width: 760px; } .guide h1 { margin-top: 10px; }
 .guide p, .guide li { font-size: 16px; line-height: 1.65; }
 .tip { background: var(--info-bg); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 6px; margin: 14px 0; }
-.guide-card, .section-card { display: flex; flex-direction: column; gap: 6px; }
-.big-icon { font-size: 26px; color: var(--accent); }
+.guide-card { display: flex; flex-direction: column; gap: 6px; }
 
 @media (max-width: 860px) {
   .map-layout { grid-template-columns: 1fr; }
   .nav { display: none; }
   .topbar { padding: 10px 14px; justify-content: space-between; }
+  .app { --topbar-h: calc(max(10px, env(safe-area-inset-top, 0px)) + 49px); }
   .content { padding: 14px 12px 30px; }
   .tabbar { display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: var(--topbar);
     border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-  .tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 0; font-size: 10px; color: var(--muted); }
+  .tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 0; font-size: 12px; color: var(--muted); }
   .tabbar a.active { color: var(--accent); }
-  .tabbar .ti { font-size: 18px; line-height: 1.2; }
+  .tabbar .ti { display: grid; place-items: center; width: 48px; height: 28px; border-radius: 99px; margin-bottom: 2px; transition: background-color .15s; }
   .grid2 { grid-template-columns: 1fr; }
   .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .chip { white-space: nowrap; }
@@ -147,10 +151,9 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 
 /* Квесты по уровням лояльности */
 .ll-group { margin: 18px 0 8px; }
-.ll-head { display: flex; align-items: center; gap: 10px; padding: 6px 2px 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px; position: sticky; top: 52px; background: var(--bg); z-index: 2; }
+.ll-head { display: flex; align-items: center; gap: 10px; padding: 6px 2px 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px; position: sticky; top: var(--topbar-h); background: var(--bg); z-index: 2; }
 .ll-num { font-weight: 800; font-size: 15px; color: var(--on-accent); background: var(--accent); border-radius: 6px; padding: 2px 9px; }
 .badge.ll { background: #2a2420; color: #e0a36a; }
-@media (max-width: 860px) { .ll-head { top: 50px; } }
 
 /* Промокоды */
 .howto { margin-bottom: 12px; } .howto summary { cursor: pointer; } .howto ol { margin: 10px 0 6px; padding-left: 20px; }
@@ -176,7 +179,7 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 @media (max-width: 860px) { .auth-name { display: none; } }
 
 /* Здоровье боссов: 3D и схемы */
-.boss-viewer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 14px; scroll-margin-top: 70px; }
+.boss-viewer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 14px; scroll-margin-top: calc(var(--topbar-h) + 12px); }
 .boss3d { position: relative; height: 420px; border-radius: 10px; overflow: hidden;
   background: radial-gradient(ellipse at 50% 70%, #262b29 0%, #121514 70%); touch-action: pan-y; }
 .boss3d-canvas { width: 100% !important; height: 100% !important; display: block; cursor: grab; }
@@ -566,7 +569,8 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .nav-more-item:hover { background: var(--panel2); }
 .nav-more-item.on { background: var(--panel2); box-shadow: inset 3px 0 0 var(--accent); }
 .nav-more-item .grow { display: flex; flex-direction: column; }
-.nav-more-ico { width: 24px; text-align: center; font-size: 18px; color: var(--accent); }
+.nav-more-ico { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border-radius: 9px; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .nav-more-cap { padding: 4px 10px 2px; }
 .nav-more-tab { display: none; }
 .nav-wide { display: none; }
@@ -583,7 +587,7 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 @media (max-width: 1360px) { .auth-name { display: none; } }
 
 /* Подсказка после смены режима PvP/PvE */
-.nav-toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 40; max-width: calc(100% - 24px);
+.nav-toast { position: fixed; top: calc(var(--topbar-h) + 8px); left: 50%; transform: translateX(-50%); z-index: 40; max-width: calc(100% - 24px);
   background: var(--panel2); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 14px; font-size: 14px;
   box-shadow: 0 10px 30px rgba(0,0,0,.45); transition: opacity .2s; }
 /* Пустой контейнер подсказки не виден и не мешает кликам, но остаётся в дереве доступности */
@@ -602,24 +606,41 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .nav-steps li.done::before { content: '✓'; background: var(--ok); }
 .nav-steps .btn.small { margin: 8px 0 0; }
 .link.nav-inline { margin-top: 0; display: inline; }
-.nav-group h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+/* Группа разделов: заголовок, под ним пояснение; карточки — плитка с иконкой слева */
+.nav-group { margin-top: 26px; }
+.nav-group h2 { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; font-size: 18px; }
 .nav-group-sub { font-weight: 400; }
+.nav-cards { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.section-card { display: flex; align-items: flex-start; gap: 12px; padding: 14px; min-height: 92px; transition: border-color .15s, background-color .15s; }
+.section-card .title { font-size: 16px; line-height: 1.3; }
+.section-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.big-icon { width: 42px; height: 42px; flex-shrink: 0; display: grid; place-items: center; border-radius: 11px; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent); transition: background-color .15s; }
+a.section-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+a.section-card:hover .big-icon { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+a.section-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.section-card .tm-home { margin-top: 4px; }
+.nav-loot .row-main { min-height: 40px; }
 .nav-hint { margin: 0 0 12px; }
 .nav-hint .btn.small { display: inline-block; }
 
 @media (max-width: 860px) {
   .nav-more-top { display: none; }
-  /* Нижняя панель: крупнее зона касания, подписи читаемее, активная вкладка с полоской сверху */
-  .tabbar a, .nav-more-tab .nav-more-btn { min-height: 54px; justify-content: center; font-size: 11px; position: relative; }
-  .tabbar a.active::before, .nav-more-tab .nav-more-btn.active::before { content: ''; position: absolute; top: 0; left: 22%; right: 22%; height: 2px;
-    background: var(--accent); border-radius: 0 0 2px 2px; }
+  /* Нижняя панель: крупнее зона касания, подписи 12 px; активная вкладка — цвет акцента, подложка под иконкой, жирная подпись */
+  .tabbar a, .nav-more-tab .nav-more-btn { min-height: 58px; justify-content: center; font-size: 12px; line-height: 1.25; position: relative; }
+  .tabbar a.active .ti, .nav-more-tab .nav-more-btn.active .ti { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  .tabbar a.active > span:last-child, .nav-more-tab .nav-more-btn.active > span:last-child { font-weight: 600; }
+  .hero { padding: 18px 16px; margin-bottom: 14px; } .hero h1 { font-size: 23px; margin-top: 0; }
+  .nav-group { margin-top: 22px; }
+  .nav-cards { gap: 8px; }
+  .section-card { min-height: 0; padding: 12px; }
   .nav-more-tab { display: flex; flex: 1; position: static; }
   .nav-more-tab .nav-more-btn { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 0; min-width: 0; }
   .nav-more-tab .nav-more-btn > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .nav-more-tab .nav-more-btn.active { color: var(--accent); }
   .nav-more-tab .nav-more-btn:hover { background: none; }
   .nav-more-backdrop { position: fixed; inset: 0; z-index: -1; background: rgba(0,0,0,.5); }
-  .nav-more-tab .nav-more-menu { position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(62px + env(safe-area-inset-bottom)); min-width: 0;
+  .nav-more-tab .nav-more-menu { position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); min-width: 0;
     max-height: calc(100vh - 140px); overflow-y: auto; }
   .tabbar .nav-more-item { flex: none; flex-direction: row; align-items: center; justify-content: flex-start; padding: 10px; min-height: 52px;
     font-size: 14px; color: var(--text); }
@@ -630,7 +651,7 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
   .theme-btn { width: 36px; height: 36px; }
   .auth-btn.btn.small { min-height: 36px; padding: 6px 12px; }
   .nav-logout { padding: 8px 4px; }
-  .nav-toast { top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); left: 12px; right: 12px; transform: none; max-width: none; text-align: center; }
+  .nav-toast { top: auto; bottom: calc(70px + env(safe-area-inset-bottom)); left: 12px; right: 12px; transform: none; max-width: none; text-align: center; }
 }
 @media (max-width: 365px) { .nav-brand-text { display: none; } }
 /* Плашка «нет доступа»/«ошибка» у аватара не помещается рядом с названием сайта */
@@ -638,7 +659,7 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 
 /* ===== ux-progress ===== */
 /* Квесты, Убежище, Терминал: подсказки новичку, «Где я сейчас», размеры касания на телефоне */
-.pg-anchor { scroll-margin-top: 72px; }
+.pg-anchor { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 .pg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pg-note { margin: 0 0 10px; }
 .pg-howto ol { margin: 8px 0 4px; } .pg-howto li + li { margin-top: 6px; }

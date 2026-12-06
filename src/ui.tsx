@@ -1,9 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+// «Повторить» перезапускает все загрузки useData, которые сейчас с ошибкой (и onRetry, если он передан):
+// упасть могли сразу несколько загрузок, а кнопка работает и там, где страница не передаёт onRetry в State.
+const failed = new Set<() => void>();
+export function onRetryAll(f: () => void) { failed.add(f); return () => { failed.delete(f); }; }
+export function retryAll() { [...failed].forEach((f) => f()); }
 
 export function useData<T = any>(loader: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  // Повторный вызов загрузчика; ответ прошлой попытки отбрасывается через alive
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
   useEffect(() => {
     let alive = true;
     setLoading(true); setError(null);
@@ -13,16 +22,18 @@ export function useData<T = any>(loader: () => Promise<T>, deps: unknown[] = [])
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return { data, error, loading };
+  }, [...deps, attempt]);
+  useEffect(() => (error ? onRetryAll(reload) : undefined), [error, reload]);
+  return { data, error, loading, reload };
 }
 
-export function State({ loading, error }: { loading: boolean; error: string | null }) {
-  if (loading) return <div className="state"><span className="spinner" /> Загружаю данные…</div>;
+export function State({ loading, error, onRetry }: { loading: boolean; error: string | null; onRetry?: () => void }) {
+  if (loading) return <div className="state" role="status"><span className="spinner" aria-hidden="true" /> Загружаю данные…</div>;
   if (error) return (
-    <div className="state error">
-      Не удалось получить данные: {error}
+    <div className="state error" role="alert">
+      <div>Не удалось получить данные: {error}</div>
       <div className="muted">Проверьте интернет. Данные берутся с открытого API tarkov.dev (json.tarkov.dev).</div>
+      <button className="btn state-retry" onClick={() => { onRetry?.(); retryAll(); }}>Повторить</button>
     </div>
   );
   return null;

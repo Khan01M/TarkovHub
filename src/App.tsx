@@ -14,21 +14,22 @@ import Terminal from './pages/Terminal';
 import ErrorBoundary from './components/ErrorBoundary';
 import { useAuth, signIn, signOut } from './auth';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
+import { Icon, IconName } from './icons';
 
 // top — в верхнем меню на компьютере, tab — в нижней панели на телефоне; остальное — в «Ещё»
-type Route = { id: string; label: string; short?: string; icon: string; hint: string; el: () => JSX.Element; top?: boolean; tab?: boolean };
+type Route = { id: string; label: string; short?: string; icon: IconName; hint: string; el: () => JSX.Element; top?: boolean; tab?: boolean };
 const ROUTES: Route[] = [
-  { id: 'home', label: 'Главная', icon: '⌂', hint: 'С чего начать и все разделы', el: Home, top: true, tab: true },
-  { id: 'overview', label: 'Обзор', icon: '◉', hint: 'Мои текущие задания и что взять в рейд', el: Overview, top: true, tab: true },
-  { id: 'quests', label: 'Квесты', icon: '✓', hint: 'Задания торговцев, отметки выполненного', el: Quests, top: true, tab: true },
-  { id: 'maps', label: 'Карты', icon: '◈', hint: 'Выходы, спавны, точки заданий', el: Maps, top: true, tab: true },
-  { id: 'market', label: 'Барахолка', short: 'Цены', icon: '₽', hint: 'Цены и кому выгоднее продать', el: Market, top: true, tab: true },
-  { id: 'weapons', label: 'Оружие', icon: '⌖', hint: 'Стволы и пробитие патронов', el: Weapons, top: true },
-  { id: 'bosses', label: 'Боссы', icon: '☠', hint: 'Где появляются и с какой охраной', el: Bosses, top: true },
-  { id: 'hideout', label: 'Убежище', icon: '▣', hint: 'Что нужно для улучшений', el: Hideout, top: true },
-  { id: 'terminal', label: 'Терминал', icon: '⚑', hint: 'Финал сюжета: готовность команды', el: Terminal },
-  { id: 'promo', label: 'Промокоды', icon: '★', hint: 'Рабочие коды на снаряжение', el: Promo },
-  { id: 'guides', label: 'Гайды', icon: '☰', hint: 'Механики, заработок, лечение', el: Guides },
+  { id: 'home', label: 'Главная', icon: 'home', hint: 'С чего начать и все разделы', el: Home, top: true, tab: true },
+  { id: 'overview', label: 'Обзор', icon: 'overview', hint: 'Мои текущие задания и что взять в рейд', el: Overview, top: true, tab: true },
+  { id: 'quests', label: 'Квесты', icon: 'quests', hint: 'Задания торговцев, отметки выполненного', el: Quests, top: true, tab: true },
+  { id: 'maps', label: 'Карты', icon: 'maps', hint: 'Выходы, спавны, точки заданий', el: Maps, top: true, tab: true },
+  { id: 'market', label: 'Барахолка', short: 'Цены', icon: 'market', hint: 'Цены и кому выгоднее продать', el: Market, top: true, tab: true },
+  { id: 'weapons', label: 'Оружие', icon: 'weapons', hint: 'Стволы и пробитие патронов', el: Weapons, top: true },
+  { id: 'bosses', label: 'Боссы', icon: 'bosses', hint: 'Где появляются и с какой охраной', el: Bosses, top: true },
+  { id: 'hideout', label: 'Убежище', icon: 'hideout', hint: 'Что нужно для улучшений', el: Hideout, top: true },
+  { id: 'terminal', label: 'Терминал', icon: 'terminal', hint: 'Финал сюжета: готовность команды', el: Terminal },
+  { id: 'promo', label: 'Промокоды', icon: 'promo', hint: 'Рабочие коды на снаряжение', el: Promo },
+  { id: 'guides', label: 'Гайды', icon: 'guides', hint: 'Механики, заработок, лечение', el: Guides },
 ];
 const MODE_NAME: Record<GameMode, string> = { regular: 'PvP', pve: 'PvE' };
 
@@ -92,7 +93,7 @@ export default function App() {
       <nav className="tabbar" aria-label="Разделы">
         {ROUTES.filter((r) => r.tab).map((r) => (
           <a key={r.id} href={`#/${r.id}`} className={r.id === current.id ? 'active' : ''} aria-current={r.id === current.id ? 'page' : undefined}>
-            <span className="ti" aria-hidden="true">{r.icon}</span><span>{r.short || r.label}</span>
+            <span className="ti"><Icon name={r.icon} size={22} /></span><span>{r.short || r.label}</span>
           </a>
         ))}
         <MoreMenu variant="tab" current={current.id} />
@@ -122,7 +123,7 @@ function MoreMenu({ variant, current }: { variant: 'top' | 'tab'; current: strin
   const link = (r: Route) => (
     <a key={r.id} href={`#/${r.id}`} className={`nav-more-item${r.id === current ? ' on' : ''}`} aria-current={r.id === current ? 'page' : undefined}
       onClick={() => setOpen(false)}>
-      <span className="nav-more-ico" aria-hidden="true">{r.icon}</span>
+      <span className="nav-more-ico"><Icon name={r.icon} size={20} /></span>
       <span className="grow"><b>{r.label}</b><span className="muted small">{r.hint}</span></span>
     </a>
   );
@@ -131,7 +132,7 @@ function MoreMenu({ variant, current }: { variant: 'top' | 'tab'; current: strin
       <button className={`nav-more-btn${inside ? ' active' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}
         aria-label={`Ещё разделы${inside ? `, открыт: ${inside.label}` : ''}`}>
         {variant === 'tab'
-          ? <><span className="ti" aria-hidden="true">⋯</span><span>{inside ? inside.label : 'Ещё'}</span></>
+          ? <><span className="ti"><Icon name="more" size={22} /></span><span>{inside ? inside.label : 'Ещё'}</span></>
           : <>{inside ? inside.label : 'Ещё'} <span aria-hidden="true">▾</span></>}
       </button>
       {open && (
