@@ -4,6 +4,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import './styles.css';
 import { applyTheme, getTheme } from './theme';
 import { OfflineBar, registerSW } from './pwa';
+import './styles/pages.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

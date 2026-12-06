@@ -1,5 +1,4 @@
 import { Component, lazy, ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
-import BodyMap from '../components/BodyMap';
 import { PARTS, PART_RU, PMC, PMC_TOTAL, hpOf, ratio, colorFor, total } from '../health';
 import { useData, State, Search, norm, Img } from '../ui';
 import { num, rub, loadMaps, loadItems } from '../api';
@@ -192,13 +191,11 @@ function BossList({ bosses, error, loading }: { bosses: any[]; error: string | n
               <div className="row-main">
                 {b.imagePortraitLink ? <img className="portrait" src={b.imagePortraitLink} alt={b.name} loading="lazy" /> : <div className="portrait ph">☠</div>}
                 <div className="grow">
-                  <div className="title">{b.name}</div>
+                  <div className="title">{b.name} <span className="bs-go" aria-hidden="true">→</span></div>
                   {(b.spawns[0] || missingHome(b)) && <div className="small" title="Карта и шанс, что босс будет в рейде">{[missingHome(b) ? `${missingHome(b)} (обычно)` : '', ...b.spawns.slice(0, 3).map((s: any) => `${s.map} ${Math.round(s.chance * 100)}%`)].filter(Boolean).join(' · ')}</div>}
                   <div className="muted small">{[hp > 0 ? `Здоровье: ${num(hp)}` : '', guards > 0 ? `охрана: до ${guards}` : ''].filter(Boolean).join(' · ')}</div>
                 </div>
               </div>
-              {b.health?.length > 0 && <BodyMap health={b.health} />}
-              <span className="link small">Открыть страницу босса →</span>
             </a>
           );
         })}

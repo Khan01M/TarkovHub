@@ -31,8 +31,16 @@ const SOURCES: [string, string][] = [
 ];
 
 /** Пометка «не подтверждено данными игры» */
+/** Компактный значок «⚠»: подпись — при наведении (title) и по нажатию */
 function Unverified({ text = 'по гайдам, проверьте в игре' }: { text?: string }) {
-  return <span className="badge warn tm-unv" title="Сведения из сторонних гайдов, данными игры не подтверждены">⚠ {text}</span>;
+  const [open, setOpen] = useState(false);
+  const full = `${text[0].toUpperCase()}${text.slice(1)}: сведения из сторонних гайдов, данными игры не подтверждены`;
+  return (
+    <button type="button" className={`badge warn tm-unv${open ? ' on' : ''}`} title={full} aria-label={full} aria-expanded={open}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(!open); }}>
+      ⚠{open && <span className="tm-unv-text"> {text}</span>}
+    </button>
+  );
 }
 
 function usePassRule() {
@@ -126,7 +134,7 @@ export default function Terminal() {
       {progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
       {progress.loadError && <div className="alert">Не удалось загрузить прогресс: {progress.loadError}. Пока он не загружен, отметки менять нельзя. <button className="btn small" onClick={progress.reload}>Повторить</button></div>}
 
-      <nav className="chips pg-toc pg-wrap" aria-label="Разделы страницы">
+      <nav className="chips pg-toc tm-toc" aria-label="Разделы страницы">
         {SECTIONS.map(([id, t]) => <button key={id} className="chip" onClick={() => goTo(id)}>{t}</button>)}
       </nav>
 
