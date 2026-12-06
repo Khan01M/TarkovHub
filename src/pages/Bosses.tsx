@@ -4,9 +4,22 @@ import { useData, State, Search, norm, Img } from '../ui';
 import { num, rub, loadMaps, loadItems } from '../api';
 import RefEmpty from '../components/RefEmpty';
 import PageHeader from '../components/PageHeader';
+import { useSession, K, saveScroll, useRestoreScroll } from '../storage';
+import { Icon } from '../icons';
+import { capList } from '../raid';
 
-// three.js тяжёлый — грузим его только на странице босса
+// three.js тяжёлый — грузим его только на странице босса (а на телефоне — только по кнопке)
 const Boss3D = lazy(() => import('../components/Boss3D'));
+const SMALL_SCREEN = '(max-width: 640px), (pointer: coarse)';
+const SCROLL_ID = 'bosses';
+
+/** Портрет или постер босса; картинка не загрузилась (или её нет) — заглушка с черепом вместо чёрного квадрата */
+function Portrait({ src, alt, big }: { src?: string; alt: string; big?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (src && !failed) return <img className={big ? undefined : 'portrait'} src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />;
+  return <div className={big ? 'portrait ph big r3-portrait-ph' : 'portrait ph r3-portrait-ph'} role="img" aria-label={alt}><Icon name="bosses" size={big ? 64 : 32} /></div>;
+}
 
 // Без сети файл с 3D может не загрузиться (если раньше его не открывали) — тогда падает только этот блок,
 // а остальная страница босса (здоровье, снаряжение, охрана) остаётся
@@ -167,9 +180,11 @@ export default function Bosses() {
 }
 
 function BossList({ bosses, error, loading }: { bosses: any[]; error: string | null; loading: boolean }) {
-  const [q, setQ] = useState('');
+  const [q, setQ] = useSession(K.bosses.q, '');
   const nq = norm(q);
   const list = bosses.filter((b: any) => !nq || norm(b.name).includes(nq) || b.spawns.some((s: any) => norm(s.map).includes(nq)));
+  // Вернулись со страницы босса — на то же место списка (BossPage сам прокручивает себя наверх)
+  useRestoreScroll(SCROLL_ID, !loading && bosses.length > 0);
   return (
     <section className="ref-page">
       <PageHeader route="bosses" sub="Где появляются, с какой охраной и как с ними справиться." />
@@ -187,9 +202,9 @@ function BossList({ bosses, error, loading }: { bosses: any[]; error: string | n
           const hp = total(b.health || []);
           const guards = (b.spawns[0]?.escorts || []).reduce((n: number, e: any) => n + (e.count || 0), 0);
           return (
-            <a key={b.normalizedName} href={`#/bosses/${encodeURIComponent(b.normalizedName)}`} className="card boss boss-link">
+            <a key={b.normalizedName} href={`#/bosses/${encodeURIComponent(b.normalizedName)}`} className="card boss boss-link" onClick={() => saveScroll(SCROLL_ID)}>
               <div className="row-main">
-                {b.imagePortraitLink ? <img className="portrait" src={b.imagePortraitLink} alt={b.name} loading="lazy" /> : <div className="portrait ph">☠</div>}
+                <Portrait src={b.imagePortraitLink} alt={b.name} />
                 <div className="grow">
                   <div className="title">{b.name} <span className="bs-go" aria-hidden="true">→</span></div>
                   {(b.spawns[0] || missingHome(b)) && <div className="small" title="Карта и шанс, что босс будет в рейде">{[missingHome(b) ? `${missingHome(b)} (обычно)` : '', ...b.spawns.slice(0, 3).map((s: any) => `${s.map} ${Math.round(s.chance * 100)}%`)].filter(Boolean).join(' · ')}</div>}
@@ -212,6 +227,8 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
     return m;
   }, [itemsData]);
   useEffect(() => { window.scrollTo(0, 0); }, [b.normalizedName]);
+  // На телефоне three.js не грузим сразу: 3D — по кнопке (решение принимается один раз при открытии страницы)
+  const [show3d, setShow3d] = useState(() => !window.matchMedia?.(SMALL_SCREEN).matches);
 
   // Для 3D: самый частый предмет в слоте, если он встречается хотя бы в четверти наборов
   const gear3d = useMemo(() => (b.gear || [])
@@ -222,6 +239,11 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
   const armor = (b.gear || []).filter((g: any) => !WEAPON_SLOTS.includes(g.slot));
   const tactics = tacticsFor(b.normalizedName);
   const hp = total(b.health || []);
+  // Пилюли заголовка: не больше трёх карт, остальные — «ещё N» (все карты есть в «Где искать»)
+  const mapPills = capList([
+    ...(missingHome(b) ? [`${missingHome(b)} (обычно)`] : []),
+    ...b.spawns.map((s: any) => <>{s.map}: шанс <b>{Math.round(s.chance * 100)}%</b></>),
+  ], 3);
 
   const GearBlock = ({ groups }: { groups: any[] }) => (
     <div className="gear-list">
@@ -244,31 +266,38 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
   );
 
   return (
-    <section className="boss-page">
+    // Порядок блоков на телефоне задаётся в r3-raid.css (order у классов r3-b-*): «Где искать» и тактика — наверх
+    <section className="boss-page r3-boss">
       <PageHeader route="bosses" back={{ href: '#/bosses', label: 'Все боссы' }} title={b.name}
         meta={[
           hp > 0 ? <><b className="accent">{num(hp)} HP</b> · в {(hp / PMC_TOTAL).toFixed(1).replace('.', ',')} раза больше ЧВК</> : null,
-          missingHome(b) ? `${missingHome(b)} (обычно)` : null,
-          ...b.spawns.map((s: any) => <>{s.map}: шанс <b>{Math.round(s.chance * 100)}%</b></>),
+          ...mapPills.shown,
+          mapPills.rest > 0 ? `ещё ${mapPills.rest}` : null,
         ]} />
 
       <div className="boss-hero">
-        <div className="card boss-poster">
-          {b.imagePosterLink ? <img src={b.imagePosterLink} alt={b.name} loading="lazy" /> : <div className="portrait ph big">☠</div>}
+        <div className="card boss-poster r3-b-poster">
+          <Portrait src={b.imagePosterLink} alt={b.name} big />
         </div>
-        <div className="card boss-hero-3d">
-          {b.health?.length > 0 ? (
-            <Boss3DBoundary>
-              <Suspense fallback={<div className="boss3d"><div className="state small"><span className="spinner" /> Загружаю 3D…</div></div>}>
-                <Boss3D name={b.name} health={b.health} gear={gear3d} />
-              </Suspense>
-            </Boss3DBoundary>
-          ) : <div className="state">Данных о здоровье нет</div>}
+        <div className="card boss-hero-3d r3-b-3d">
+          {!(b.health?.length > 0) ? <div className="state">Данных о здоровье нет</div>
+            : show3d ? (
+              <Boss3DBoundary>
+                <Suspense fallback={<div className="boss3d"><div className="state small"><span className="spinner" /> Загружаю 3D…</div></div>}>
+                  <Boss3D name={b.name} health={b.health} gear={gear3d} />
+                </Suspense>
+              </Boss3DBoundary>
+            ) : (
+              <div className="r3-3d-off">
+                <button type="button" className="btn ghost" onClick={() => setShow3d(true)}>Показать 3D</button>
+                <span className="muted small">3D-модель с подписями здоровья. Загружается отдельно — может занять время на мобильной сети.</span>
+              </div>
+            )}
         </div>
       </div>
 
       {b.health?.length > 0 && (
-        <div className="card">
+        <div className="card r3-b-hp">
           <h3>Здоровье по частям тела</h3>
           <p className="muted small">Полная полоса — самый живучий босс по этой части тела.</p>
           <div className="hp-bars">
@@ -299,37 +328,41 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
       )}
 
       <div className="boss-cols">
-        <div className="card">
+        <div className="card r3-b-weapons">
           <h3>Вооружение</h3>
           {weapons.length ? <GearBlock groups={weapons} /> : <div className="muted small">Нет данных</div>}
         </div>
-        <div className="card">
+        <div className="card r3-b-armor">
           <h3>Броня и снаряжение</h3>
           {armor.length ? <GearBlock groups={armor} /> : <div className="muted small">Нет данных</div>}
         </div>
       </div>
-      <p className="muted small">Процент — в какой доле наборов снаряжения босса встречается предмет. Набор выбирается случайно при появлении.</p>
+      <p className="muted small r3-b-gearnote">Процент — в какой доле наборов снаряжения босса встречается предмет. Набор выбирается случайно при появлении.</p>
 
       <div className="boss-cols">
-        <div className="card">
-          <h3>Тактика боя</h3>
-          {b.note && <p className="note">{b.note}</p>}
-          {tactics ? <ul className="tactics">{tactics.map((t, i) => <li key={i}>{t}</li>)}</ul> : !b.note && <div className="muted small">Советов пока нет.</div>}
-          <h4>Где искать</h4>
-          <div className="muted small">Процент — шанс, что босс будет в рейде на этой карте. «Точки» — где именно он появляется.</div>
-          {missingHome(b) && (
-            <div className="alert info small">Постоянное место — <b>{missingHome(b)}</b>. Сейчас tarkov.dev его не показывает: скорее всего, идёт ивент и босса временно заменили. Ниже — карты по текущим данным.</div>
-          )}
-          {b.spawns.map((s: any, i: number) => (
-            <div key={i} className="spawn">
-              <div className="kv"><span>{s.map}</span><b>{Math.round((s.chance || 0) * 100)}%</b></div>
-              <div className="bar"><i style={{ width: `${Math.round((s.chance || 0) * 100)}%` }} /></div>
-              {s.locs.length > 0 && <div className="muted small">Точки: {s.locs.map((l: any) => `${l.name}${l.chance ? ` (${Math.round(l.chance * 100)}%)` : ''}`).join(', ')}</div>}
-              {s.escorts.length > 0 && <div className="muted small">Охрана: {s.escorts.map((e: any) => `${e.name}${e.count ? ` ×${e.count}` : ''}`).join(', ')}</div>}
-            </div>
-          ))}
+        <div className="card r3-b-tac">
+          <div className="r3-b-tactics">
+            <h3>Тактика боя</h3>
+            {b.note && <p className="note">{b.note}</p>}
+            {tactics ? <ul className="tactics">{tactics.map((t, i) => <li key={i}>{t}</li>)}</ul> : !b.note && <div className="muted small">Советов пока нет.</div>}
+          </div>
+          <div className="r3-b-where">
+            <h4>Где искать</h4>
+            <div className="muted small">Процент — шанс, что босс будет в рейде на этой карте. «Точки» — где именно он появляется.</div>
+            {missingHome(b) && (
+              <div className="alert info small">Постоянное место — <b>{missingHome(b)}</b>. Сейчас tarkov.dev его не показывает: скорее всего, идёт ивент и босса временно заменили. Ниже — карты по текущим данным.</div>
+            )}
+            {b.spawns.map((s: any, i: number) => (
+              <div key={i} className="spawn">
+                <div className="kv"><span>{s.map}</span><b>{Math.round((s.chance || 0) * 100)}%</b></div>
+                <div className="bar"><i style={{ width: `${Math.round((s.chance || 0) * 100)}%` }} /></div>
+                {s.locs.length > 0 && <div className="muted small">Точки: {s.locs.map((l: any) => `${l.name}${l.chance ? ` (${Math.round(l.chance * 100)}%)` : ''}`).join(', ')}</div>}
+                {s.escorts.length > 0 && <div className="muted small">Охрана: {s.escorts.map((e: any) => `${e.name}${e.count ? ` ×${e.count}` : ''}`).join(', ')}</div>}
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="card">
+        <div className="card r3-b-loot">
           <h3>Лут</h3>
           {b.loot?.length ? (
             <div className="loot-grid">

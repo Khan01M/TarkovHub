@@ -10,6 +10,7 @@ import MapView, { hasMapImage, type MapMark } from '../components/MapView';
 import { loadTerminalTransits } from '../terminal';
 import { PinMark, QuestPin, TYPE_ICON } from '../components/Pin';
 import PageHeader from '../components/PageHeader';
+import { extractGroups } from '../raid';
 
 
 const FACTION: Record<string, { label: string; color: string; hint: string }> = {
@@ -20,6 +21,8 @@ const FACTION: Record<string, { label: string; color: string; hint: string }> = 
 
 // Та же ширина, что в styles.css (@media max-width: 860px): там карта и список — в одну колонку
 const ONE_COLUMN = '(max-width: 860px)';
+const PHONE = '(max-width: 640px)';
+const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 type View = { rot: number; flip: boolean };
 const loadView = (id: string): View => { try { return JSON.parse(localStorage.getItem('view:' + id) || '') || { rot: 0, flip: false }; } catch { return { rot: 0, flip: false }; } };
@@ -93,13 +96,22 @@ export default function Maps() {
   const marks: MapMark[] = useMemo(() => (term.data || []).filter((t) => t.mapId === map?.id)
     .map((t) => ({ x: t.x, z: t.z, label: t.label, outline: t.outline })), [term.data, map?.id]);
 
+  // В одну колонку карта выше списка: прокручиваем к ней, иначе выбор не виден
+  const toMap = () => { if (window.matchMedia?.(ONE_COLUMN).matches) mapRef.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }); };
   const chooseTask = (id: string | null, fromList: boolean) => {
     setSelTask(id);
     if (id && fromList) setFocus({ n: Date.now(), pts: questPoints.filter((p) => p.taskId === id).map((p) => [p.x, p.z]) });
-    // В одну колонку карта выше списка: прокручиваем к ней, иначе выбор квеста не виден
-    if (id && fromList && window.matchMedia?.(ONE_COLUMN).matches) mapRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (id && fromList) toMap();
     if (id && !fromList) setTimeout(() => document.getElementById('mq-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   };
+  // Чип выхода: включаем его слой (иначе точки не видно) и центрируем карту на нём
+  const focusExtract = (f: string, pt: [number, number]) => {
+    setShow((s) => (s[f as keyof typeof s] ? s : { ...s, [f]: true }));
+    setFocus({ n: Date.now(), pts: [pt] });
+    toMap();
+  };
+  // Описание локации длинное: на телефоне свёрнуто (значение берём один раз — дальше открывает сам пользователь)
+  const [descOpen] = useState(() => !window.matchMedia?.(PHONE).matches);
   const [track, setTrack] = useState<Pos[]>([]);
   const [manual, setManual] = useState('');
   const [hint, setHint] = useState('');
@@ -134,7 +146,26 @@ export default function Maps() {
             {maps.map((m: any) => <button key={m.id} className={m.id === map.id ? 'chip on' : 'chip'} onClick={() => pick(m.normalizedName)}>{m.name}</button>)}
           </div>
           <div className="map-layout">
-            <div className="card map-main" ref={mapRef}>
+            <div className={hasMapImage(map.normalizedName) ? 'card map-main r3-map-sticky' : 'card map-main'} ref={mapRef}>
+              <div className="legend r3-layers" role="group" aria-label="Что показать на карте">
+                <span className="muted small">Выходы:</span>
+                {(['pmc', 'shared', 'scav'] as const).map((f) => (
+                  <button key={f} type="button" className={show[f] ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show[f]}
+                    title={`Выходы: ${FACTION[f].label}. ${FACTION[f].hint}`} onClick={() => setShow((s) => ({ ...s, [f]: !s[f] }))}>
+                    <i style={{ background: FACTION[f].color }} />{FACTION[f].label}
+                  </button>
+                ))}
+                <button type="button" className={show.spawns ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show.spawns}
+                  title="Точки появления: где появляются игроки в начале рейда" onClick={() => setShow((s) => ({ ...s, spawns: !s.spawns }))}>
+                  <i style={{ background: '#888' }} />Появление
+                </button>
+                <button type="button" className={show.quests ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show.quests}
+                  title="Точки заданий: что найти, отметить или заложить" onClick={() => setShow((s) => ({ ...s, quests: !s.quests }))}>
+                  <i className="q-pin" />Квесты <b>{mapQuests.length}</b>
+                </button>
+                {(desktop || track.length > 0) && <span className="r3-layer-static small" title="Последняя отмеченная позиция"><i className="me" /> Вы</span>}
+                {marks.length > 0 && <a className="r3-layer-static small link" href="#/terminal" title="Зона, откуда можно перейти на карту «Терминал»"><i className="tm-mark" /> Терминал</a>}
+              </div>
               {hasMapImage(map.normalizedName)
                 ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} />
                 : <MapCanvas map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} />}
@@ -147,16 +178,6 @@ export default function Maps() {
                   </div>
                 ) : null;
               })()}
-              <div className="legend ref-map-legend">
-                {(['pmc', 'scav', 'shared'] as const).map((f) => (
-                  <label key={f} title={FACTION[f].hint}><input type="checkbox" checked={show[f]} onChange={(e) => setShow({ ...show, [f]: e.target.checked })} />
-                    <i style={{ background: FACTION[f].color }} /> Выходы: {FACTION[f].label}</label>
-                ))}
-                <label title="Где появляются игроки в начале рейда"><input type="checkbox" checked={show.spawns} onChange={(e) => setShow({ ...show, spawns: e.target.checked })} /><i style={{ background: '#888' }} /> Точки появления</label>
-                <label title="Точки заданий: что найти, отметить или заложить"><input type="checkbox" checked={show.quests} onChange={(e) => setShow({ ...show, quests: e.target.checked })} /><i className="q-pin" /> Квесты ({mapQuests.length})</label>
-                {(desktop || track.length > 0) && <label title="Последняя отмеченная позиция"><i className="me" /> Ваша позиция</label>}
-                {marks.length > 0 && <label title="Зона, откуда можно перейти на карту «Терминал»"><i className="tm-mark" /> <a className="link" href="#/terminal">Переход на Терминал</a></label>}
-              </div>
               <details className="ref-legend ref-map-help">
                 <summary>Как читать карту</summary>
                 <ul>
@@ -165,8 +186,7 @@ export default function Maps() {
                   ))}
                   <li>Условия выходов (оплата, рубильник, без рюкзака) — на <a className="ref-boss-link" href={`https://tarkov.dev/map/${encodeURIComponent(map.normalizedName)}`} target="_blank" rel="noreferrer">подробной карте tarkov.dev ↗</a>.</li>
                   <li><i className="q-pin" /> Булавки — точки квестов. Нажмите на булавку, чтобы увидеть, что там нужно сделать.</li>
-                  <li>Если у карты есть этажи и подвалы — они переключаются списком в левом верхнем углу.</li>
-                </ul>
+                  <li>Если у карты есть этажи и подвалы — они переключаются списком «Уровень земли» у карты.</li>                </ul>
               </details>
             </div>
             <div className="side">
@@ -176,7 +196,12 @@ export default function Maps() {
               )}
               <div className="card">
                 <h3>{map.name}</h3>
-                {map.description && <p className="muted small">{map.description}</p>}
+                {map.description && (
+                  <details className="r3-desc" open={descOpen}>
+                    <summary className="small">Описание локации</summary>
+                    <p className="muted small">{map.description}</p>
+                  </details>
+                )}
                 <div className="kv"><span>Длительность рейда</span><b>{map.raidDuration ? `${map.raidDuration} мин` : '—'}</b></div>
                 <div className="kv"><span>Игроков</span><b>{map.players || '—'}</b></div>
                 {map.bosses?.length > 0 && (
@@ -198,19 +223,21 @@ export default function Maps() {
               </div>
 
               {map.extracts?.length > 0 && (
-                <div className="card">
+                <div className="card r3-extracts">
                   <h3>Выходы</h3>
-                  {(['pmc', 'shared', 'scav'] as const).map((f) => {
-                    const list = map.extracts.filter((e: any) => e.faction === f);
-                    if (!list.length) return null;
-                    return (
-                      <div key={f}>
-                        <h4 style={{ color: FACTION[f].color }}>{FACTION[f].label} ({list.length})</h4>
-                        <div className="muted small">{FACTION[f].hint}.</div>
-                        <ul className="plain">{list.map((e: any, i: number) => <li key={i}>{e.name}</li>)}</ul>
+                  {hasMapImage(map.normalizedName) && <p className="muted small">Нажмите на выход — карта покажет, где он.</p>}
+                  {extractGroups(map.extracts, hasMapImage(map.normalizedName)).map(({ faction: f, list }) => (
+                    <div key={f} className="r3-ex-group">
+                      <h4 style={{ color: FACTION[f].color }} title={FACTION[f].hint}>{FACTION[f].label} ({list.length})</h4>
+                      <div className="r3-ex-chips">
+                        {list.map((e) => e.pt
+                          ? <button key={e.name} type="button" className="chip r3-ex" onClick={() => focusExtract(f, e.pt!)} title="Показать на карте">
+                              <i style={{ background: FACTION[f].color }} />{e.name}
+                            </button>
+                          : <span key={e.name} className="chip r3-ex off"><i style={{ background: FACTION[f].color }} />{e.name}</span>)}
                       </div>
-                    );
-                  })}
+                    </div>
+                  ))}
                 </div>
               )}
 
