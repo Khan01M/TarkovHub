@@ -1,1 +1,59 @@
 /* Круг 3, ветка quests: стили этой ветки. Подключается в main.tsx после pages.css. */
+
+/* «Как пользоваться» свёрнутая — одна строка высотой с зону касания */
+.qs > .q-howto:not([open]) { padding-top: 0; padding-bottom: 0; }
+.qs > .q-howto > summary { display: flex; align-items: center; min-height: 44px; margin: 0; }
+
+/* Уровень, ЛЛ и фракция — строка-сводка */
+.qs > .q-me { margin: 0 0 12px; }
+.q-me > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 12px; list-style: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--text); font-size: 14px; }
+.q-me > summary::-webkit-details-marker { display: none; }
+.q-me > summary > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-me > summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: transform .15s; }
+.q-me[open] > summary::after { transform: rotate(180deg); }
+.q-me-auto { flex: none; font-size: 11px; border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; }
+.q-me > .me-stats { margin: 10px 0 0; }
+.q-me > .muted.small { margin-top: 8px; }
+
+/* Поиск + кнопка «Фильтры · N» в одну строку */
+.qs > .q-toolbar { flex-wrap: nowrap; align-items: stretch; }
+.q-toolbar .search { min-width: 0; }
+.q-toolbar .q-fbtn { flex: none; min-height: 44px; margin: 0; white-space: nowrap; }
+.q-toolbar .q-fbtn.on { border-color: var(--accent); }
+.q-fbtn b { color: var(--accent); }
+.q-fpanel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.q-fpanel[hidden] { display: none; }
+.q-fpanel .chips { margin: 0; }
+.qs > .q-active { margin-bottom: 12px; }
+
+/* Галочка выполнения: зона касания 44×44 вокруг поля, остальная карточка — «раскрыть» */
+.quest .q-check { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -10px -6px -10px -10px;
+  border-radius: 10px; cursor: pointer; }
+.quest .q-check input.pg-check { margin: 0; }
+.quest .q-check:has(input:disabled) { cursor: default; }
+
+/* Детали квеста: действия наверху, «Что мешает» у закрытого */
+.q-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.q-acts .q-act.btn.small { display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0 14px; text-decoration: none; }
+.q-why { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; font-size: 13px; color: var(--st-locked);
+  background: var(--st-locked-bg); border: 1px solid color-mix(in srgb, var(--st-locked) 30%, var(--line)); }
+.q-why ul { margin: 4px 0 0; padding-left: 18px; }
+.q-lock { vertical-align: -2px; margin-right: 2px; }
+.q-info { margin-top: 4px; }
+
+/* Пустой список: RefEmpty + две кнопки в одной рамке */
+.q-empty { margin: 8px 0 12px; padding-bottom: 14px; background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); }
+.q-empty > .ref-empty { margin: 0; padding-bottom: 6px; border: 0; background: none; }
+.q-empty-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; }
+.q-empty-acts .btn.small { margin: 0; }
+
+@media (max-width: 640px) {
+  .q-fpanel select { min-height: 44px; flex: 1 1 100%; }
+}
+
+/* ПК: две колонки; раскрытая карточка не растягивает соседнюю. Заголовки ЛЛ (.ll-head) — вне .list, на всю ширину */
+@media (min-width: 1100px) {
+  .qs .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px 10px; }
+}

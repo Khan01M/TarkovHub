@@ -4,6 +4,9 @@ import { rub, num, loadItems } from '../api';
 import type { Item } from '../api';
 import ItemModal, { rowImage, buyPrice, useLazyNeeds } from '../components/ItemModal';
 import RefEmpty from '../components/RefEmpty';
+import ResetFilters from '../components/ResetFilters';
+import { useSession, useStored, K } from '../storage';
+import { oneOf } from '../viewState';
 import PageHeader from '../components/PageHeader';
 
 
@@ -35,8 +38,14 @@ export function PenLegend() {
   );
 }
 
+const TAB_C = oneOf(['guns', 'ammo'] as const);
+const GUN_SORT_C = oneOf<string>(['recoil', 'ergo', 'rate', 'price']);
+const AMMO_SORT_C = oneOf<string>(['pen', 'dmg', 'armor', 'price']);
+// Вкладка «Патроны» хранит поиск, калибр и сортировку отдельно: у патронов свои названия и свои сортировки
+const AMMO = { q: K.weapons.q + ':ammo', cal: K.weapons.cal + ':ammo', sort: K.weapons.sort + ':ammo' };
+
 export default function Weapons() {
-  const [tab, setTab] = useState<'guns' | 'ammo'>('guns');
+  const [tab, setTab] = useSession(K.weapons.tab, 'guns', TAB_C);
   return (
     <section className="ref-page">
       <PageHeader route="weapons" title="Оружие и патроны" sub="Характеристики стволов и какой патрон пробьёт броню противника." />
@@ -51,11 +60,14 @@ export default function Weapons() {
 
 function Guns() {
   const { data, error, loading } = useData(loadItems);
-  const [q, setQ] = useState('');
-  const [cal, setCal] = useState('');
-  const [sort, setSort] = useState('recoil');
+  const [q, setQ] = useSession(K.weapons.q, '');
+  const [calRaw, setCal] = useSession(K.weapons.cal, '');
+  const [sort, setSort] = useStored(K.weapons.sort, 'recoil', GUN_SORT_C);
   const [open, setOpen] = useState<Item | null>(null);
   const lazy = useLazyNeeds(!!open);
+  const calibers = useMemo(() => Array.from(new Set((data?.items || []).map((g: any) => g.gun?.caliber).filter(Boolean))).sort() as string[], [data]);
+  // Сохранённый калибр, которого больше нет в данных, не должен молча прятать весь список
+  const cal = data && calRaw && !calibers.includes(calRaw) ? '' : calRaw;
   const guns = useMemo(() => {
     const nq = norm(q);
     const list = (data?.items || []).filter((g: any) => g.gun?.caliber &&
@@ -68,7 +80,6 @@ function Guns() {
     };
     return list.sort(by[sort]);
   }, [data, q, cal, sort]);
-  const calibers = useMemo(() => Array.from(new Set((data?.items || []).map((g: any) => g.gun?.caliber).filter(Boolean))).sort() as string[], [data]);
 
   return (
     <>
@@ -96,6 +107,7 @@ function Guns() {
       </details>
       <State loading={loading} error={error} />
       {data && guns.length > 0 && <div className="muted small">Найдено: {guns.length} · нажмите на оружие, чтобы открыть карточку</div>}
+      {data && guns.length > 0 && (q || cal) && <ResetFilters onClick={() => { setQ(''); setCal(''); }} />}
       {data && guns.length === 0 && (
         <RefEmpty text="Такого оружия не нашлось" hint="Попробуйте часть названия (например, «АК» или «M4») и «Все калибры»."
           onReset={() => { setQ(''); setCal(''); }} />
@@ -138,13 +150,14 @@ function GunThumb({ it }: { it: Item }) {
 
 function Ammo() {
   const { data, error, loading } = useData(loadItems);
-  const [cal, setCal] = useState('');
-  const [q, setQ] = useState('');
-  const [sort, setSort] = useState('pen');
+  const [calRaw, setCal] = useSession(AMMO.cal, '');
+  const [q, setQ] = useSession(AMMO.q, '');
+  const [sort, setSort] = useStored(AMMO.sort, 'pen', AMMO_SORT_C);
   const [open, setOpen] = useState<Item | null>(null);
   const lazy = useLazyNeeds(!!open);
   const ammo = useMemo(() => (data?.items || []).filter((i: any) => i.ammo).map((i: any) => ({ ...i.ammo, item: i, price: buyPrice(i) })), [data]);
   const calibers = useMemo(() => Array.from(new Set(ammo.map((a: any) => a.caliber).filter(Boolean))).sort() as string[], [ammo]);
+  const cal = data && calRaw && !calibers.includes(calRaw) ? '' : calRaw;
   const list = useMemo(() => {
     const nq = norm(q);
     const by: Record<string, (a: any, b: any) => number> = {
@@ -189,6 +202,7 @@ function Ammo() {
         <RefEmpty text="Такого патрона не нашлось" hint="Попробуйте короткое название (BS, ПС, M995) и «Все калибры»."
           onReset={() => { setQ(''); setCal(''); }} />
       )}
+      {data && list.length > 0 && (q || cal) && <ResetFilters onClick={() => { setQ(''); setCal(''); }} />}
       {data && list.length > 0 && (
         <div className="table-wrap">
           <table className="table first-sticky">

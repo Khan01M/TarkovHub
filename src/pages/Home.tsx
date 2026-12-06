@@ -7,6 +7,10 @@ import { hasTerminalProgress, personalSteps, summarize } from '../terminal';
 import { desktop } from '../position';
 import { Icon, IconName } from '../icons';
 import { GROUPS as G } from '../routes';
+import ItemModal, { useLazyNeeds } from '../components/ItemModal';
+import type { Item } from '../api';
+import { plural } from '../components/PageHeader';
+import { doneQuestCount, topLootPerSlot } from '../viewState';
 
 type Section = { href: string; title: string; text: string; icon: IconName };
 const GROUPS: { title: string; text: string; items: Section[] }[] = [
@@ -55,9 +59,22 @@ export default function Home() {
     setReady(sawLoading.current === who && !progress.loadError);
   }, [who, progress.source, progress.loading, progress.loadError, progress.auth.status]);
   const term = useMemo(() => (ready && hasTerminalProgress(progress.done) ? summarize(personalSteps(progress.done)) : null), [ready, progress.done]);
-  const top = useMemo(() => (data?.items || []).filter((i: any) => i.avg24hPrice && i.types.includes('barter')).sort((a: any, b: any) => b.avg24hPrice - a.avg24hPrice).slice(0, 6), [data]);
+  const top = useMemo(() => topLootPerSlot<Item>(data?.items || []), [data]);
+  const [open, setOpen] = useState<Item | null>(null);
+  const lazy = useLazyNeeds(!!open);
   const [hideStart, setHideStart] = useState(() => { try { return localStorage.getItem(START_KEY) === '1'; } catch { return false; } });
   const toggleStart = (v: boolean) => { setHideStart(v); try { if (v) localStorage.setItem(START_KEY, '1'); else localStorage.removeItem(START_KEY); } catch { /* ignore */ } };
+  // Вернувшийся игрок — есть выполненные квесты. Решаем только по загруженному прогрессу.
+  // Строка в hero («С чего начать?», затем статус) есть сразу — её высота зарезервирована, страница не прыгает.
+  // Сам блок раскрывается автоматически только без аккаунта (решение мгновенное); у вошедшего — по ссылке.
+  const doneN = useMemo(() => (ready ? doneQuestCount(progress.done) : 0), [ready, progress.done]);
+  const returning = ready && doneN > 0;
+  const [showStart, setShowStart] = useState(false); // «С чего начать?» нажата в этот заход
+  const decided = ready || !!progress.loadError; // прогресс не загрузился — ведём себя как раньше (по «Скрыть»)
+  const startOpen = showStart || (decided && !returning && !hideStart && progress.source !== 'account');
+  const heroRow = returning || !startOpen;
+  const openStart = () => { if (hideStart) toggleStart(false); setShowStart(true); };
+  const closeStart = () => { toggleStart(true); setShowStart(false); };
 
   return (
     <section>
@@ -65,9 +82,19 @@ export default function Home() {
         <h1>Справочник по Таркову на русском</h1>
         <p>Квесты с трекером прогресса для вас и друзей, карты с выходами, боссы, оружие и цены барахолки. Данные обновляются автоматически.
           {desktop ? ' Связь с игрой включена: позиция в рейде появится на карте после скриншота.' : ''}</p>
-        {hideStart && <button className="linkbtn small nav-start-show" onClick={() => toggleStart(false)}>С чего начать?</button>}
+        {heroRow && (
+          <div className="r3-hero-row">
+            {returning && (
+              <span className="r3-status">
+                <b>{getGameMode() === 'pve' ? 'PvE' : 'PvP'}</b> · выполнено {doneN} {plural(doneN, ['квест', 'квеста', 'квестов'])}
+                {' '}<a className="link" href="#/overview">Обзор →</a>
+              </span>
+            )}
+            {!startOpen && <button className="linkbtn small" onClick={openStart}>С чего начать?</button>}
+          </div>
+        )}
       </div>
-      {!hideStart && <StartSteps onHide={() => toggleStart(true)} />}
+      {startOpen && <StartSteps onHide={closeStart} />}
       {GROUPS.map((g) => (
         <div key={g.title} className="nav-group">
           <h2>{g.title}{g.text && <span className="muted small nav-group-sub">{g.text}</span>}</h2>
@@ -87,14 +114,25 @@ export default function Home() {
       ))}
       {top.length > 0 && (
         <div className="nav-group">
-          <h2>Дорогой лут сейчас <span className="muted small nav-group-sub">что ценнее всего нести из рейда</span></h2>
+          <h2>Дорогой лут сейчас <span className="muted small nav-group-sub">по цене за клетку рюкзака: что выгоднее всего нести из рейда</span></h2>
           <div className="list nav-loot">
-            {top.map((i: any) => (
-              <a key={i.id} href="#/market" className="row card"><div className="row-main"><Img src={i.iconLink} alt="" size={36} /><div className="grow title">{i.name}</div><div className="price">{rub(i.avg24hPrice)}</div></div></a>
+            {top.map((i) => (
+              <button type="button" key={i.id} className="row card r3-loot" onClick={() => setOpen(i)}>
+                <span className="row-main">
+                  <Img src={i.iconLink} alt="" size={36} />
+                  <span className="grow title">{i.name}</span>
+                  <span className="r3-loot-price">
+                    <span className="price">{rub(i.perSlot)}</span>
+                    {i.slots > 1 && <span className="muted small">{rub(i.avg24hPrice)} · {i.slots} кл.</span>}
+                  </span>
+                </span>
+              </button>
             ))}
           </div>
         </div>
       )}
+      {lazy.loader}
+      {open && <ItemModal item={open} allItems={data?.items} needs={lazy.needs} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </section>
   );
 }
