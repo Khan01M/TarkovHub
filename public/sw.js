@@ -21,6 +21,8 @@
 // офлайн остаётся прежняя рабочая пара «страница + файлы». VERSION поднимать при изменении логики
 // этого файла — старые кэши удалятся в activate.
 
+// v1 оставлен и после того, как страница стала запрашиваться с cache: 'no-cache', а оболочкой стала только
+// сама страница: формат кэшей не менялся, а подъём VERSION стёр бы у игроков офлайн-копии данных.
 const VERSION = 'v1';
 const SHELL = 'th-shell-' + VERSION;
 const ASSETS = 'th-assets-' + VERSION;
@@ -55,7 +57,9 @@ function swRoute(url, method, scope, mode) {
   if (u.origin !== s.origin || !u.pathname.startsWith(s.pathname)) return null;
   const rest = u.pathname.slice(s.pathname.length);
   if (rest === 'promocodes.json') return 'data';
-  if (mode === 'navigate' || rest === '' || rest === 'index.html') return 'shell';
+  // Оболочка — только сама страница сайта. Другая навигация в папке (icons/…png, манифест, открытые
+  // во вкладке) идёт мимо воркера: иначе вместо файла пришла бы index.html.
+  if (rest === '' || rest === 'index.html') return 'shell';
   if (rest.startsWith('assets/')) return 'asset';
   if (rest === 'icon.svg' || rest === 'manifest.webmanifest' || rest.startsWith('icons/')) return 'static';
   return null;

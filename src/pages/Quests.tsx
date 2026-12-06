@@ -40,7 +40,7 @@ export default function Quests() {
   const toggleQuest = (t: Task) => {
     if (!progress.done[t.id]) { toggle(t.id); return; }
     const { undo } = progress.setMarksUndoable({ [t.id]: false });
-    if (undo) toast(`Снято: ${t.name}`, { undo });
+    if (undo) toast(`Не выполнен: ${t.name}`, { undo });
   };
   const myDone = progress.done;
   const a = progress.auth;
@@ -651,8 +651,11 @@ function LockIcon() {
 
 function Avatar({ p, small }: { p: Teammate; small?: boolean }) {
   const size = small ? 18 : 24;
-  return p.avatar
-    ? <img className="avatar" src={p.avatar} alt="" width={size} height={size} title={p.name} />
+  // Картинка не загрузилась (Discord сменил аватар, нет сети) — инициал, как без аватара
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [p.avatar]);
+  return p.avatar && !broken
+    ? <img className="avatar" src={p.avatar} alt="" width={size} height={size} title={p.name} onError={() => setBroken(true)} />
     : <span className="avatar ph" style={{ width: size, height: size }} title={p.name}>{p.name.slice(0, 1).toUpperCase()}</span>;
 }
 

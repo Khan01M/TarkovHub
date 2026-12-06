@@ -10,7 +10,9 @@
 .fb-toast-undo:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 860px) { .fb-toast { text-align: left; } }
 
-/* Значок «не сохранено» у аватара в шапке: поверх угла аватара, места в тесной шапке не занимает */
+/* Значок «не сохранено» у аватара в шапке: поверх угла аватара, места в тесной шапке не занимает.
+   Аватар есть всегда — без картинки или при ошибке загрузки это инициал (App.tsx, AuthAvatar). */
+.fb-avatar-ph { width: 24px; height: 24px; }
 .auth { position: relative; }
 .fb-save-dot { position: absolute; left: -9px; top: -9px; width: 24px; height: 24px; padding: 0; border: 0; background: none;
   display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
@@ -22,6 +24,5 @@
 .fb-all-mates { white-space: nowrap; }
 @media (max-width: 640px) { .teambar .fb-all-mates { min-height: 40px; padding: 8px 14px; } }
 
-/* Убежище, «Нужные предметы»: «✓ всё» рядом с − и +, и «Показать ещё» под списком */
+/* Убежище, «Нужные предметы»: «✓ всё» рядом с − и + («Показать ещё» — общий .more) */
 .have button.fb-have-all { width: auto; padding: 0 8px; font-size: 13px; white-space: nowrap; }
-.fb-more { display: block; margin: 10px auto 0; }

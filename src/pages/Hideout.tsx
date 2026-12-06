@@ -241,7 +241,8 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
   const filtered = !!q || firOnly || hideGot;
   const reset = () => { setQ(''); setFirOnly(false); setHideGot(false); };
   const left = needs.reduce((a, n) => a + Math.max(0, n.total - (have[n.id] || 0)), 0);
-  const shown = filtered ? list : list.slice(0, limit);
+  // Весь список — только при поиске и FiR; «Скрыть собранное» список не сужает настолько, чтобы снимать лимит
+  const shown = q || firOnly ? list : list.slice(0, limit);
   const gotAll = (n: Need, name: string) => {
     const was = have[n.id] || 0;
     setHave(n.id, n.total);
@@ -298,7 +299,8 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
                   <input inputMode="numeric" value={got} onChange={(e) => setHave(n.id, Number(e.target.value.replace(/\D/g, '')) || 0)} aria-label={`${it?.name || 'Предмет'}: сколько есть`} />
                   <button onClick={() => setHave(n.id, got + 1)} aria-label={`${it?.name || 'Предмет'}: на один больше`}>+</button>
                   <span className="small">{rest === 0 ? '✓' : `ещё ${rest}`}</span>
-                  {rest > 0 && <button className="fb-have-all" onClick={() => gotAll(n, it?.name || 'предмет')} title="Отметить, что собрано всё нужное" aria-label={`${it?.name || 'Предмет'}: собрано всё (${n.total})`}>✓ всё</button>}
+                  {/* При rest = 0 не прячем, а выключаем — ряд не сдвигается */}
+                  <button className="fb-have-all" disabled={rest === 0} onClick={() => gotAll(n, it?.name || 'предмет')} title="Отметить, что собрано всё нужное" aria-label={`${it?.name || 'Предмет'}: собрано всё (${n.total})`}>✓ всё</button>
                 </div>
               </div>
               {openId === n.id && (
@@ -313,7 +315,7 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
         })}
       </div>
       {shown.length < list.length && (
-        <button className="btn ghost fb-more" onClick={() => setLimit(limit + PAGE)}>Показать ещё · осталось {list.length - shown.length}</button>
+        <button className="more" onClick={() => setLimit(limit + PAGE)}>Показать ещё · осталось {list.length - shown.length}</button>
       )}
       {emptyState(list.length, needs.length, filtered ? reset : undefined)}
 

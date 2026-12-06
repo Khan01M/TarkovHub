@@ -1,16 +1,19 @@
-// Короткие сообщения внизу/вверху экрана: toast('Снято: …', { undo }) из любого места, без провайдера.
+// Короткие сообщения внизу/вверху экрана: toast('Не выполнен: …', { undo }) из любого места, без провайдера.
 // Хост (ToastHost) монтируется один раз в App.tsx. Одновременно виден один тост — новый заменяет старый.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-export type ToastOptions = { undo?: () => void; ms?: number };
-type Item = { id: number; msg: string; undo?: () => void };
+/** undo может вернуть 'busy' — откат сейчас невозможен (отметки загружаются): об этом скажем отдельным тостом */
+export type ToastOptions = { undo?: () => unknown; ms?: number };
+type Item = { id: number; msg: string; undo?: () => unknown; ms: number };
 
-const UNDO_MS = 5000;
+const UNDO_MS = 7000;
 const PLAIN_MS = 4000;
+const FADE_MS = 250; // как transition у .nav-toast: текст держим, пока тост гаснет
 
 let current: Item | null = null;
 let seq = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let paused = false;
 const subs = new Set<(t: Item | null) => void>();
 
 function set(t: Item | null) {
@@ -18,37 +21,58 @@ function set(t: Item | null) {
   current = t;
   subs.forEach((f) => f(t));
 }
-
-/** Показать сообщение; с undo — с кнопкой «Отменить» (~5 с). */
-export function toast(msg: string, opts: ToastOptions = {}) {
-  const t: Item = { id: ++seq, msg, undo: opts.undo };
-  set(t);
-  timer = setTimeout(() => { if (current === t) set(null); }, opts.ms ?? (opts.undo ? UNDO_MS : PLAIN_MS));
+function arm() {
+  clearTimeout(timer);
+  const t = current;
+  if (t && !paused) timer = setTimeout(() => { if (current === t) set(null); }, t.ms);
 }
 
-/** Убрать тост (смена страницы или режима: откат не должен сработать в другом месте) */
+/** Показать сообщение; с undo — с кнопкой «Отменить» (~7 с, пока на тост навели или он в фокусе — не гаснет). */
+export function toast(msg: string, opts: ToastOptions = {}) {
+  set({ id: ++seq, msg, undo: opts.undo, ms: opts.ms ?? (opts.undo ? UNDO_MS : PLAIN_MS) });
+  arm();
+}
+
+/** Убрать тост (смена страницы, режима или аккаунта: откат не должен сработать в другом месте) */
 export function clearToast() {
   if (current) set(null);
 }
 
 export function ToastHost() {
   const [t, setT] = useState<Item | null>(current);
+  // Последний тост остаётся в разметке, пока гаснет, — иначе он схлопнулся бы мгновенно
+  const [last, setLast] = useState<Item | null>(current);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     subs.add(setT);
     setT(current);
     return () => { subs.delete(setT); };
   }, []);
-  const undo = () => {
-    if (!t?.undo) return;
-    const f = t.undo;
-    set(null);
-    f();
+  useEffect(() => {
+    if (t) { setLast(t); return; }
+    paused = false;
+    const id = setTimeout(() => setLast(null), FADE_MS);
+    return () => clearTimeout(id);
+  }, [t]);
+  const pause = () => { paused = true; clearTimeout(timer); };
+  const resume = () => {
+    // Фокус ещё внутри (например, на «Отменить») — ждём, пока уйдёт
+    if (box.current?.contains(document.activeElement)) return;
+    paused = false; arm();
   };
+  const undo = () => {
+    const f = t?.undo;
+    if (!f) return;
+    set(null);
+    if (f() === 'busy') toast('Не удалось отменить — отметки загружаются');
+  };
+  const show = t || last;
   // Контейнер живёт всегда, меняется только текст — иначе скринридеры не озвучат сообщение
   return (
-    <div className={`nav-toast fb-toast${t ? ' on' : ''}`} role="status">
-      {t && <span key={t.id} className="fb-toast-msg">{t.msg}</span>}
-      {t?.undo && <button type="button" className="fb-toast-undo" onClick={undo}>Отменить</button>}
+    <div ref={box} className={`nav-toast fb-toast${t ? ' on' : ''}`} role="status"
+      onPointerEnter={pause} onPointerDown={pause} onPointerLeave={resume} onFocus={pause} onBlur={() => setTimeout(resume, 0)}>
+      {show && <span key={show.id} className="fb-toast-msg">{show.msg}</span>}
+      {show?.undo && <button type="button" className="fb-toast-undo" onClick={undo} tabIndex={t ? 0 : -1}>Отменить</button>}
     </div>
   );
 }

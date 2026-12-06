@@ -104,6 +104,17 @@ describe('регистрация service worker', () => {
   });
 });
 
+describe('sw.js: оболочка — только сама страница', () => {
+  it('открытые во вкладке файлы из папки сайта не подменяются index.html', () => {
+    expect(route(SCOPE + 'icons/icon-192.png', 'GET', 'navigate')).toBe('static');
+    expect(route(SCOPE + 'manifest.webmanifest', 'GET', 'navigate')).toBe('static');
+    expect(route(SCOPE + 'promocodes.json', 'GET', 'navigate')).toBe('data');
+    expect(route(SCOPE + 'privacy.html', 'GET', 'navigate')).toBeNull();
+    expect(route(SCOPE + 'sw.js', 'GET', 'navigate')).toBeNull();
+    expect(route(SCOPE + 'index.html', 'GET', 'navigate')).toBe('shell');
+  });
+});
+
 describe('sw.js: страница из сети — мимо HTTP-кэша', () => {
   it('networkFirstShell запрашивает оболочку с cache: no-cache (GitHub Pages кэширует на 10 минут)', () => {
     const body = src.slice(src.indexOf('const networkFirstShell'), src.indexOf('const cacheFirst'));
