@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useData, State, Search, norm, Img } from '../ui';
 import { rub, num, loadItems } from '../api';
-import ItemModal, { traderSellOffers } from '../components/ItemModal';
+import ItemModal, { traderSellOffers, useLazyNeeds } from '../components/ItemModal';
 import RefEmpty from '../components/RefEmpty';
 
 
@@ -23,6 +23,7 @@ export default function Market() {
   const [sort, setSort] = useState('flea');
   const [limit, setLimit] = useState(60);
   const [open, setOpen] = useState<any>(null);
+  const lazy = useLazyNeeds(!!open);
 
   const rows = useMemo(() => {
     const items = (data?.items || []).map((it: any) => {
@@ -108,7 +109,8 @@ export default function Market() {
         })}
       </div>
       {rows.length > limit && <button className="more" onClick={() => setLimit(limit + 60)}>Показать ещё</button>}
-      {open && <ItemModal item={open} allItems={data?.items} onClose={() => setOpen(null)} onOpen={setOpen} />}
+      {lazy.loader}
+      {open && <ItemModal item={open} allItems={data?.items} needs={lazy.needs} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </section>
   );
 }
