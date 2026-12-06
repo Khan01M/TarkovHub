@@ -5,7 +5,9 @@ import { useProgress, useTeam, Teammate, readLegacy, archiveLegacy, addLocal, re
 import { signIn } from '../auth';
 import { forFaction, playerLevel, playerLL, availabilityFor, storedLevel, levelChanges, llChanges } from '../questAvail';
 import { parseLogs, marksFromLogs, LogResult, saveRaids } from '../logimport';
-import { parsePicked, takenByAll, togglePicked } from '../together';
+import { isTaken, parsePicked, takenByAll, togglePicked } from '../together';
+import { holdId, NO_HELD, syncHeld } from '../questsView';
+import { desktop } from '../position';
 import type { Task } from '../api';
 
 function useStored(key: string, initial: string) {
@@ -94,15 +96,26 @@ export default function Quests() {
   const activeTrader = byLoyalty ? (traders.includes(trader) ? trader : traders[0] || '') : (traders.includes(trader) ? trader : '');
   const openCount = (tr: string) => tasks.filter((t) => (!tr || t.trader === tr) && avail[t.id]?.state === 'open').length;
 
+  // Только что отмеченный квест не исчезает из-под пальца: держим его в списке (приглушённым),
+  // пока не сменились фильтры или вы не ушли со страницы
+  const filterKey = [scope, view, activeTrader, mapF, kappa, hideDone, q, togetherRaw, viewing, faction].join('|');
+  const [heldState, setHeld] = useState(NO_HELD);
+  // Фильтры сменились — сбрасываем сразу (сброс состояния во время отрисовки, как советует React)
+  const synced = syncHeld(heldState, filterKey);
+  if (synced !== heldState) setHeld(synced);
+  const held = synced.ids;
+  const hold = (id: string) => setHeld((h) => holdId(h, filterKey, id, !!avail[id]?.active));
+  const activeNow = (id: string) => (held.has(id) ? !!held.get(id) : !!avail[id]?.active);
+
   const list = useMemo(() => {
     const nq = norm(q);
     return tasks
-      .filter((t) => (!activeTrader || t.trader === activeTrader) && (!mapF || t.map === mapF) && (!kappa || t.kappaRequired) && (!hideDone || !done[t.id]))
-      .filter((t) => !onlyOpen || avail[t.id]?.state === 'open')
-      .filter((t) => !togetherOn || together.has(t.id))
+      .filter((t) => (!activeTrader || t.trader === activeTrader) && (!mapF || t.map === mapF) && (!kappa || t.kappaRequired) && (!hideDone || !done[t.id] || held.has(t.id)))
+      .filter((t) => !onlyOpen || avail[t.id]?.state === 'open' || held.has(t.id))
+      .filter((t) => !togetherOn || together.has(t.id) || held.has(t.id))
       .filter((t) => !nq || norm(t.name).includes(nq) || t.objectives.some((o) => norm(o.description).includes(nq)))
-      .sort((a, b) => (onlyOpen ? Number(!!avail[b.id]?.active) - Number(!!avail[a.id]?.active) : 0) || a.loyalty - b.loyalty || a.minPlayerLevel - b.minPlayerLevel || a.name.localeCompare(b.name, 'ru'));
-  }, [tasks, q, activeTrader, mapF, kappa, hideDone, done, onlyOpen, avail, togetherOn, together]);
+      .sort((a, b) => (onlyOpen ? Number(activeNow(b.id)) - Number(activeNow(a.id)) : 0) || a.loyalty - b.loyalty || a.minPlayerLevel - b.minPlayerLevel || a.name.localeCompare(b.name, 'ru'));
+  }, [tasks, q, activeTrader, mapF, kappa, hideDone, done, onlyOpen, avail, togetherOn, together, held]);
 
   const groups = useMemo(() => {
     if (!byLoyalty) return [];
@@ -129,10 +142,18 @@ export default function Quests() {
 
   const objDone = (t: (typeof tasks)[number]) => t.objectives.filter((o) => done['o:' + o.id]).length;
 
-  const card = (t: (typeof tasks)[number]) => (
-    <div key={t.id} className={`card quest ${done[t.id] ? 'done' : ''}`}>
+  const card = (t: (typeof tasks)[number]) => {
+    const takers = others.filter((o) => isTaken(o.done, t.id));
+    const ak = 'a:' + t.id;
+    // «Взят в игре» — только у открытого или уже взятого: «a:» открывает квест в обход замков.
+    // Только что переключённый не прячем — снятую по ошибке галочку можно вернуть.
+    const canTake = !readOnly && !done[t.id] && (avail[t.id]?.state === 'open' || !!done[ak] || held.has(t.id));
+    // Оставлен в списке после отметки, хотя под фильтр уже не подходит — приглушаем
+    const dim = held.has(t.id) && ((hideDone && !!done[t.id]) || (onlyOpen && avail[t.id]?.state !== 'open') || (togetherOn && !together.has(t.id)));
+    return (
+    <div key={t.id} className={`card quest ${done[t.id] ? 'done' : ''} ${dim ? 'q-held' : ''}`}>
       <div className="row-main" onClick={() => setOpen(open === t.id ? null : t.id)}>
-        <input type="checkbox" className="pg-check" checked={!!done[t.id]} onChange={() => !readOnly && toggle(t.id)} onClick={(e) => e.stopPropagation()} aria-label={`Выполнен: ${t.name}`} title={readOnly ? 'Только просмотр' : 'Отметить выполненным'} disabled={!progress.canEdit || readOnly} />
+        <input type="checkbox" className="pg-check" checked={!!done[t.id]} onChange={() => { if (!readOnly) { hold(t.id); toggle(t.id); } }} onClick={(e) => e.stopPropagation()} aria-label={`Выполнен: ${t.name}`} title={readOnly ? 'Только просмотр' : 'Отметить выполненным'} disabled={!progress.canEdit || readOnly} />
         <div className="grow">
           <div className="title">
             {t.name} {t.kappaRequired && <span className="badge">Каппа</span>}
@@ -148,6 +169,12 @@ export default function Quests() {
               <span className="muted small">{others.filter((o) => o.done.has(t.id)).map((o) => o.name).join(', ')} {readOnly ? '' : 'уже выполнил(и)'}</span>
             </div>
           )}
+          {takers.length > 0 && (
+            <div className="also">
+              {takers.map((o) => <Avatar key={o.userId} p={o} small />)}
+              <span className="muted small">Взял(и): {takers.map((o) => o.name).join(', ')}</span>
+            </div>
+          )}
           <div className="muted small">
             {!done[t.id] && objDone(t) > 0 && t.objectives.length > 1 && <span className="obj-count">целей {objDone(t)}/{t.objectives.length} · </span>}
             {byLoyalty ? '' : `${t.trader} · `}{t.map || 'любая карта'} · ур. {t.minPlayerLevel}{t.experience ? ` · ${num(t.experience)} опыта` : ''}
@@ -156,6 +183,12 @@ export default function Quests() {
       </div>
       {open === t.id && (
         <div className="details">
+          {canTake && (
+            <label className="q-taken">
+              <input type="checkbox" checked={!!done[ak]} disabled={!progress.canEdit} onChange={() => { hold(t.id); toggle(ak); }} />
+              <span>Квест взят в игре <span className="muted small">— друзья увидят</span>{ak in unsaved && <span className="badge bad">не сохранено</span>}</span>
+            </label>
+          )}
           <ul className="objs">
             {t.objectives.map((o) => {
               const k = 'o:' + o.id;
@@ -177,14 +210,18 @@ export default function Quests() {
           {t.requires.length > 0 && <div className="muted small">Сначала выполнить: {t.requires.join(', ')}</div>}
           {avail[t.id]?.state === 'locked' && <div className="small lock-why">🔒 Пока закрыт: {avail[t.id].why.join('; ')}{avail[t.id].estimated ? ' (оценка)' : ''}</div>}
           {avail[t.id]?.estimated && avail[t.id].state === 'open' && <div className="small lock-why">Открытие по пачкам квестов (с патча 1.1.0) — сайт оценивает его по выполненным квестам торговца.</div>}
-          {safeUrl(t.wikiLink) && <a className="link small" href={safeUrl(t.wikiLink)} target="_blank" rel="noreferrer">Подробный гайд в Wiki ↗</a>}
+          <div className="q-links">
+            {t.map && <MapLink name={t.map} task={t.id} />}
+            {safeUrl(t.wikiLink) && <a className="link small" href={safeUrl(t.wikiLink)} target="_blank" rel="noreferrer">Подробный гайд в Wiki ↗</a>}
+          </div>
         </div>
       )}
     </div>
-  );
+    );
+  };
 
   return (
-    <section>
+    <section className="qs">
       <h1>Квесты</h1>
       <p className="lead">Что нужно сделать и где. Отмечайте выполненные квесты — сайт покажет, какие можно взять дальше.</p>
       <details className="card howto pg-howto" open={howtoOpen.current || undefined}>
@@ -193,7 +230,7 @@ export default function Quests() {
           <li><b>Отметьте выполненные квесты</b> галочкой слева. Нажмите на квест — откроются цели, их можно отмечать по одной.</li>
           <li><b>«Открытые сейчас»</b> — квесты, которые торговцы дают вам прямо сейчас. Укажите уровень ЧВК — список станет точнее. <b>«Все квесты»</b> — полный список, по торговцам и уровням лояльности (ЛЛ).</li>
           <li><b>На ПК быстрее импорт из логов</b>: сайт сам отметит выполненные квесты по файлам игры.</li>
-          <li><b>Играете с друзьями?</b> Все входят через Discord — тогда у квеста видно, кто его уже сделал, а над списком появится команда: нажмите на друга, чтобы посмотреть его прогресс. Кнопка «Взяты вместе с» оставит квесты, взятые и у вас, и у друга.</li>
+          <li><b>Играете с друзьями?</b> Все входят через Discord — тогда у квеста видно, кто его уже сделал, а над списком появится команда: нажмите на друга, чтобы посмотреть его прогресс. Кнопка «Взяты вместе с» оставит квесты, взятые и у вас, и у друга. Взятый квест отметьте в его карточке — «Взял в игре».</li>
           <li>Новичку: начните с первых квестов Прапора и Терапевта — они простые и открывают следующие. Фильтр «Нужны для Каппы» пока можно не трогать.</li>
         </ol>
       </details>
@@ -231,8 +268,9 @@ export default function Quests() {
             )}
           </div>
           <div className="me-stats">
-            <span className="ll-pick">Фракция:
-              {[['', 'обе'], ['BEAR', 'BEAR'], ['USEC', 'USEC']].map(([v, l]) => <button key={v} className={faction === v ? 'on wide' : 'wide'} onClick={() => setFaction(v)}>{l}</button>)}
+            <span className="ll-pick pg-faction">Фракция:
+              {[['', 'обе'], ['BEAR', 'BEAR'], ['USEC', 'USEC']].map(([v, l]) => <button key={v} className={faction === v ? 'on wide' : 'wide'} aria-pressed={faction === v} onClick={() => setFaction(v)}>{l}</button>)}
+              <span className="muted small">{faction ? `квесты ${faction === 'BEAR' ? 'USEC' : 'BEAR'} скрыты` : 'видны квесты обеих'}</span>
             </span>
           </div>
           {!readOnly && !setByUser && <div className="muted small">Уровень и лояльность подобраны по выполненным и взятым квестам (минимум, который у вас точно есть) — поправьте, если в игре они выше.</div>}
@@ -280,12 +318,12 @@ export default function Quests() {
           })}
         </div>
       )}
-      {togetherOn && together.size > 0 && <div className="small muted pg-note">Квесты, которые сейчас взяты и у вас, и у {pickedNames}, — их можно делать в одном рейде. «Взят» сайт узнаёт из импорта логов игры: пусть тиммейт тоже сделает импорт.</div>}
+      {togetherOn && together.size > 0 && <div className="small muted pg-note">Квесты, которые сейчас взяты и у вас, и у {pickedNames}, — их можно делать в одном рейде. «Взят» сайт узнаёт из импорта логов игры или из отметки «Взял в игре» в карточке квеста.</div>}
       {kappa && <div className="small muted pg-note">«Каппа» — самый большой защищённый контейнер, его дают за квест «Коллекционер». Здесь — квесты, которые для него нужно выполнить.</div>}
       <State loading={loading} error={error} />
       {data && list.length === 0 && (
         <div className="state">
-          {togetherOn && together.size === 0 ? `Общих взятых квестов с ${pickedNames} нет. Пусть каждый сделает импорт из логов игры после того, как возьмёт квесты у торговцев.`
+          {togetherOn && together.size === 0 ? `Общих взятых квестов с ${pickedNames} нет. Взятые квесты отмечаются импортом из логов игры или галочкой «Взял в игре» в карточке квеста.`
             : kappa || mapF || q || togetherOn ? 'Под выбранные фильтры квестов нет — сбросьте фильтры.'
             : onlyOpen ? 'Открытых квестов нет — проверьте уровень ЧВК и лояльность или откройте «Все квесты».' : 'Ничего не найдено.'}
         </div>
@@ -318,6 +356,14 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
   const names = useMemo(() => Object.fromEntries(tasks.map((t) => [t.id, t.name])), [tasks]);
   const { auth, source } = progress;
   const date = (s: number) => new Date(s * 1000).toLocaleDateString('ru-RU');
+  // Блок открыт только на ПК и пока на этом устройстве импорта ещё не было; на телефоне свёрнут.
+  // Решаем один раз — не схлопывается под пальцем.
+  const [startOpen] = useState(() => {
+    try {
+      const pc = !!desktop || window.matchMedia('(min-width: 861px)').matches;
+      return pc && !localStorage.getItem('logImported') && !localStorage.getItem('raids:regular') && !localStorage.getItem('raids:pve');
+    } catch { return false; }
+  });
 
   const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -345,6 +391,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
       const raids = r.raids.length ? saveRaids(r.mode, r.raids) : 0;
       // В аккаунте — пакетная запись; «Готово» пишем только после ответа сервера
       const notAccepted = await progress.setMarks(ch);
+      try { localStorage.setItem('logImported', '1'); } catch { /* ignore */ }
       setMsg(`${notAccepted ? 'Сохранено не всё' : 'Готово'} (${r.mode === 'pve' ? 'PvE' : 'PvP'}): выполнено ${ids.length}, взято ${r.started.filter((id) => names[id]).length}, провалено ${r.failed.filter((id) => names[id]).length}` +
         (raids ? `, рейдов в истории: ${raids} (см. Обзор)` : '') + '.' +
         (notAccepted ? ` Сервер не принял отметок: ${notAccepted} — подробности в панели прогресса.` : ''));
@@ -355,9 +402,10 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
   };
 
   return (
-    <div className="log-import">
+    <details className="log-import" open={startOpen || undefined}>
+      <summary>Импорт из логов игры (ПК)</summary>
       <label className="btn small">
-        {busy ? 'Читаю логи…' : 'Импорт из логов игры'}
+        {busy ? 'Читаю логи…' : 'Выбрать папку Logs'}
         <input type="file" multiple hidden disabled={busy} onChange={pick} {...({ webkitdirectory: '', directory: '' } as any)} />
       </label>
       <span className="muted small"> Отметит выполненные квесты по логам игры. Логи лежат на компьютере с игрой, файлы никуда не отправляются.</span>
@@ -404,7 +452,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
           </div>
         );
       })}
-    </div>
+    </details>
   );
 }
 
@@ -504,6 +552,12 @@ function ProgressPanel({ progress, mode }: { progress: Progress; mode: GameMode 
       {msg && <div className="small">{msg}</div>}
     </div>
   );
+}
+
+/** «На карте →»: вкладка «Карты» сама найдёт карту по названию и выделит квест */
+function MapLink({ name, task }: { name: string; task: string }) {
+  const go = () => { try { localStorage.setItem('mapByName', name); localStorage.setItem('mapTask', task); } catch { /* ignore */ } };
+  return <a className="link small" href="#/maps" onClick={go}>На карте →</a>;
 }
 
 function Avatar({ p, small }: { p: Teammate; small?: boolean }) {
