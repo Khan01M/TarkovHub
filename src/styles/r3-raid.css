@@ -1,1 +1,107 @@
 /* Круг 3, ветка raid: стили этой ветки. Подключается в main.tsx после pages.css. */
+
+/* ---------- Карты: слои карты — чипы-переключатели над картой ---------- */
+.legend.r3-layers { margin: 0 0 10px; gap: 6px; align-items: center; font-size: 13px; }
+.chip.r3-layer { display: inline-flex; align-items: center; gap: 6px; }
+.chip.r3-layer.on { background: var(--panel2); border-color: var(--accent); color: var(--text); font-weight: 500; }
+.chip.r3-layer:not(.on) i { opacity: .35; }
+.chip.r3-layer b { margin-left: 0; }
+.r3-layer-static { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); padding: 0 4px; }
+
+/* ---------- Карты: кнопки карты ---------- */
+/* ПК: обёртка прозрачна, этажи и ＋/－ лежат поверх карты, как раньше (абсолютно внутри .map-wrap) */
+.map-bar { display: contents; }
+.map-fs-btn { display: none; }
+
+/* Телефон: кнопки не закрывают картинку — полосой под картой.
+   Первый ряд: этаж, ＋, －, ⤢; «На весь экран» встаёт рядом, если влезает, иначе — заметной кнопкой на всю ширину */
+@media (max-width: 640px) {
+  .map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
+  .map-bar .map-floors { position: static; flex: 1 1 120px; min-width: 0; }
+  .map-bar .map-floors select { width: 100%; }
+  .map-bar .map-tools { display: contents; }
+  .map-bar .map-tools .btn.small { margin: 0; }
+  .map-bar .map-fs-btn { flex: 1 1 140px; }
+  .map-loading { top: 12px; }
+}
+
+/* Сенсорный экран: на странице вертикальный жест листает страницу, работа с картой — «На весь экран» */
+@media (pointer: coarse) {
+  .map-svg.map-real { touch-action: pan-y; }
+  .map-fs-btn { display: inline-flex; align-items: center; justify-content: center; }
+}
+
+/* Полноэкранная карта: не Fullscreen API (на iOS его нет), а слой position: fixed поверх страницы */
+.map-wrap.map-fs { position: fixed; inset: 0; z-index: 900; background: var(--bg); display: flex; flex-direction: column; overflow: hidden;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) calc(8px + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px); }
+/* overflow: visible — карта рисуется и за пределами своего viewBox, высокий экран не пустует */
+.map-fs .map-svg.map-real { flex: 1 1 auto; min-height: 0; height: auto; max-height: none; aspect-ratio: auto; border-radius: 0;
+  touch-action: none; overflow: visible; }
+.map-fs .map-bar { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0;
+  padding: 8px 10px 0; background: var(--bg); border-top: 1px solid var(--line); }
+.map-fs .map-bar .map-floors, .map-fs .map-bar .map-tools { position: static; }
+.map-fs .map-bar .map-floors { flex: 1 1 140px; }
+.map-fs .map-bar .map-floors select { width: 100%; min-height: 44px; }
+.map-fs .map-bar .map-tools { display: flex; gap: 6px; margin-left: auto; }
+.map-fs .map-bar .map-tools .btn.small { margin: 0; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.map-fs .map-note { display: none; }
+/* Плашка выбранного квеста — между картой и кнопками */
+.map-fs .map-sel { flex: none; order: 1; margin: 8px 10px; position: relative; z-index: 1; }
+.map-fs .map-bar { order: 2; }
+.map-fs .map-loading { top: calc(12px + env(safe-area-inset-top, 0px)); }
+
+/* ПК (две колонки): SVG-карта липкая в своей колонке и целиком влезает в окно (1366×768) */
+@media (min-width: 861px) {
+  .map-main.r3-map-sticky { position: sticky; top: calc(var(--topbar-h) + 12px); display: flex; flex-direction: column;
+    max-height: calc(100vh - var(--topbar-h) - 24px); overflow-y: auto; }
+  .r3-map-sticky > * { flex: none; }
+  .r3-map-sticky > .map-wrap:not(.map-fs) { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .r3-map-sticky .map-wrap:not(.map-fs) > * { flex: none; }
+  .r3-map-sticky .map-wrap:not(.map-fs) > .map-svg.map-real { flex: 0 1 auto; min-height: 200px; max-height: calc(100vh - var(--topbar-h) - 24px); }
+  /* sticky создаёт свой слой — полноэкранная карта (планшет) внутри него оказалась бы под верхней панелью */
+  /* класс r3-map-fs ставит Maps.tsx; :has — запасной путь. Отдельными правилами: без поддержки :has
+     браузер отбросил бы весь список селекторов */
+  .map-main.r3-map-sticky.r3-map-fs { position: static; overflow: visible; }
+  .map-main.r3-map-sticky:has(.map-fs) { position: static; overflow: visible; }
+}
+
+/* ---------- Карты: описание и выходы ---------- */
+.r3-desc { margin: 0 0 8px; }
+.r3-desc summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+.r3-desc p { margin: 6px 0 0; }
+.r3-ex-group h4 { margin: 10px 0 6px; }
+.r3-ex-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip.r3-ex { display: inline-flex; align-items: center; gap: 6px; white-space: normal; text-align: left; color: var(--text); }
+.chip.r3-ex i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.chip.r3-ex.off { cursor: default; color: var(--muted); background: transparent; border-style: dashed; }
+.chip.r3-ex.off:active { transform: none; }
+@media (max-width: 640px) {
+  .ref-page .chip.r3-layer { padding: 8px 10px; }
+  .r3-desc summary { padding: 9px 0; }
+}
+
+/* ---------- Боссы ---------- */
+.portrait.r3-portrait-ph { background: var(--panel2); color: var(--muted); }
+.r3-3d-off { min-height: 220px; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; text-align: center; padding: 20px; }
+.r3-3d-off .btn { min-height: 44px; }
+
+/* Телефон: «Где искать» и тактика — наверх, затем здоровье, 3D, снаряжение, лут; постер меньше */
+@media (max-width: 640px) {
+  .r3-boss { display: flex; flex-direction: column; gap: 12px; }
+  .r3-boss > .boss-hero, .r3-boss > .boss-cols { display: contents; }
+  .r3-boss .card, .r3-boss .r3-b-gearnote { margin: 0; }
+  .r3-b-poster { order: 1; min-height: 0; }
+  .r3-b-poster img { max-height: 180px; }
+  .r3-b-poster .portrait.ph.big { width: 96px; height: 96px; margin: 12px; }
+  .r3-b-tac { order: 2; display: flex; flex-direction: column; }
+  .r3-b-where { order: -1; }
+  .r3-b-where h4 { margin-top: 0; font-size: 14px; }
+  .r3-b-tactics { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .r3-b-hp { order: 3; }
+  .r3-b-3d { order: 4; }
+  .r3-b-weapons { order: 5; }
+  .r3-b-armor { order: 6; }
+  .r3-b-gearnote { order: 7; }
+  .r3-b-loot { order: 8; }
+}
