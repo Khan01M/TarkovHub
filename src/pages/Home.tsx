@@ -5,32 +5,33 @@ import { useProgress } from '../progress';
 import { useAuth, signIn } from '../auth';
 import { hasTerminalProgress, personalSteps, summarize } from '../terminal';
 import { desktop } from '../position';
+import { Icon, IconName } from '../icons';
 
-type Section = { href: string; title: string; text: string; icon: string };
+type Section = { href: string; title: string; text: string; icon: IconName };
 const GROUPS: { title: string; text: string; items: Section[] }[] = [
   {
     title: 'Мои задания и прогресс', text: 'Отмечайте сделанное — сайт подскажет, что делать дальше',
     items: [
-      { href: '#/overview', title: 'Обзор', text: 'Текущие задания: на какую карту идти и что взять с собой', icon: '◉' },
-      { href: '#/quests', title: 'Квесты', text: 'Все задания торговцев. Здесь отмечаете выполненное', icon: '✓' },
-      { href: '#/hideout', title: 'Убежище', text: 'Что нужно для улучшений — какие предметы не продавать', icon: '▣' },
-      { href: '#/terminal', title: 'Терминал', text: 'Финал сюжета: пропуск, переход с Берега, готовность команды', icon: '⚑' },
+      { href: '#/overview', title: 'Обзор', text: 'Текущие задания: на какую карту идти и что взять с собой', icon: 'overview' },
+      { href: '#/quests', title: 'Квесты', text: 'Все задания торговцев. Здесь отмечаете выполненное', icon: 'quests' },
+      { href: '#/hideout', title: 'Убежище', text: 'Что нужно для улучшений — какие предметы не продавать', icon: 'hideout' },
+      { href: '#/terminal', title: 'Терминал', text: 'Финал сюжета: пропуск, переход с Берега, готовность команды', icon: 'terminal' },
     ],
   },
   {
     title: 'Перед рейдом', text: 'Справочник: карты, враги, снаряжение и цены',
     items: [
-      { href: '#/maps', title: 'Карты', text: desktop ? 'Выходы, спавны, точки заданий и ваша позиция в рейде' : 'Выходы, спавны и точки заданий', icon: '◈' },
-      { href: '#/bosses', title: 'Боссы', text: 'Где появляются, с каким шансом и какой охраной', icon: '☠' },
-      { href: '#/weapons', title: 'Оружие и патроны', text: 'Какой патрон пробивает броню, отдача и эргономика стволов', icon: '⌖' },
-      { href: '#/market', title: 'Барахолка', text: 'Сколько стоит предмет и кому его выгоднее продать', icon: '₽' },
+      { href: '#/maps', title: 'Карты', text: desktop ? 'Выходы, спавны, точки заданий и ваша позиция в рейде' : 'Выходы, спавны и точки заданий', icon: 'maps' },
+      { href: '#/bosses', title: 'Боссы', text: 'Где появляются, с каким шансом и какой охраной', icon: 'bosses' },
+      { href: '#/weapons', title: 'Оружие и патроны', text: 'Какой патрон пробивает броню, отдача и эргономика стволов', icon: 'weapons' },
+      { href: '#/market', title: 'Барахолка', text: 'Сколько стоит предмет и кому его выгоднее продать', icon: 'market' },
     ],
   },
   {
     title: 'Полезное', text: '',
     items: [
-      { href: '#/guides', title: 'Гайды', text: 'Механики, заработок, лечение — для новичков и не только', icon: '☰' },
-      { href: '#/promo', title: 'Промокоды', text: 'Рабочие коды на снаряжение и как их активировать', icon: '★' },
+      { href: '#/guides', title: 'Гайды', text: 'Механики, заработок, лечение — для новичков и не только', icon: 'guides' },
+      { href: '#/promo', title: 'Промокоды', text: 'Рабочие коды на снаряжение и как их активировать', icon: 'promo' },
     ],
   },
 ];
@@ -69,27 +70,29 @@ export default function Home() {
       {GROUPS.map((g) => (
         <div key={g.title} className="nav-group">
           <h2>{g.title}{g.text && <span className="muted small nav-group-sub">{g.text}</span>}</h2>
-          <div className="cards">
+          <div className="cards nav-cards">
             {g.items.map((s) => (
               <a key={s.href} href={s.href} className="card section-card">
-                <span className="big-icon" aria-hidden="true">{s.icon}</span>
-                <div className="title">{s.title}</div>
-                <div className="muted small">{s.text}</div>
-                {s.href === '#/terminal' && term && <div className="small tm-home">До Терминала: {term.done} из {term.total}{term.next ? <>, дальше: {term.next.label}</> : ' — всё готово'}</div>}
+                <span className="big-icon"><Icon name={s.icon} size={22} /></span>
+                <span className="section-body">
+                  <span className="title">{s.title}</span>
+                  <span className="muted small">{s.text}</span>
+                  {s.href === '#/terminal' && term && <span className="small tm-home">До Терминала: {term.done} из {term.total}{term.next ? <>, дальше: {term.next.label}</> : ' — всё готово'}</span>}
+                </span>
               </a>
             ))}
           </div>
         </div>
       ))}
       {top.length > 0 && (
-        <>
+        <div className="nav-group">
           <h2>Дорогой лут сейчас <span className="muted small nav-group-sub">что ценнее всего нести из рейда</span></h2>
-          <div className="list">
+          <div className="list nav-loot">
             {top.map((i: any) => (
               <a key={i.id} href="#/market" className="row card"><div className="row-main"><Img src={i.iconLink} alt="" size={36} /><div className="grow title">{i.name}</div><div className="price">{rub(i.avg24hPrice)}</div></div></a>
             ))}
           </div>
-        </>
+        </div>
       )}
     </section>
   );
