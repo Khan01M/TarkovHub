@@ -82,8 +82,7 @@ export default function Hideout() {
 
   return (
     <section>
-      <PageHeader route="hideout" sub="Отмечайте построенные уровни — сайт покажет, что нужно для следующих и какие предметы собрать."
-        meta={[hideout.data && !progress.loading ? <>Построено <b>{stations.reduce((a, s) => a + built(s), 0)}</b> из {stations.reduce((a, s) => a + s.levels.length, 0)} уровней</> : null]} />
+      <PageHeader route="hideout" sub="Отмечайте построенные уровни — сайт покажет, что нужно для следующих." />
       <details className="card howto pg-howto" open={howtoOpen.current || undefined}>
         <summary><b>Как пользоваться</b></summary>
         <ol className="small">

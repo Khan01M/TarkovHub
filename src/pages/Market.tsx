@@ -52,7 +52,7 @@ export default function Market() {
 
   return (
     <section className="ref-page">
-      <PageHeader route="market" title="Барахолка и цены" sub="Сколько стоит лут и кому его выгоднее продать. Нажмите на предмет — откроются все цены."
+      <PageHeader route="market" title="Барахолка и цены" sub="Цены лута и кому выгоднее продать. Нажмите на предмет — увидите все цены."
         meta={[data ? <>Найдено: <b>{rows.length}</b></> : null]} />
       <div className="toolbar">
         <Search value={q} onChange={(v) => { setQ(v); setLimit(60); }} placeholder="Например: Слоны, GPU, LEDX, ключ…" />

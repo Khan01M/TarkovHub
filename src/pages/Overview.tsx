@@ -48,8 +48,7 @@ export default function Overview() {
 
   return (
     <section>
-      <PageHeader route="overview" sub="Ваш план на рейд: открытые задания, на какую карту идти и что взять с собой."
-        meta={[<>Режим <b>{mode === 'pve' ? 'PvE' : 'PvP'}</b></>, marksReady && data && openIds ? <>Открыто заданий: <b>{current.length}</b></> : null]} />
+      <PageHeader route="overview" sub="Ваш план на рейд: открытые задания, на какую карту идти и что взять с собой." />
       {noMarks && !progress.loading && !progress.loadError && (
         <div className="alert info nav-hint">
           <b>Вы ещё не отметили ни одного квеста</b> — поэтому ниже все задания, которые открыты с самого начала игры.

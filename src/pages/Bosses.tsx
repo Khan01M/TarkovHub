@@ -250,9 +250,9 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
     <section className="boss-page">
       <PageHeader route="bosses" back={{ href: '#/bosses', label: 'Все боссы' }} title={b.name}
         meta={[
-          hp > 0 ? <span title={`В ${(hp / PMC_TOTAL).toFixed(1)} раза больше, чем у ЧВК`}><b className="accent">{num(hp)} HP</b> · ×{(hp / PMC_TOTAL).toFixed(1)} к ЧВК</span> : null,
+          hp > 0 ? <><b className="accent">{num(hp)} HP</b> · в {(hp / PMC_TOTAL).toFixed(1).replace('.', ',')} раза больше ЧВК</> : null,
           missingHome(b) ? `${missingHome(b)} (обычно)` : null,
-          ...b.spawns.map((s: any) => <span title="Шанс, что босс будет в рейде">{s.map} <b>{Math.round(s.chance * 100)}%</b></span>),
+          ...b.spawns.map((s: any) => <>{s.map}: шанс <b>{Math.round(s.chance * 100)}%</b></>),
         ]} />
 
       <div className="boss-hero">

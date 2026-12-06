@@ -1,30 +1,30 @@
 /* Единый заголовок страницы (components/PageHeader.tsx). Цвета — только переменные тем из styles.css. */
-.ph { margin: 2px 0 16px; }
-.ph .ph-back { display: inline-flex; align-items: center; min-height: 40px; margin: 0 0 2px; }
-.ph-row { display: flex; align-items: flex-start; gap: 14px; }
-.ph-icon { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; border-radius: 12px;
+.page-head { margin: 2px 0 16px; }
+.page-head .page-head-back { display: inline-flex; align-items: center; min-height: 40px; margin: 0 0 2px; }
+/* Компьютер: иконка слева на две строки, справа действия; телефон — см. ниже */
+.page-head-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icon title actions" "icon sub actions";
+  column-gap: 14px; align-items: center; }
+.page-head-icon { grid-area: icon; align-self: start; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px;
   color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
-.ph-text { flex: 1; min-width: 0; padding-top: 1px; }
-.ph .ph-title { font-size: 26px; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
-.ph-sub { color: var(--muted); margin: 4px 0 0; max-width: 760px; line-height: 1.45; }
-.ph-actions { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
-.ph-actions > .btn.small { margin: 0; }
-/* Строка пилюль: высота зарезервирована, пока данные грузятся */
-.ph-meta { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; margin-top: 10px; padding-left: 58px; }
+.page-head .page-head-title { grid-area: title; font-size: 26px; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.page-head-sub { grid-area: sub; color: var(--muted); margin: 4px 0 0; max-width: 760px; line-height: 1.45; }
+.page-head-actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.page-head-actions > .btn.small { margin: 0; }
+.page-head-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-left: 58px; }
 /* inline-block, не flex: во flex пробел между текстом и <b> схлопывается («РежимPvP») */
-.ph-pill { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 13px; line-height: 18px;
+.page-head-pill { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 13px; line-height: 18px;
   color: var(--muted); background: var(--panel); border: 1px solid var(--line); }
-.ph-pill b { color: var(--text); font-weight: 600; }
-.ph-pill .accent { color: var(--accent); }
+.page-head-pill b { color: var(--text); font-weight: 600; }
+.page-head-pill .accent { color: var(--accent); }
 
 @media (max-width: 640px) {
-  .ph { margin-bottom: 14px; }
-  .ph-row { flex-wrap: wrap; gap: 12px; }
-  .ph-icon { width: 40px; height: 40px; border-radius: 11px; }
-  .ph .ph-title { font-size: 22px; }
-  .ph-text { flex-basis: calc(100% - 52px); padding-top: 0; }
-  .ph-sub { font-size: 14px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-  .ph-actions { flex-basis: 100%; justify-content: flex-start; padding-top: 0; }
-  .ph-meta { padding-left: 0; }
+  .page-head { margin-bottom: 14px; }
+  /* Телефон: иконка и заголовок в строку, подзаголовок и действия ниже на всю ширину */
+  .page-head-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon title" "sub sub" "actions actions"; column-gap: 12px; }
+  .page-head-icon { align-self: center; width: 40px; height: 40px; border-radius: 11px; }
+  .page-head .page-head-title { font-size: 22px; }
+  .page-head-sub { font-size: 14px; margin-top: 8px; }
+  .page-head-actions { justify-content: flex-start; margin-top: 10px; }
+  .page-head-meta { padding-left: 0; }
 }

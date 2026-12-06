@@ -83,8 +83,7 @@ export default function Terminal() {
 
   return (
     <section className="terminal">
-      <PageHeader route="terminal" sub="Финал сюжета 1.0. Отметьте, где вы сейчас, — сайт покажет, что осталось и готовы ли друзья."
-        meta={[data && !busy ? <>До Терминала: <b>{sum.done}</b> из {sum.total}</> : null]} />
+      <PageHeader route="terminal" sub="Финал сюжета 1.0: что осталось до Терминала и готовы ли друзья." />
 
       <div className="card tm-summary pg-me">
         <label className="pg-where">

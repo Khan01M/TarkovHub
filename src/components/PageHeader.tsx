@@ -14,11 +14,12 @@ type Props = {
   route: RouteId;
   /** По умолчанию — название раздела из routes.ts */
   title?: ReactNode;
+  /** Одна короткая фраза (до ~90 символов) */
   sub?: ReactNode;
   /** Кнопки и поля справа (на телефоне — под заголовком) */
   actions?: ReactNode;
-  /** Пилюли с ключевыми числами. null — данные ещё грузятся: место под строку держим, чтобы не прыгало */
-  meta?: ReactNode[] | null;
+  /** Пилюли с ключевыми числами; пустые (null/false) пропускаются, без пилюль строки нет */
+  meta?: ReactNode[];
   /** Ссылка назад, например на список боссов */
   back?: { href: string; label: string };
 };
@@ -28,19 +29,17 @@ export default function PageHeader({ route, title, sub, actions, meta, back }: P
   const r = routeById(route);
   const pills = (meta || []).filter((m) => m !== null && m !== undefined && m !== false && m !== '');
   return (
-    <header className="ph">
-      {back && <a href={back.href} className="link small ph-back">← {back.label}</a>}
-      <div className="ph-row">
-        <span className="ph-icon"><Icon name={r.icon} size={22} /></span>
-        <div className="ph-text">
-          <h1 className="ph-title">{title ?? r.label}</h1>
-          {sub && <p className="ph-sub">{sub}</p>}
-        </div>
-        {actions && <div className="ph-actions">{actions}</div>}
+    <header className="page-head">
+      {back && <a href={back.href} className="link small page-head-back">← {back.label}</a>}
+      <div className="page-head-row">
+        <span className="page-head-icon"><Icon name={r.icon} size={22} /></span>
+        <h1 className="page-head-title">{title ?? r.label}</h1>
+        {sub && <p className="page-head-sub">{sub}</p>}
+        {actions && <div className="page-head-actions">{actions}</div>}
       </div>
-      {meta !== undefined && (
-        <div className="ph-meta">
-          {pills.map((m, i) => <span key={i} className="ph-pill">{m}</span>)}
+      {pills.length > 0 && (
+        <div className="page-head-meta">
+          {pills.map((m, i) => <span key={i} className="page-head-pill">{m}</span>)}
         </div>
       )}
     </header>

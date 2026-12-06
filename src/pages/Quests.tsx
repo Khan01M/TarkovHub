@@ -223,7 +223,7 @@ export default function Quests() {
 
   return (
     <section className="qs">
-      <PageHeader route="quests" sub="Отмечайте выполненные квесты — сайт покажет, какие можно взять дальше и где их делать." />
+      <PageHeader route="quests" sub="Отмечайте выполненные квесты — сайт покажет, какие можно взять дальше." />
       <details className="card howto pg-howto" open={howtoOpen.current || undefined}>
         <summary><b>Как пользоваться</b></summary>
         <ol className="small">
