@@ -4,7 +4,7 @@ import { useData, State, Search, norm, Img } from '../ui';
 import { num, rub, loadMaps, loadItems } from '../api';
 import RefEmpty from '../components/RefEmpty';
 import PageHeader from '../components/PageHeader';
-import { useSession, K, saveScroll, useRestoreScroll } from '../storage';
+import { useSession, K, saveScroll, takeScroll, useRestoreScroll } from '../storage';
 import { Icon } from '../icons';
 import { capList } from '../raid';
 
@@ -167,6 +167,8 @@ function useBosses() {
 export default function Bosses() {
   const [slug, setSlug] = useState(routeBoss);
   useEffect(() => { const f = () => setSlug(routeBoss()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  // Ушли из раздела — забываем прокрутку списка (переход список ↔ босс не размонтирует этот компонент)
+  useEffect(() => () => { takeScroll(SCROLL_ID); }, []);
   const { bosses, error, loading } = useBosses();
   const boss = slug ? bosses.find((b: any) => b.normalizedName === slug) : null;
   // Максимум по каждой части тела среди всех боссов — чтобы полосы можно было сравнивать между страницами

@@ -56,6 +56,8 @@ export default function Maps() {
   const [questScope, setQuestScope] = useState<'current' | 'all'>(() => { try { return (localStorage.getItem('mapQuestScope') as any) || 'current'; } catch { return 'current'; } });
   const setScope = (v: 'current' | 'all') => { setQuestScope(v); try { localStorage.setItem('mapQuestScope', v); } catch { /* ignore */ } };
   const [selTask, setSelTask] = useState<string | null>(null);
+  // Карта открыта на весь экран (MapView сообщает сам)
+  const [mapFs, setMapFs] = useState(false);
   const [focus, setFocus] = useState<{ n: number; pts: [number, number][] } | null>(null);
   useEffect(() => { setSelTask(null); setFocus(null); }, [map?.id, questScope]);
 
@@ -102,7 +104,8 @@ export default function Maps() {
     setSelTask(id);
     if (id && fromList) setFocus({ n: Date.now(), pts: questPoints.filter((p) => p.taskId === id).map((p) => [p.x, p.z]) });
     if (id && fromList) toMap();
-    if (id && !fromList) setTimeout(() => document.getElementById('mq-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+    // В полноэкранном режиме список под картой не прокручиваем — страница под слоем не должна уезжать
+    if (id && !fromList && !mapFs) setTimeout(() => document.getElementById('mq-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   };
   // Чип выхода: включаем его слой (иначе точки не видно) и центрируем карту на нём
   const focusExtract = (f: string, pt: [number, number]) => {
@@ -110,6 +113,14 @@ export default function Maps() {
     setFocus({ n: Date.now(), pts: [pt] });
     toMap();
   };
+  // Плашка выбранного квеста: у SVG-карты рисуется внутри MapView (видна и в полноэкранном режиме)
+  const selQuest = selTask ? mapQuests.find((x) => x.task.id === selTask) : undefined;
+  const selBox = selQuest ? (
+    <div className="map-sel">
+      <b>{selQuest.task.name}</b> <span className="muted small">· {selQuest.task.trader} · точек на карте: {questPoints.filter((p) => p.taskId === selTask).length}</span>
+      <button className="linkbtn small" onClick={() => chooseTask(null, false)}>Снять выделение</button>
+    </div>
+  ) : null;
   // Описание локации длинное: на телефоне свёрнуто (значение берём один раз — дальше открывает сам пользователь)
   const [descOpen] = useState(() => !window.matchMedia?.(PHONE).matches);
   const [track, setTrack] = useState<Pos[]>([]);
@@ -146,11 +157,11 @@ export default function Maps() {
             {maps.map((m: any) => <button key={m.id} className={m.id === map.id ? 'chip on' : 'chip'} onClick={() => pick(m.normalizedName)}>{m.name}</button>)}
           </div>
           <div className="map-layout">
-            <div className={hasMapImage(map.normalizedName) ? 'card map-main r3-map-sticky' : 'card map-main'} ref={mapRef}>
+            <div className={['card map-main', hasMapImage(map.normalizedName) && 'r3-map-sticky', mapFs && 'r3-map-fs'].filter(Boolean).join(' ')} ref={mapRef}>
               <div className="legend r3-layers" role="group" aria-label="Что показать на карте">
-                <span className="muted small">Выходы:</span>
+                <span className="muted small">Слои:</span>
                 {(['pmc', 'shared', 'scav'] as const).map((f) => (
-                  <button key={f} type="button" className={show[f] ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show[f]}
+                  <button key={f} type="button" className={show[f] ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show[f]} aria-label={`Выходы: ${FACTION[f].label}`}
                     title={`Выходы: ${FACTION[f].label}. ${FACTION[f].hint}`} onClick={() => setShow((s) => ({ ...s, [f]: !s[f] }))}>
                     <i style={{ background: FACTION[f].color }} />{FACTION[f].label}
                   </button>
@@ -167,17 +178,11 @@ export default function Maps() {
                 {marks.length > 0 && <a className="r3-layer-static small link" href="#/terminal" title="Зона, откуда можно перейти на карту «Терминал»"><i className="tm-mark" /> Терминал</a>}
               </div>
               {hasMapImage(map.normalizedName)
-                ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} />
-                : <MapCanvas map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} />}
-              {selTask && (() => {
-                const q = mapQuests.find((x) => x.task.id === selTask);
-                return q ? (
-                  <div className="map-sel">
-                    <b>{q.task.name}</b> <span className="muted small">· {q.task.trader} · точек на карте: {questPoints.filter((p) => p.taskId === selTask).length}</span>
-                    <button className="linkbtn small" onClick={() => chooseTask(null, false)}>Снять выделение</button>
-                  </div>
-                ) : null;
-              })()}
+                ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} below={selBox} onFsChange={setMapFs} />
+                : <>
+                    <MapCanvas map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} />
+                    {selBox}
+                  </>}
               <details className="ref-legend ref-map-help">
                 <summary>Как читать карту</summary>
                 <ul>
@@ -186,7 +191,8 @@ export default function Maps() {
                   ))}
                   <li>Условия выходов (оплата, рубильник, без рюкзака) — на <a className="ref-boss-link" href={`https://tarkov.dev/map/${encodeURIComponent(map.normalizedName)}`} target="_blank" rel="noreferrer">подробной карте tarkov.dev ↗</a>.</li>
                   <li><i className="q-pin" /> Булавки — точки квестов. Нажмите на булавку, чтобы увидеть, что там нужно сделать.</li>
-                  <li>Если у карты есть этажи и подвалы — они переключаются списком «Уровень земли» у карты.</li>                </ul>
+                  <li>Если у карты есть этажи и подвалы — они переключаются списком «Уровень земли» у карты.</li>
+                </ul>
               </details>
             </div>
             <div className="side">

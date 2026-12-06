@@ -1,7 +1,7 @@
 // Карта местности: SVG-карты tarkov.dev (автор — Shebuka, github.com/the-hideout/tarkov-dev-svg-maps,
 // лицензия CC BY-NC-SA 4.0 — только некоммерческое использование, с указанием автора).
 // Поверх карты — выходы, спавны, точки квестов и ваша позиция. Колёсиком/щипком — масштаб, перетаскиванием — сдвиг.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Pos } from '../position';
 import { PinMark, QuestPin } from './Pin';
 import { useModalHistory } from '../modalHistory';
@@ -111,6 +111,8 @@ const isCoarse = () => typeof window !== 'undefined' && !!window.matchMedia?.('(
  */
 function FsClose({ onClose }: { onClose: () => void }) {
   const close = useModalHistory(onClose);
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => { ref.current?.focus(); }, []);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', esc);
@@ -118,17 +120,21 @@ function FsClose({ onClose }: { onClose: () => void }) {
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = prev; };
   }, [close]);
-  return <button className="btn ghost small map-fs-close" onClick={close} aria-label="Закрыть полноэкранную карту" title="Закрыть (Esc)">✕</button>;
+  return <button ref={ref} className="btn ghost small map-fs-close" onClick={close} aria-label="Закрыть полноэкранную карту" title="Закрыть (Esc)">✕</button>;
 }
 
 
 /** Особая точка на карте (например, переход на Терминал): ромб с подписью и, если есть, контур зоны */
 export type MapMark = { x: number; z: number; label: string; outline?: [number, number][] };
 
-export default function MapView({ map, track, show, quests = [], selected, onSelect, focus, marks = [] }: {
+export default function MapView({ map, track, show, quests = [], selected, onSelect, focus, marks = [], below, onFsChange }: {
   map: any; track: Pos[]; show: Record<string, boolean>; quests?: QuestPin[];
   selected?: string | null; onSelect?: (id: string | null) => void; focus?: { n: number; pts: [number, number][] } | null;
   marks?: MapMark[];
+  /** Под картой внутри её обёртки (плашка выбранного квеста) — так она видна и в полноэкранном режиме */
+  below?: ReactNode;
+  /** Вход в полноэкранный режим и выход из него (странице — чтобы не прокручивать себя под картой) */
+  onFsChange?: (fs: boolean) => void;
 }) {
   const cfg = IMAGES[ALIAS[map.normalizedName] || map.normalizedName];
   const [floor, setFloor] = useState('');
@@ -185,11 +191,17 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
   const [coarse] = useState(isCoarse);
   useEffect(() => setFs(false), [map.id]);
   useEffect(() => { pointers.current.clear(); dragged.current = false; }, [fs]);
+  // Закрыли полноэкранный режим — фокус обратно на кнопку «На весь экран»
+  const fsBtn = useRef<HTMLButtonElement>(null);
+  const wasFs = useRef(false);
+  useEffect(() => { if (wasFs.current && !fs) fsBtn.current?.focus(); if (wasFs.current !== fs) onFsChange?.(fs); wasFs.current = fs; }, [fs]);
   const onDown = (e: React.PointerEvent) => { pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); dragged.current = false; downAt.current = { x: e.clientX, y: e.clientY }; };
   // pointercancel приходит и тогда, когда браузер забрал жест себе (touch-action: pan-y — прокрутка страницы):
   // просто забываем палец, состояние перетаскивания сбросится на следующем касании
   const onUp = (e: React.PointerEvent) => { pointers.current.delete(e.pointerId); if (!pointers.current.size) downAt.current = null; };
   const onMove = (e: React.PointerEvent) => {
+    // Сенсорный экран вне полноэкранного режима: карту жестами не двигаем (листается страница), тапы по булавкам работают
+    if (coarse && !fs) return;
     const prev = pointers.current.get(e.pointerId);
     if (!prev) return;
     if (downAt.current && Math.hypot(e.clientX - downAt.current.x, e.clientY - downAt.current.y) > 5) {
@@ -292,17 +304,16 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
         <div className="map-tools">
           <button className="btn ghost small" onClick={() => zoomAt(1 / 1.5)} aria-label="Приблизить" title="Приблизить">＋</button>
           <button className="btn ghost small" onClick={() => zoomAt(1.5)} aria-label="Отдалить" title="Отдалить">－</button>
-          <button className="btn ghost small map-all" onClick={() => setVb(full)} aria-label="Вся карта" title="Вся карта">
-            <span className="map-all-ico" aria-hidden="true">⤢</span><span className="map-all-txt">Вся карта</span>
-          </button>
+          <button className="btn ghost small map-all" onClick={() => setVb(full)} aria-label="Вся карта" title="Вся карта">⤢</button>
           {fs
             ? <FsClose onClose={() => setFs(false)} />
-            : <button className="btn ghost small map-fs-btn" onClick={() => setFs(true)} aria-label="Карта на весь экран" title="На весь экран">На весь экран</button>}
+            : <button ref={fsBtn} className="btn small map-fs-btn" onClick={() => setFs(true)} aria-label="Карта на весь экран" title="На весь экран">На весь экран</button>}
         </div>
       </div>
+      {below}
       <div className="muted small map-note">
         {coarse
-          ? 'Вверх-вниз по карте листается страница. Двигать и масштабировать двумя пальцами — в режиме «На весь экран».'
+          ? 'На странице карта не двигается, чтобы не мешать листать. Двигать и масштабировать двумя пальцами — в режиме «На весь экран».'
           : 'Масштаб — колёсико мыши, два пальца или кнопки ＋/－; двигать — перетаскиванием.'}
         {' '}Карта: Shebuka / tarkov.dev, лицензия CC BY-NC-SA 4.0.
       </div>

@@ -171,7 +171,6 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-
 .map-tools { position: absolute; top: 8px; right: 8px; }
 .map-empty { padding: 60px 20px; text-align: center; color: var(--muted); background: var(--sunken); border-radius: 8px; }
 .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 13px; }
-.legend label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
 .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .legend i.me { background: var(--accent2); box-shadow: 0 0 0 3px rgba(217,87,59,.3); }
 ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
@@ -798,8 +797,6 @@ a.section-card:focus-visible { outline: 2px solid var(--accent); outline-offset:
   .ref-page select, .ref-page .search { min-height: 42px; }
   .ref-page .map-tools .btn.small { min-width: 42px; min-height: 42px; }
   .ref-page .map-floors select { min-height: 42px; }
-  .ref-page .ref-map-legend label { min-height: 32px; }
-  .ref-page .ref-map-legend input[type=checkbox] { width: 18px; height: 18px; }
   .ref-page .used-check { min-height: 36px; }
   .ref-page .used-check input { width: 18px; height: 18px; }
   .ref-legend summary { padding: 8px 0; }

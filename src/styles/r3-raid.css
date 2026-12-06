@@ -11,18 +11,17 @@
 /* ---------- Карты: кнопки карты ---------- */
 /* ПК: обёртка прозрачна, этажи и ＋/－ лежат поверх карты, как раньше (абсолютно внутри .map-wrap) */
 .map-bar { display: contents; }
-.map-all-txt, .map-fs-btn { display: none; }
+.map-fs-btn { display: none; }
 
-/* Телефон: кнопки не закрывают картинку — полосой под картой, «Вся карта» текстом */
+/* Телефон: кнопки не закрывают картинку — полосой под картой.
+   Первый ряд: этаж, ＋, －, ⤢; «На весь экран» встаёт рядом, если влезает, иначе — заметной кнопкой на всю ширину */
 @media (max-width: 640px) {
   .map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
-  .map-bar .map-floors, .map-bar .map-tools { position: static; }
-  .map-bar .map-floors { flex: 1 1 100%; }
+  .map-bar .map-floors { position: static; flex: 1 1 120px; min-width: 0; }
   .map-bar .map-floors select { width: 100%; }
-  .map-bar .map-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .map-bar .map-tools { display: contents; }
   .map-bar .map-tools .btn.small { margin: 0; }
-  .map-all-ico { display: none; }
-  .map-all-txt { display: inline; }
+  .map-bar .map-fs-btn { flex: 1 1 140px; }
   .map-loading { top: 12px; }
 }
 
@@ -45,21 +44,25 @@
 .map-fs .map-bar .map-floors select { width: 100%; min-height: 44px; }
 .map-fs .map-bar .map-tools { display: flex; gap: 6px; margin-left: auto; }
 .map-fs .map-bar .map-tools .btn.small { margin: 0; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
-.map-fs .map-all-ico { display: none; }
-.map-fs .map-all-txt { display: inline; }
 .map-fs .map-note { display: none; }
+/* Плашка выбранного квеста — между картой и кнопками */
+.map-fs .map-sel { flex: none; order: 1; margin: 8px 10px; position: relative; z-index: 1; }
+.map-fs .map-bar { order: 2; }
 .map-fs .map-loading { top: calc(12px + env(safe-area-inset-top, 0px)); }
 
 /* ПК (две колонки): SVG-карта липкая в своей колонке и целиком влезает в окно (1366×768) */
 @media (min-width: 861px) {
   .map-main.r3-map-sticky { position: sticky; top: calc(var(--topbar-h) + 12px); display: flex; flex-direction: column;
-    max-height: calc(100vh - var(--topbar-h) - 24px); }
+    max-height: calc(100vh - var(--topbar-h) - 24px); overflow-y: auto; }
   .r3-map-sticky > * { flex: none; }
   .r3-map-sticky > .map-wrap:not(.map-fs) { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .r3-map-sticky .map-wrap:not(.map-fs) > * { flex: none; }
   .r3-map-sticky .map-wrap:not(.map-fs) > .map-svg.map-real { flex: 0 1 auto; min-height: 200px; max-height: calc(100vh - var(--topbar-h) - 24px); }
   /* sticky создаёт свой слой — полноэкранная карта (планшет) внутри него оказалась бы под верхней панелью */
-  .map-main.r3-map-sticky:has(.map-fs) { position: static; }
+  /* класс r3-map-fs ставит Maps.tsx; :has — запасной путь. Отдельными правилами: без поддержки :has
+     браузер отбросил бы весь список селекторов */
+  .map-main.r3-map-sticky.r3-map-fs { position: static; overflow: visible; }
+  .map-main.r3-map-sticky:has(.map-fs) { position: static; overflow: visible; }
 }
 
 /* ---------- Карты: описание и выходы ---------- */
