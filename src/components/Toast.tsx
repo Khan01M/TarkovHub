@@ -33,6 +33,11 @@ export function toast(msg: string, opts: ToastOptions = {}) {
   arm();
 }
 
+/** Сейчас виден тост с «Отменить» — второстепенные подсказки его не заменяют */
+export function hasUndoToast() {
+  return !!current?.undo;
+}
+
 /** Убрать тост (смена страницы, режима или аккаунта: откат не должен сработать в другом месте) */
 export function clearToast() {
   if (current) set(null);
@@ -63,8 +68,10 @@ export function ToastHost() {
   const undo = () => {
     const f = t?.undo;
     if (!f) return;
+    paused = false; // кнопка исчезнет вместе с фокусом, blur может не прийти
     set(null);
-    if (f() === 'busy') toast('Не удалось отменить — отметки загружаются');
+    // Откат не использован — даём нажать ещё раз, когда отметки догрузятся
+    if (f() === 'busy') toast('Отметки ещё загружаются — нажмите «Отменить» ещё раз', { undo: f });
   };
   const show = t || last;
   // Контейнер живёт всегда, меняется только текст — иначе скринридеры не озвучат сообщение

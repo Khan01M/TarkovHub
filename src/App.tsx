@@ -12,7 +12,7 @@ import Overview from './pages/Overview';
 import Hideout from './pages/Hideout';
 import Terminal from './pages/Terminal';
 import ErrorBoundary from './components/ErrorBoundary';
-import { ToastHost, toast, clearToast } from './components/Toast';
+import { ToastHost, toast, clearToast, hasUndoToast } from './components/Toast';
 import { useAuth, signIn, signOut } from './auth';
 import { useSaveState, clearTeamCache } from './progress';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
@@ -192,7 +192,7 @@ function SaveDot({ mode, userId }: { mode: GameMode; userId: string }) {
   const on = !!unsaved && !!(error || late);
   // Первый раз за сессию объясняем, что это за точка
   useEffect(() => {
-    if (!on) return;
+    if (!on || hasUndoToast()) return; // не затираем «Отменить»; подскажем при следующем появлении точки
     try { if (sessionStorage.getItem(DOT_HINT)) return; sessionStorage.setItem(DOT_HINT, '1'); } catch { /* без sessionStorage — подсказываем каждый раз */ }
     toast('Отметки не сохранены — нажмите на точку, чтобы повторить');
   }, [on]);

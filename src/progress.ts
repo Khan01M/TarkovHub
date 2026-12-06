@@ -232,6 +232,7 @@ function flush(mode: GameMode, userId: string): Promise<void> {
       if (last && last.sig === sig && last.id !== id) {
         const prev = last;
         if (!(prev.id in q.pending)) { q.pending = { ...q.pending, [prev.id]: prev.v }; mergePending(k, [[prev.id, prev.v]]); }
+        q.tried.add(prev.id); // ключ уже уходил на сервер: откат должен идти записью, а не снятием с очереди
         q.rejected.delete(prev.id);
         if (!q.rejected.size) q.rejectError = null;
         console.warn('quest_progress: одинаковая ошибка у разных отметок — похоже на сбой сервера или прав', e.message);
