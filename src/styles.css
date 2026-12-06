@@ -511,7 +511,6 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .quest .objs input, .quest .q-taken input { width: 22px; height: 22px; margin: 0; flex: none; }
 .objs li > .badge { margin-top: 6px; }
 .q-taken { margin: 0 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-.q-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
 @media (max-width: 640px) { .objs label, .q-taken { min-height: 40px; padding: 9px 0; } }
 .objs li.on span { color: var(--muted); text-decoration: line-through; }
 .badge.fir { background: var(--st-done-bg); color: var(--st-done); margin-left: 6px; }

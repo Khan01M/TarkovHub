@@ -109,7 +109,8 @@ export default function Quests() {
     if (id === 'kappa') setKappa(false);
     if (id === 'hideDone') setHideDone(false);
   };
-  const resetFilters = () => { setTrader(''); setMapF(''); setKappa(false); setHideDone(false); setQ(''); setTogetherRaw(''); };
+  // «По лояльности» торговец — вкладка, а не фильтр: его не сбрасываем
+  const resetFilters = () => { if (!byLoyalty) setTrader(''); setMapF(''); setKappa(false); setHideDone(false); setQ(''); setTogetherRaw(''); };
 
   // Только что отмеченный квест не исчезает из-под пальца: держим его в списке (приглушённым),
   // пока не сменились фильтры или вы не ушли со страницы
@@ -149,15 +150,11 @@ export default function Quests() {
 
   const doneCount = tasks.filter((t) => done[t.id]).length;
   // Инструкция открыта, пока её не закрывали и не отмечено ни одного квеста (флаг howtoSeen на устройстве).
-  // Уровень/ЛЛ/фракция раскрыты, пока уровень не задан вручную. Решаем один раз, когда загрузились квесты
-  // и прогресс, — чтобы блоки не схлопывались под пальцем.
+  // Решаем один раз, когда загрузились квесты и прогресс, — чтобы блок не схлопывался под пальцем.
+  // Уровень/ЛЛ/фракция всегда свёрнуты в сводку: в ней уже видно «ур. N · авто».
   const howtoOpen = useRef<boolean | null>(null);
-  const meOpen = useRef<boolean | null>(null);
   // auth 'loading': useProgress пока читает локальные отметки — ждём, иначе у вошедшего она останется открытой
-  if (howtoOpen.current === null && data && !progress.loading && a.status !== 'loading') {
-    howtoOpen.current = !readOnly && !howtoSeen && doneCount === 0;
-    meOpen.current = !readOnly && progress.canEdit && !storedLevel(myDone);
-  }
+  if (howtoOpen.current === null && data && !progress.loading && a.status !== 'loading') howtoOpen.current = !readOnly && !howtoSeen && doneCount === 0;
   // Есть отметки (с другого устройства, из логов) — инструкцию больше не раскрываем
   useEffect(() => { if (howtoOpen.current !== null && doneCount > 0 && !readOnly && !howtoSeen) setHowtoSeen(true); }, [doneCount, readOnly, howtoSeen, setHowtoSeen]);
   const onHowtoToggle = (e: React.SyntheticEvent<HTMLDetailsElement>) => { if (!e.currentTarget.open && !howtoSeen) setHowtoSeen(true); };
@@ -300,9 +297,9 @@ export default function Quests() {
       </div>
       {onlyOpen ? (
         <>
-          {/* Уровень, ЛЛ и фракция — одной строкой-сводкой; раскрыто, пока уровень не задан вручную */}
-          <details className="q-me" open={meOpen.current || undefined}>
-            <summary aria-label="Уровень ЧВК, лояльность и фракция">
+          {/* Уровень, ЛЛ и фракция — одной строкой-сводкой; раскрывает сам пользователь */}
+          <details className="q-me">
+            <summary>
               <span>ур. {level}{activeTrader ? ` · ЛЛ${llOf(activeTrader)} у ${activeTrader}` : ''} · {faction || 'обе фракции'}</span>
               {!readOnly && !setByUser && <span className="muted q-me-auto">авто</span>}
             </summary>
@@ -342,24 +339,24 @@ export default function Quests() {
         </>
       )}
       <div className="toolbar q-toolbar">
-        <Search value={q} onChange={setQ} placeholder="Название квеста или предмет…" />
+        <Search value={q} onChange={setQ} placeholder="Квест или предмет…" />
         <button className={`btn ghost q-fbtn${filtersOpen ? ' on' : ''}`} aria-expanded={filtersOpen} aria-controls="q-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
           Фильтры{panelActive.length > 0 && <b> · {panelActive.length}</b>}
         </button>
       </div>
-      {filtersOpen && (
-        <div className="q-fpanel" id="q-filters">
-          {listTrader && (
-            <select value={activeTrader} onChange={(e) => setTrader(e.target.value)} aria-label="Торговец"><option value="">Все торговцы</option>{traders.map((t) => <option key={t}>{t}</option>)}</select>
-          )}
-          <select value={mapF} onChange={(e) => setMapF(e.target.value)} aria-label="Карта"><option value="">Все карты</option>{maps.map((m) => <option key={m}>{m}</option>)}</select>
-          <div className="chips pg-wrap">
-            <button className={kappa ? 'chip on' : 'chip'} aria-pressed={kappa} onClick={() => setKappa(!kappa)} title="«Каппа» — самый большой защищённый контейнер, его дают за квест «Коллекционер». Цель на поздний вайп.">Нужны для Каппы</button>
-            {!onlyOpen && <button className={hideDone ? 'chip on' : 'chip'} aria-pressed={hideDone} onClick={() => setHideDone(!hideDone)}>Скрыть выполненные</button>}
-          </div>
+      {/* Панель в разметке всегда — aria-controls должен указывать на существующий id */}
+      <div className="q-fpanel" id="q-filters" hidden={!filtersOpen}>
+        {listTrader && (
+          <select value={activeTrader} onChange={(e) => setTrader(e.target.value)} aria-label="Торговец"><option value="">Все торговцы</option>{traders.map((t) => <option key={t}>{t}</option>)}</select>
+        )}
+        <select value={mapF} onChange={(e) => setMapF(e.target.value)} aria-label="Карта"><option value="">Все карты</option>{maps.map((m) => <option key={m}>{m}</option>)}</select>
+        <div className="chips pg-wrap">
+          <button className={kappa ? 'chip on' : 'chip'} aria-pressed={kappa} onClick={() => setKappa(!kappa)} title="«Каппа» — самый большой защищённый контейнер, его дают за квест «Коллекционер». Цель на поздний вайп.">Нужны для Каппы</button>
+          {!onlyOpen && <button className={hideDone ? 'chip on' : 'chip'} aria-pressed={hideDone} onClick={() => setHideDone(!hideDone)}>Скрыть выполненные</button>}
         </div>
-      )}
-      {anyFilter && (
+      </div>
+      {/* При пустом списке сброс — только в q-empty, чтобы не было двух одинаковых кнопок */}
+      {panelActive.length > 0 && !(data && list.length === 0) && (
         <div className="chips pg-wrap q-active" role="group" aria-label="Включённые фильтры">
           {panelActive.map((f) => (
             <button key={f.id} className="chip on" onClick={() => clearFilter(f.id)} aria-label={`Снять фильтр: ${f.label}`}>{f.label} ✕</button>
