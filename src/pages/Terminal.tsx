@@ -30,15 +30,15 @@ const SOURCES: [string, string][] = [
   ['Aquapado: The Ticket', 'https://tarkov.aquapado.com/guide/en/story/the-ticket/'],
 ];
 
-/** Пометка «не подтверждено данными игры» */
-/** Компактный значок «⚠»: подпись — при наведении (title) и по нажатию */
+/** Пометка «не подтверждено данными игры»: компактный значок «⚠», полное пояснение — при наведении (title) и по нажатию.
+ *  Ставится через неразрывный пробел после текста, чтобы значок не уходил на отдельную строку. */
 function Unverified({ text = 'по гайдам, проверьте в игре' }: { text?: string }) {
   const [open, setOpen] = useState(false);
   const full = `${text[0].toUpperCase()}${text.slice(1)}: сведения из сторонних гайдов, данными игры не подтверждены`;
   return (
     <button type="button" className={`badge warn tm-unv${open ? ' on' : ''}`} title={full} aria-label={full} aria-expanded={open}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(!open); }}>
-      ⚠{open && <span className="tm-unv-text"> {text}</span>}
+      ⚠{open && <span className="tm-unv-text"> {full}</span>}
     </button>
   );
 }
@@ -146,9 +146,9 @@ export default function Terminal() {
           <span className="muted"> переход отмечен ромбом.</span>
         </p>
         <ul className="small">
-          <li>Переход — через интерком у гарнизона порта. <Unverified /></li>
-          <li>Вход по времени рейда примерно с 21:00 до 06:00. <Unverified /></li>
-          <li>Когда тратится пропуск — неизвестно: по одной версии при входе, по другой — при смерти. <Unverified text="не подтверждено" /></li>
+          <li>Переход — через интерком у гарнизона порта.{'\u00a0'}<Unverified /></li>
+          <li>Вход по времени рейда примерно с 21:00 до 06:00.{'\u00a0'}<Unverified /></li>
+          <li>Когда тратится пропуск — неизвестно: по одной версии при входе, по другой — при смерти.{'\u00a0'}<Unverified text="не подтверждено" /></li>
         </ul>
       </div>
 
@@ -251,9 +251,9 @@ export default function Terminal() {
       <div className="card">
         <ul className="small">
           <li>Совет: возьмите пропуск каждому — неизвестно, хватит ли одного на группу.</li>
-          <li>Заходите на Берег и идите к переходу на Терминал (точка перехода — из данных игры). Вход примерно с 21:00 до 06:00 по времени рейда. <Unverified text="по гайдам" /></li>
+          <li>Заходите на Берег и идите к переходу на Терминал (точка перехода — из данных игры). Вход примерно с 21:00 до 06:00 по времени рейда.{'\u00a0'}<Unverified text="по гайдам" /></li>
           <li>Совет: договоритесь с командой, где встретиться на Береге перед переходом.</li>
-          <li>Пропуск, по одной из версий, теряется при смерти — снаряжение берите с расчётом на это. <Unverified text="по гайдам" /></li>
+          <li>Пропуск, по одной из версий, теряется при смерти — снаряжение берите с расчётом на это.{'\u00a0'}<Unverified text="по гайдам" /></li>
           <li>Если вы на одном из путей концовки — проверьте, что нужно взять с собой (в спойлерах выше).</li>
         </ul>
       </div>
@@ -297,7 +297,7 @@ function Passes({ data }: { data: TerminalData }) {
               {it.buy.length > 0 && (
                 <div className="small">{it.buy.map((b, i) => <div key={i} className="kv"><span>Купить: {b.vendor}</span><b>{rub(b.price)}</b></div>)}</div>
               )}
-              {isLetter && <div className="small muted">Лимит — 2 шт. за сброс торговца. <Unverified text="по гайдам" /></div>}
+              {isLetter && <div className="small muted">Лимит — 2 шт. за сброс торговца.{'\u00a0'}<Unverified text="по гайдам" /></div>}
               {recipes.map((c) => (
                 <div key={c.id} className="tm-craft">
                   <div className="small"><b>Крафт:</b> {c.stationName} {c.level}, {hoursText(c.duration)}</div>
@@ -362,7 +362,7 @@ function TeamBlock({ progress, team, rule, setRule, spoilers }: {
   const ruleText = rule === 'each' ? 'пропуск нужен каждому' : 'хватит одного пропуска на группу';
   return (
     <div className="card">
-      <div className="small">Пропуск нужен: <Unverified text="не проверено" /></div>
+      <div className="small">Пропуск нужен:{'\u00a0'}<Unverified text="не проверено" /></div>
       <div className="chips">
         <button className={rule === 'each' ? 'chip on' : 'chip'} onClick={() => setRule('each')}>каждому</button>
         <button className={rule === 'one' ? 'chip on' : 'chip'} onClick={() => setRule('one')}>одного на группу</button>

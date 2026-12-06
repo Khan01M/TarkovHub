@@ -73,7 +73,6 @@ export default function Market() {
         </ul>
       </details>
       <State loading={loading} error={error} />
-      {data && rows.length > 0 && <div className="muted small">Найдено: {rows.length}</div>}
       {data && rows.length === 0 && (
         <RefEmpty text={q ? `По запросу «${q}» ничего нет` : 'В этой категории ничего нет'}
           hint="Попробуйте часть названия или короткое имя (GPU, LEDX, «Слоны») и категорию «Все»." onReset={reset} />
@@ -91,8 +90,8 @@ export default function Market() {
               <span className="title mk-name">{it.name}</span>
               <span className="mk-meta">
                 {it.flea > 0
-                  ? <span className="price mk-price" title="Средняя цена на барахолке за 24 часа">{rub(it.flea)}</span>
-                  : <span className="small ref-noflea">{noFlea ? 'нельзя на барахолке' : 'нет цены барахолки'}</span>}
+                  ? <span className="price mk-price mk-pcell" title="Средняя цена на барахолке за 24 часа">{rub(it.flea)}</span>
+                  : <span className="small ref-noflea mk-pcell">{noFlea ? 'нельзя на барахолке' : 'нет цены барахолки'}</span>}
                 {ch != null && ch !== 0 && (
                   <span className={ch > 0 ? 'mk-delta up' : 'mk-delta down'} title="Изменение цены за 48 часов">
                     {ch > 0 ? '▲' : '▼'} {num(Math.abs(ch), 1)}%

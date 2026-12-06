@@ -122,7 +122,8 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
   byId: Record<string, Item>; have: Record<string, number>; onItem: (it: Item) => void; disabled: boolean;
 }) {
   const [filter, setFilter] = useState('');
-  // Требования следующего уровня: на ПК раскрыты, на телефоне свёрнуты
+  // Требования следующего уровня: на ПК раскрыты, на телефоне свёрнуты. Это только начальное состояние
+  // (без подписки на смену ширины) — дальше игрок сам открывает и закрывает, так и задумано
   const [wide] = useState(() => typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(min-width: 641px)').matches);
   const levelOf = (id: string) => (stationById[id] ? built(stationById[id]) : 0);
   const canBuild = (l?: HideoutLevel) => !!l && l.stations.every((r) => levelOf(r.id) >= r.level);

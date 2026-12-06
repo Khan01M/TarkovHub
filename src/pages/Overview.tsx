@@ -55,6 +55,7 @@ export default function Overview() {
           <input className="search level-input" type="number" min={1} max={79} placeholder="любой" disabled={!progress.canEdit} {...levelInput} />
         </label>
       } />
+      <p className="muted small ov-note">Задания, открытые у торговцев по вашему уровню и квестам. Лояльность и фракция — на странице <a className="link" href="#/quests">Квесты</a>.</p>
       {noMarks && !progress.loading && !progress.loadError && (
         <div className="alert info ov-line">
           <span className="grow"><b>Квесты не отмечены</b> — ниже все задания с начала игры.</span>
@@ -63,7 +64,7 @@ export default function Overview() {
       )}
       {canSignIn && (
         <div className="ov-line ov-line-plain muted small" title="Войдите через Discord, чтобы сохранить отметки в аккаунте и видеть прогресс друзей">
-          <span className="grow">Отметки хранятся только на этом устройстве.</span>
+          <span className="grow">Отметки хранятся только на этом устройстве — войдите, чтобы видеть прогресс друзей.</span>
           <button className="btn ghost small" onClick={() => { signIn().catch((e) => console.warn('signIn:', e)); }}>Войти</button>
         </div>
       )}
@@ -96,7 +97,8 @@ export default function Overview() {
 // ---------- Шапка рейда: куда идти и что взять ----------
 type MapRow = { id: string; name: string; tasks: number; objectives: number };
 const goMap = (id: string) => { try { localStorage.setItem('mapById', id); } catch { /* ignore */ } };
-const toRaidItems = () => document.getElementById('ov-raid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+const toRaidItems = () => document.getElementById('ov-raid')?.scrollIntoView({ block: 'start',
+  behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
 function RaidHeader({ rows, busy, levelInput }: { rows: MapRow[] | null; busy: boolean; levelInput: ReactNode }) {
   return (
@@ -176,12 +178,8 @@ function GoonTracker({ data }: { data: QuestData }) {
     <div className="card">
       <h3>Отслеживание Кочевников</h3>
       <p className="muted small">Гонщики — Рыцарь, Птичий Глаз и Большая Труба — кочуют между картами. Последние сообщения игроков (данные tarkov.dev):</p>
-      {last ? (
-        <>
-          <div className="goon-now">Последний раз: <b>{last.map}</b> · {ago(last.time)}</div>
-          <ul className="plain goon-list">{r.slice(1, 8).map((x, i) => <li key={i}>{x.map} <span className="muted small">· {ago(x.time)}</span></li>)}</ul>
-        </>
-      ) : <div className="muted small">Свежих сообщений нет. В этом режиме игроки давно не отмечали Кочевников — проверьте позже или переключитесь на другой режим.</div>}
+      <div className="goon-now">Последний раз: <b>{last.map}</b> · {ago(last.time)}</div>
+      <ul className="plain goon-list">{r.slice(1, 8).map((x, i) => <li key={i}>{x.map} <span className="muted small">· {ago(x.time)}</span></li>)}</ul>
       <a className="link small" href="#/bosses/knight">Страница Рыцаря →</a>
     </div>
   );
@@ -203,7 +201,7 @@ function Gunsmiths({ data, current }: { data: QuestData; current: QuestTask[] })
       <button className="ov-fold" onClick={() => setOpen(!open)} aria-expanded={open}>
         <h3>Оружейник</h3>
         <span className="grow muted small ov-fold-sum">{sum}</span>
-        <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+        <span className="ov-fold-act">{open ? 'Скрыть ▾' : 'Показать ▸'}</span>
       </button>
       {open && (
         <>
