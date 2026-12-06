@@ -28,12 +28,17 @@ export default function Maps() {
   const mapRef = useRef<HTMLDivElement>(null);
   const maps = useMemo(() => (data?.maps || []).filter((m: any) => m.name).sort((a: any, b: any) => a.name.localeCompare(b.name, 'ru')), [data]);
   const [sel, setSel] = useState<string>(() => { try { return localStorage.getItem('map') || ''; } catch { return ''; } });
-  // Переход из «Обзора»: карта выбрана по id
+  // Переход из «Обзора»: карта выбрана по id; из «Квестов»: по названию, и квест, который выделить
+  const pendingTask = useRef<{ map: string; task: string } | null>(null);
   useEffect(() => {
     if (!maps.length) return;
-    let id = ''; try { id = localStorage.getItem('mapById') || ''; localStorage.removeItem('mapById'); } catch { /* ignore */ }
-    const m = id && maps.find((x: any) => x.id === id);
-    if (m) pick(m.normalizedName);
+    let id = '', name = '', task = '';
+    try {
+      id = localStorage.getItem('mapById') || ''; name = localStorage.getItem('mapByName') || ''; task = localStorage.getItem('mapTask') || '';
+      ['mapById', 'mapByName', 'mapTask'].forEach((k) => localStorage.removeItem(k));
+    } catch { /* ignore */ }
+    const m = (id && maps.find((x: any) => x.id === id)) || (name && maps.find((x: any) => x.name === name));
+    if (m) { pick(m.normalizedName); pendingTask.current = task ? { map: m.id, task } : null; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maps]);
   const map = maps.find((m: any) => m.normalizedName === sel) || maps[0];
@@ -63,6 +68,15 @@ export default function Maps() {
       .filter((q) => q.objs.length > 0)
       .sort((a, b) => a.task.trader.localeCompare(b.task.trader, 'ru') || a.task.minPlayerLevel - b.task.minPlayerLevel);
   }, [qd.data, openIds, map, questScope]);
+  // Квест из перехода «На карте →» выделяем, когда открыта его карта и список квестов посчитан
+  // (эффект стоит после сброса выделения при смене карты — иначе сброс его затрёт)
+  useEffect(() => {
+    const p = pendingTask.current;
+    if (!p || map?.id !== p.map) return;
+    if (mapQuests.some((q) => q.task.id === p.task)) { pendingTask.current = null; chooseTask(p.task, true); }
+    else if (qd.data && !openWait.loading) pendingTask.current = null; // на этой карте квеста нет — просто карта
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map?.id, mapQuests]);
 
   const questPoints = useMemo(() => {
     const out: QuestPin[] = [];
