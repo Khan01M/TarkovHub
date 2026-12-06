@@ -26,3 +26,49 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
     </svg>
   );
 }
+
+// Типы целей квестов (objective.type из tarkov.dev). Тот же стиль 24×24, но без заливок: точки — путь нулевой длины
+// с круглым концом. Так иконку можно вложить в булавку карты и перекрасить одним stroke (см. .pin .pin-ico).
+const OBJ_PATHS = {
+  find: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5.5 5.5" /></>,
+  kill: <><circle cx="12" cy="12" r="7.5" /><path d="M12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6" /></>,
+  plant: <><path d="M12 3.5v10" /><path d="m8 9.5 4 4 4-4" /><path d="M4.5 15.5v4h15v-4" /></>,
+  give: <><path d="M12 3.5 4 7.5v9l8 4 8-4v-9l-8-4Z" /><path d="m4 7.5 8 4 8-4M12 11.5v9" /></>,
+  trade: <><path d="M4 8h14.5" /><path d="m15 4.5 3.5 3.5-3.5 3.5" /><path d="M20 16H5.5" /><path d="M9 12.5 5.5 16 9 19.5" /></>,
+  mark: <><path d="M5.5 21V3.5" /><path d="M5.5 4.5h12l-3 4 3 4h-12" /></>,
+  visit: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></>,
+  extract: <><path d="M13.5 4.5h-8v15h8" /><path d="M10 12h10.5" /><path d="m17 8.5 3.5 3.5-3.5 3.5" /></>,
+  use: <><path d="M12 3.5v17M4.6 7.75l14.8 8.5M19.4 7.75 4.6 16.25" /></>,
+  build: <><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z" /></>,
+  other: <><path d="M12 4.5v10" /><path d="M12 19.5h.01" /></>,
+};
+
+export type ObjIconName = keyof typeof OBJ_PATHS;
+export const OBJ_ICON_NAMES = Object.keys(OBJ_PATHS) as ObjIconName[];
+
+/** Тип цели квеста → иконка. Неизвестный тип — 'other' (через objIcon) */
+export const OBJ_ICON: Record<string, ObjIconName> = {
+  findItem: 'find', findQuestItem: 'find',
+  shoot: 'kill',
+  plantItem: 'plant', plantQuestItem: 'plant',
+  giveItem: 'give', giveQuestItem: 'give',
+  sellItem: 'trade',
+  mark: 'mark',
+  visit: 'visit',
+  extract: 'extract',
+  useItem: 'use',
+  buildWeapon: 'build',
+};
+export const objIcon = (type?: string): ObjIconName => (type && OBJ_ICON[type]) || 'other';
+/** Сырые фигуры иконки цели — для вложения в чужой <svg> (булавка карты) */
+export const objIconPaths = (type?: string) => OBJ_PATHS[objIcon(type)];
+
+/** Иконка типа цели квеста в тексте (списки целей): размер по умолчанию под строку 14–15 px */
+export function ObjIcon({ type, size = 16 }: { type?: string; size?: number }) {
+  return (
+    <svg className="icon obj-icon" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {objIconPaths(type)}
+    </svg>
+  );
+}

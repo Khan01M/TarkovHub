@@ -8,6 +8,7 @@ import ResetFilters from '../components/ResetFilters';
 import { useSession, useStored, K } from '../storage';
 import { oneOf } from '../viewState';
 import PageHeader from '../components/PageHeader';
+import { GUN_STEP, PHONE_Q, gunsVisible, nameHasCaliber } from '../gunList';
 
 
 // "Caliber556x45NATO" → "5.56x45 NATO"
@@ -65,6 +66,7 @@ function Guns() {
   const [sort, setSort] = useStored(K.weapons.sort, 'recoil', GUN_SORT_C);
   const [open, setOpen] = useState<Item | null>(null);
   const lazy = useLazyNeeds(!!open);
+  const [phone] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(PHONE_Q).matches);
   const calibers = useMemo(() => Array.from(new Set((data?.items || []).map((g: any) => g.gun?.caliber).filter(Boolean))).sort() as string[], [data]);
   // Сохранённый калибр, которого больше нет в данных, не должен молча прятать весь список
   const cal = data && calRaw && !calibers.includes(calRaw) ? '' : calRaw;
@@ -80,6 +82,12 @@ function Guns() {
     };
     return list.sort(by[sort]);
   }, [data, q, cal, sort]);
+  // Лимит «Показать ещё» привязан к поиску, калибру и сортировке: сменили что-то — снова первые GUN_STEP
+  // (вкладка «Патроны» размонтирует список — при возврате лимит тоже сначала)
+  const limitKey = `${q}|${cal}|${sort}`;
+  const [lim, setLim] = useState({ key: limitKey, n: GUN_STEP });
+  const limit = lim.key === limitKey ? lim.n : GUN_STEP;
+  const shown = gunsVisible(guns.length, { phone, filtered: !!(q || cal), limit });
 
   return (
     <>
@@ -113,7 +121,7 @@ function Guns() {
           onReset={() => { setQ(''); setCal(''); }} />
       )}
       <div className="glist">
-        {guns.map((g: any) => {
+        {guns.slice(0, shown).map((g: any) => {
           const p = g.gun;
           const price = buyPrice(g);
           return (
@@ -130,22 +138,28 @@ function Guns() {
                 <span className="wp-stat" title="Эргономика: больше — лучше"><b>{num(p.ergonomics)}</b><span>эрго</span></span>
                 <span className="wp-stat" title="Скорострельность, выстрелов в минуту"><b>{num(p.fireRate)}</b><span>выстр./мин</span></span>
               </div>
-              <div className="gprice" title="Дешевле всего купить">{price ? <><span className="ref-cap">купить</span>{rub(price)}</> : <span className="ref-cap">не продаётся</span>}</div>
+              <div className="wp-mini">
+                <span>отдача <b>{num(p.recoilVertical)}/{num(p.recoilHorizontal)}</b></span> · <span>эрго <b>{num(p.ergonomics)}</b></span> · <span><b>{num(p.fireRate)}</b>/мин</span>
+                {!nameHasCaliber(g.name) && <> · <span className="wp-cal" title="Калибр">{caliberName(p.caliber)}</span></>}
+              </div>
+              <div className="gprice" title="Дешевле всего купить">{price ? <><span className="ref-cap wp-buy">купить</span>{rub(price)}</> : <span className="ref-cap">не продаётся</span>}</div>
             </button>
           );
         })}
       </div>
+      {shown < guns.length && (
+        <button className="more" onClick={() => setLim({ key: limitKey, n: limit + GUN_STEP })}>Показать ещё · осталось {guns.length - shown}</button>
+      )}
       {lazy.loader}
       {open && <ItemModal item={open} allItems={data?.items} needs={lazy.needs} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </>
   );
 }
 
+// Сборка целиком на прозрачном фоне; не загрузилась — иконка предмета; нет и её — заглушка с буквой
 function GunThumb({ it }: { it: Item }) {
-  const [bad, setBad] = useState(false);
   const src = rowImage(it);
-  if (!src || bad) return <Img src={it.iconLink} alt={it.shortName} size={64} />;
-  return <img src={src} alt={it.shortName} loading="lazy" onError={() => setBad(true)} />;
+  return <Img src={src} fallback={src !== it.iconLink ? it.iconLink : undefined} alt="" letter={it.shortName || it.name} size={170} height={68} fill />;
 }
 
 function Ammo() {
@@ -210,7 +224,7 @@ function Ammo() {
             <tbody>
               {list.map((a: any) => (
                 <tr key={a.item.id} className="click" onClick={() => setOpen(a.item)}>
-                  <td><div className="cell-item"><Img src={a.item.iconLink} alt="" size={28} />{a.item.shortName || a.item.name}</div></td>
+                  <td><div className="cell-item"><Img src={a.item.iconLink} alt="" letter={a.item.shortName || a.item.name} size={28} />{a.item.shortName || a.item.name}</div></td>
                   <td><span className={`pen pen${penClass(a.penetrationPower)}`} title={penClass(a.penetrationPower) ? `С хорошим шансом пробивает броню до ${penClass(a.penetrationPower)} класса; чем больше запас, тем надёжнее` : 'Против брони слабый'}>{a.penetrationPower}</span></td>
                   <td>{a.projectileCount > 1 ? `${a.damage}×${a.projectileCount}` : a.damage}</td>
                   <td>{a.armorDamage}%</td>
