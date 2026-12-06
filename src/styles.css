@@ -732,3 +732,8 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 @media (max-width: 860px) {
   .pwa-offline { left: 12px; right: 12px; bottom: calc(66px + env(safe-area-inset-bottom)); justify-content: center; }
 }
+
+/* ===== team-filter ===== */
+/* «Взяты вместе с»: кнопки тиммейтов с аватаром */
+.pg-together > span { align-self: center; white-space: nowrap; }
+.pg-together .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 4px; }
