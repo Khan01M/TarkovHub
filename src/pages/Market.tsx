@@ -84,8 +84,7 @@ export default function Market() {
           const ch = it.changeLast48hPercent;
           const showSlot = it.slots > 1 || sort === 'slot';
           return (
-            <div key={it.id} className="row card mk-row" role="button" tabIndex={0} onClick={() => setOpen(it)}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(it); } }}>
+            <button type="button" key={it.id} className="row card mk-row" onClick={() => setOpen(it)}>
               <span className="mk-img"><Img src={it.iconLink} alt={it.shortName} /></span>
               <span className="title mk-name">{it.name}</span>
               <span className="mk-meta">
@@ -102,7 +101,7 @@ export default function Market() {
                 </span>
                 {showSlot && <span className="muted small mk-slot">{it.slots} кл. · за клетку <b className="ref-num">{rub(it.perSlot)}</b></span>}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>

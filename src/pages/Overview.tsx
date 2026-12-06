@@ -72,7 +72,8 @@ export default function Overview() {
         <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Текущие задания могут быть неточными.
           <button className="btn small" onClick={progress.reload}>Повторить</button></div>
       )}
-      <State loading={loading || progress.loading || open.loading} error={error || (open.error && `список квестов не загрузился (${open.error}) — текущие задания не посчитать`)} />
+      {/* Загрузку показываем, только пока данных нет: при повторной загрузке прогресса блоки не прыгают */}
+      <State loading={!data && (loading || progress.loading || open.loading)} error={error || (open.error && `список квестов не загрузился (${open.error}) — текущие задания не посчитать`)} />
       {data && (
         <>
           {openIds && <RaidItems data={data} current={current} done={progress.done} />}
@@ -198,11 +199,13 @@ function Gunsmiths({ data, current }: { data: QuestData; current: QuestTask[] })
   const sum = taken.length ? `сейчас ${taken.length}: ${takenNames.join(', ')}` : 'сейчас нет взятых частей';
   return (
     <div className="card ov-block">
-      <button className="ov-fold" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <h3>Оружейник</h3>
-        <span className="grow muted small ov-fold-sum">{sum}</span>
-        <span className="ov-fold-act">{open ? 'Скрыть ▾' : 'Показать ▸'}</span>
-      </button>
+      <h3 className="ov-fold-h">
+        <button className="ov-fold" onClick={() => setOpen(!open)} aria-expanded={open}>
+          <span className="ov-fold-title">Оружейник</span>
+          <span className="grow muted small ov-fold-sum">{sum}</span>
+          <span className="ov-fold-act">{open ? 'Скрыть ▾' : 'Показать ▸'}</span>
+        </button>
+      </h3>
       {open && (
         <>
           <div className="ov-head">

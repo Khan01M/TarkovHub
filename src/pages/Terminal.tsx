@@ -21,7 +21,8 @@ const SECTIONS: [string, string][] = [
   ['pg-tm-how', 'Как попасть'], ['pg-tm-pass', 'Пропуск'], ['pg-tm-hideout', 'Убежище'],
   ['pg-tm-story', 'Сюжет и концовка'], ['pg-tm-team', 'Команда'], ['pg-tm-raid', 'Перед рейдом'],
 ];
-const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start',
+  behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
 const SOURCES: [string, string][] = [
   ['Timesaver: карта Терминал — как попасть', 'https://timesaver.gg/blog/tarkov-terminal-map-escape-guide'],
