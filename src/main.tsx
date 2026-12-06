@@ -12,6 +12,9 @@ import './styles/r3-misc.css';
 import './styles/r4-team.css';
 import './styles/r4-feedback.css';
 import './styles/r4-lists.css';
+import './styles/r5-home.css';
+import './styles/r5-a11y.css';
+import './styles/r5-pages.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());
