@@ -336,15 +336,19 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
   --bg: #121518; --panel: #1b1f23; --panel2: #242a2f; --line: #333b42; --text: #e4e9ee; --muted: #8f99a3;
   --accent: #a9bccd; --on-accent: #0f1419; --accent2: #e07a4f; --sunken: #0c0f11; --topbar: rgba(18,21,24,.92);
   --info-bg: #1d242a; --hero: #232b32;
-  --pattern: repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
-    linear-gradient(160deg, rgba(255,255,255,.04), transparent 40%, rgba(255,255,255,.03) 70%, transparent);
+  /* Акцент близок к тексту (≈1.6:1) — ссылки и цены красим отдельным --link (7.2:1 к --panel), см. styles/r3-misc.css */
+  --link: #5eb0ff;
+  --pattern: repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, rgba(255,255,255,.025), transparent 40%, rgba(255,255,255,.02) 70%, transparent);
 }
 /* Тельняшка: тёмно-синие и белые полосы */
 [data-theme="telnyashka"] {
   --bg: #0d1626; --panel: #13203a; --panel2: #1a2a49; --line: #283c62; --text: #eef3fb; --muted: #97a7c2;
   --accent: #e8eef8; --on-accent: #0d1626; --accent2: #e0574a; --sunken: #0a111e; --topbar: rgba(13,22,38,.93);
   --info-bg: #182640; --hero: #182a4a;
-  --pattern: repeating-linear-gradient(180deg, rgba(255,255,255,.055) 0 9px, transparent 9px 24px);
+  /* Акцент почти белый (≈1.1:1 к тексту) — ссылки и цены красим --link (7:1 к --panel), см. styles/r3-misc.css */
+  --link: #5eb0ff;
+  --pattern: repeating-linear-gradient(180deg, rgba(255,255,255,.03) 0 9px, transparent 9px 24px);
 }
 /* Снаряжение: койот и кордура */
 [data-theme="gear"] {

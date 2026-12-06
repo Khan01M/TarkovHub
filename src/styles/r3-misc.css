@@ -1,1 +1,42 @@
 /* Круг 3, ветка misc: стили этой ветки. Подключается в main.tsx после pages.css. */
+
+/* ===== Темы «Тельняшка» и «Металл»: акцент почти не отличается от текста =====
+   --link задан в блоках этих тем (styles.css). Переопределяем и цвет, и --accent на самом элементе:
+   так ссылкой окрашиваются и правила посильнее (.ref-legend b.accent, .page-head-pill .accent).
+   Остальные темы не затронуты: без --link правила ниже к ним не применяются. */
+:is([data-theme="telnyashka"], [data-theme="metal"]) :is(.link, .linkbtn, .price, .accent, h4, .promo-code) {
+  --accent: var(--link); color: var(--link);
+}
+:is([data-theme="telnyashka"], [data-theme="metal"]) .link { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+
+/* Видимый сброс восстановленных поиска и фильтров (components/ResetFilters.tsx) */
+.r3-reset { display: inline-flex; align-items: center; min-height: 40px; margin: 0 0 6px; text-decoration: none; }
+.state .r3-reset { margin: 6px 0 0; }
+
+/* ===== Промокоды ===== */
+/* Длинный код переносится по границе, а не посреди каждого слова */
+.promo-code { word-break: normal; overflow-wrap: anywhere; }
+.r3-promo-scope { margin: 4px 0 4px; max-width: 100%; }
+.r3-promo-scope button { min-height: 40px; }
+.r3-promo-hint { margin: 2px 0 6px; }
+.r3-promo-hide { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin: 0 0 8px; cursor: pointer; }
+.r3-promo-hide input { width: 18px; height: 18px; margin: 0; }
+
+/* ===== Главная ===== */
+/* Строка в hero: статус вернувшегося и «С чего начать?». Высота постоянная — появление статуса ничего не сдвигает */
+.r3-hero-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-height: 40px; margin-top: 10px; }
+.r3-status { font-size: 14px; }
+.r3-status .link { margin-top: 0; display: inline-flex; align-items: center; min-height: 40px; }
+.r3-hero-row .linkbtn { min-height: 40px; }
+/* На ПК список не растягиваем на всю ширину — цена остаётся рядом с названием */
+.nav-loot { max-width: 720px; }
+.r3-loot { width: 100%; text-align: left; font: inherit; color: inherit; }
+.r3-loot .title { min-width: 0; overflow-wrap: anywhere; }
+.r3-loot-price { display: flex; flex-direction: column; align-items: flex-end; text-align: right; flex-shrink: 0; line-height: 1.3; }
+
+/* ===== Гайды: низ статьи ===== */
+.r3-guide-foot { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); }
+.r3-guide-more { list-style: none; padding-left: 0; margin: 0 0 10px; }
+.r3-guide-more li { margin: 0; padding: 6px 0; }
+.r3-guide-more .link { margin-top: 0; display: inline; }
+.r3-guide-back { display: inline-flex; align-items: center; min-height: 40px; margin-top: 4px; }
