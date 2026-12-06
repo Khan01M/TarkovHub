@@ -6,6 +6,7 @@ import { readRaids, locName } from '../logimport';
 import { useProgress, useLazyNumber } from '../progress';
 import { loadQuestData, useOpenTaskIds, QuestData, QuestTask, Gunsmith } from '../questdata';
 import { signIn } from '../auth';
+import PageHeader from '../components/PageHeader';
 
 
 const OBJ_ICON: Record<string, string> = {
@@ -47,8 +48,7 @@ export default function Overview() {
 
   return (
     <section>
-      <h1>Обзор</h1>
-      <p className="lead">Ваш план на рейд: какие задания открыты сейчас, на какую карту идти, что взять с собой и какие стволы собрать для «Оружейника». Считается по квестам, которые вы отметили выполненными (режим {mode === 'pve' ? 'PvE' : 'PvP'}).</p>
+      <PageHeader route="overview" sub="Ваш план на рейд: открытые задания, на какую карту идти и что взять с собой." />
       {noMarks && !progress.loading && !progress.loadError && (
         <div className="alert info nav-hint">
           <b>Вы ещё не отметили ни одного квеста</b> — поэтому ниже все задания, которые открыты с самого начала игры.

@@ -4,6 +4,7 @@ import { rub, num, loadItems } from '../api';
 import type { Item } from '../api';
 import ItemModal, { rowImage, buyPrice, useLazyNeeds } from '../components/ItemModal';
 import RefEmpty from '../components/RefEmpty';
+import PageHeader from '../components/PageHeader';
 
 
 // "Caliber556x45NATO" → "5.56x45 NATO"
@@ -38,7 +39,7 @@ export default function Weapons() {
   const [tab, setTab] = useState<'guns' | 'ammo'>('guns');
   return (
     <section className="ref-page">
-      <h1>Оружие и патроны</h1>
+      <PageHeader route="weapons" title="Оружие и патроны" sub="Характеристики стволов и какой патрон пробьёт броню противника." />
       <div className="tabs">
         <button className={tab === 'guns' ? 'on' : ''} onClick={() => setTab('guns')}>Оружие</button>
         <button className={tab === 'ammo' ? 'on' : ''} onClick={() => setTab('ammo')}>Патроны</button>

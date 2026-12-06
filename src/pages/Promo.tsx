@@ -4,6 +4,7 @@ import { uploadMarks, useProgress } from '../progress';
 import {
   migrateUsedCodes, mirrorLocal, promoChanges, promoKey, promoProgressMode, readOwner, readUsedLocal, sameMarks, usedInAccount, writeUsedLocal,
 } from '../promo';
+import PageHeader from '../components/PageHeader';
 
 // Список промокодов живёт в public/promocodes.json.
 // Сайт и приложения (EXE, APK) берут свежую версию с сайта, поэтому для
@@ -190,10 +191,8 @@ export default function Promo() {
 
   return (
     <section className="ref-page">
-      <h1>Промокоды</h1>
-      <p className="lead">
-        Бесплатное снаряжение от Battlestate Games. Обновлено {dateRu(data.updated)}{live ? '' : ' (без сети показана сохранённая копия)'}.
-      </p>
+      <PageHeader route="promo" sub="Бесплатное снаряжение от Battlestate Games."
+        meta={[<>Обновлено <b>{dateRu(data.updated)}</b></>, live ? null : 'Без сети: сохранённая копия']} />
 
       <details className="card howto" open={howtoOpen}>
         <summary><b>Как активировать</b></summary>

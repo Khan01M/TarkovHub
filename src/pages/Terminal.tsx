@@ -6,6 +6,7 @@ import { getGameMode, rub } from '../api';
 import { useProgress, useTeam } from '../progress';
 import { signIn } from '../auth';
 import { STORY_CHAPTERS } from '../guides';
+import PageHeader from '../components/PageHeader';
 import {
   loadTerminal, SHORELINE_MAP_ID, HIDEOUT_REQS, ROUTES, PASS_KEY, chapterKey, routeOf, routeChanges, chaptersDone,
   personalSteps, summarize, teamReadiness, stationOrFallback, builtLevel, hoursText, chaptersBeforeText, groupIds, inGroup,
@@ -82,8 +83,7 @@ export default function Terminal() {
 
   return (
     <section className="terminal">
-      <h1>Терминал</h1>
-      <p className="lead">Финальная карта сюжета версии 1.0. Отметьте, где вы сейчас, — сайт покажет, что осталось сделать до Терминала и готовы ли друзья.</p>
+      <PageHeader route="terminal" sub="Финал сюжета 1.0: что осталось до Терминала и готовы ли друзья." />
 
       <div className="card tm-summary pg-me">
         <label className="pg-where">
