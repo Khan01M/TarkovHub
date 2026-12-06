@@ -177,7 +177,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-
 ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .settings { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); word-break: break-all; }
 
-.guide { max-width: 760px; } .guide h1 { margin-top: 10px; }
+.guide { max-width: 760px; }
 .guide p, .guide li { font-size: 16px; line-height: 1.65; }
 .tip { background: var(--info-bg); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 6px; margin: 14px 0; }
 .guide-card { display: flex; flex-direction: column; gap: 6px; }
@@ -257,9 +257,6 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .hp-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .hp-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .hp-legend i.pmc-mark { width: 2px; height: 12px; background: #fff; border-radius: 1px; }
-.bodymap { display: flex; gap: 14px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
-.bodymap-list { flex: 1; }
-.bodymap .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
 .boss .btn.ghost.small { align-self: flex-start; margin-top: 8px; }
 @media (max-width: 860px) {
   .boss-viewer { grid-template-columns: 1fr; }
@@ -281,9 +278,7 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 
 /* Страница босса */
 .boss-link { color: inherit; }
-.boss-link .link { margin-top: 10px; }
-.boss-page h1 { margin-top: 10px; }
-.boss-sub { margin-bottom: 14px; } .accent { color: var(--accent); }
+.accent { color: var(--accent); }
 .boss-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 12px; margin-bottom: 12px; }
 .boss-poster { padding: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(ellipse at 50% 40%, #2b3a2c 0%, #121514 75%); min-height: 420px; }
@@ -382,7 +377,6 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .sw-gear { background: repeating-linear-gradient(45deg, rgba(0,0,0,.18) 0 2px, transparent 2px 5px), linear-gradient(90deg, #caa86a, #8a6f43); }
 
 /* Обзор */
-.level-bar { align-items: center; }
 .level-input.search { width: 90px; min-width: 0; flex: none; padding: 6px 10px; }
 .ov-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .ov-block { margin-bottom: 12px; }
@@ -507,7 +501,6 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 }
 .stat b .pen { font-size: 16px; color: #111; } .stat b .pen.pen0 { color: #eee; }
 .tip.warn { border-left-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 12%, transparent); }
-.guide-meta { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
 .guide-links { list-style: none; padding-left: 0; } .guide-links li { margin: 6px 0; }
 
 /* ---------- Цели квестов ---------- */
@@ -697,8 +690,6 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 a.section-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .section-card .tm-home { margin-top: 4px; }
 .nav-loot .row-main { min-height: 40px; }
-.nav-hint { margin: 0 0 12px; }
-.nav-hint .btn.small { display: inline-block; }
 
 @media (max-width: 860px) {
   .nav-more-top { display: none; }
@@ -812,8 +803,6 @@ a.section-card:focus-visible { outline: 2px solid var(--accent); outline-offset:
   .ref-page .used-check { min-height: 36px; }
   .ref-page .used-check input { width: 18px; height: 18px; }
   .ref-legend summary { padding: 8px 0; }
-  /* В списке боссов схема здоровья занимает пол-экрана — она есть на странице босса */
-  .ref-boss-list .bodymap { display: none; }
   /* Окно предмета: картинка поменьше, чтобы цены были видны сразу */
   .im-hero { min-height: 0; padding: 8px; }
   .im-img { max-height: 26vh; }
