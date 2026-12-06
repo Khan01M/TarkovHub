@@ -59,9 +59,51 @@ export function Search({ value, onChange, placeholder }: { value: string; onChan
 
 export const norm = (s: string) => (s || '').toLowerCase().replace(/ё/g, 'е');
 
-export function Img({ src, alt, size = 48 }: { src?: string; alt: string; size?: number }) {
-  if (!src) return <div className="img-ph" style={{ width: size, height: size }} />;
-  return <img className="thumb" src={src} alt={alt} width={size} height={size} loading="lazy" />;
+/** Буква для заглушки картинки: первая буква или цифра названия, иначе пусто (тогда рисуется значок) */
+export const imgLetter = (alt?: string) => ((alt || '').match(/[\p{L}\p{N}]/u)?.[0] || '').toUpperCase();
+
+// wait — грузится (пульс), in — загрузилась (плавное появление), done — уже была в кэше (без анимации)
+type ImgPhase = 'wait' | 'in' | 'done';
+
+/**
+ * Картинка предмета. Пока грузится — фон пульсирует, загрузилась — плавно проявляется,
+ * не загрузилась (или ссылки нет) — заглушка с первой буквой названия.
+ * fallback — запасная ссылка, её пробуем до заглушки. height — для нестандартных пропорций (по умолчанию квадрат size×size).
+ * fill — занять весь родительский блок (размер задаёт CSS родителя; size/height — только пропорции картинки).
+ */
+export function Img({ src, alt, size = 48, height, className, round, fallback, fill }: {
+  src?: string; alt: string; size?: number; height?: number; className?: string; round?: boolean; fallback?: string; fill?: boolean;
+}) {
+  const list = [src, fallback].filter(Boolean) as string[];
+  const key = list.join(' ');
+  const [st, setSt] = useState<{ key: string; i: number; phase: ImgPhase }>({ key, i: 0, phase: 'wait' });
+  const cur = st.key === key ? st : { key, i: 0, phase: 'wait' as ImgPhase };
+  const url = list[cur.i];
+  // Смена фазы только из «грузится»: поздний onLoad не перебьёт «уже из кэша» и наоборот
+  const loaded = useCallback((phase: ImgPhase) => setSt((s) => {
+    const c = s.key === key ? s : { key, i: 0, phase: 'wait' as ImgPhase };
+    return c.phase === 'wait' ? { ...c, phase } : c;
+  }), [key]);
+  // Картинка из кэша может оказаться готовой ещё до подписки на onLoad — тогда сразу показываем без пульса
+  const ref = useCallback((el: HTMLImageElement | null) => { if (el?.complete && el.naturalWidth > 0) loaded('done'); }, [loaded]);
+  const h = height ?? size;
+  const cls = (base: string) => [base, round && 'img-round', fill && 'img-fill', className].filter(Boolean).join(' ');
+  if (!url) {
+    const letter = imgLetter(alt);
+    return (
+      <span className={cls('img-ph img-fb')} style={fill ? undefined : { width: size, height: h, fontSize: Math.round(Math.min(size, h) * 0.42) }}
+        role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true}>
+        {letter || <svg viewBox="0 0 24 24" width="50%" height="50%" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          <path d="M12 3.5 4 7.5v9l8 4 8-4v-9l-8-4Z" /><path d="m4 7.5 8 4 8-4M12 11.5v9" />
+        </svg>}
+      </span>
+    );
+  }
+  return (
+    <img key={url} ref={ref} className={cls(`thumb img-${cur.phase}`)} src={url} alt={alt} width={size} height={h} loading="lazy" decoding="async"
+      onLoad={() => loaded('in')}
+      onError={() => setSt({ key, i: cur.i + 1, phase: 'wait' })} />
+  );
 }
 
 // Пропускаем только http(s)-ссылки: данные приходят из внешнего API,
