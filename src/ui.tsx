@@ -27,8 +27,19 @@ export function useData<T = any>(loader: () => Promise<T>, deps: unknown[] = [])
   return { data, error, loading, reload };
 }
 
-export function State({ loading, error, onRetry }: { loading: boolean; error: string | null; onRetry?: () => void }) {
-  if (loading) return <div className="state" role="status"><span className="spinner" aria-hidden="true" /> Загружаю данные…</div>;
+// Сколько заглушек показывать на время загрузки: 'list' — строки списка, 'text' — абзац текста
+export const SKELETON_ROWS = { list: 6, text: 5 } as const;
+export type StateVariant = keyof typeof SKELETON_ROWS;
+
+export function State({ loading, error, onRetry, variant = 'list' }: {
+  loading: boolean; error: string | null; onRetry?: () => void; variant?: StateVariant;
+}) {
+  if (loading) return (
+    <div className={`state-skel skel-${variant}`} role="status">
+      {Array.from({ length: SKELETON_ROWS[variant] }, (_, i) => <div key={i} className="skeleton" aria-hidden="true" />)}
+      <span className="sr-only">Загружаю данные…</span>
+    </div>
+  );
   if (error) return (
     <div className="state error" role="alert">
       <div>Не удалось получить данные: {error}</div>

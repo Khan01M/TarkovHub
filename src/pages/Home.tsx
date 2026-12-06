@@ -6,11 +6,12 @@ import { useAuth, signIn } from '../auth';
 import { hasTerminalProgress, personalSteps, summarize } from '../terminal';
 import { desktop } from '../position';
 import { Icon, IconName } from '../icons';
+import { GROUPS as G } from '../routes';
 
 type Section = { href: string; title: string; text: string; icon: IconName };
 const GROUPS: { title: string; text: string; items: Section[] }[] = [
   {
-    title: 'Мои задания и прогресс', text: 'Отмечайте сделанное — сайт подскажет, что делать дальше',
+    ...G.progress,
     items: [
       { href: '#/overview', title: 'Обзор', text: 'Текущие задания: на какую карту идти и что взять с собой', icon: 'overview' },
       { href: '#/quests', title: 'Квесты', text: 'Все задания торговцев. Здесь отмечаете выполненное', icon: 'quests' },
@@ -19,7 +20,7 @@ const GROUPS: { title: string; text: string; items: Section[] }[] = [
     ],
   },
   {
-    title: 'Перед рейдом', text: 'Справочник: карты, враги, снаряжение и цены',
+    ...G.raid,
     items: [
       { href: '#/maps', title: 'Карты', text: desktop ? 'Выходы, спавны, точки заданий и ваша позиция в рейде' : 'Выходы, спавны и точки заданий', icon: 'maps' },
       { href: '#/bosses', title: 'Боссы', text: 'Где появляются, с каким шансом и какой охраной', icon: 'bosses' },
@@ -28,7 +29,7 @@ const GROUPS: { title: string; text: string; items: Section[] }[] = [
     ],
   },
   {
-    title: 'Полезное', text: '',
+    ...G.useful,
     items: [
       { href: '#/guides', title: 'Гайды', text: 'Механики, заработок, лечение — для новичков и не только', icon: 'guides' },
       { href: '#/promo', title: 'Промокоды', text: 'Рабочие коды на снаряжение и как их активировать', icon: 'promo' },

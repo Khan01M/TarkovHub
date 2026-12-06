@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { onRetryAll, retryAll } from './ui';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { onRetryAll, retryAll, State, SKELETON_ROWS } from './ui';
 import { ICON_NAMES } from './icons';
 
 describe('retryAll — «Повторить» без своего обработчика', () => {
@@ -38,5 +40,32 @@ describe('иконки навигации', () => {
     for (const n of ['home', 'overview', 'quests', 'maps', 'market', 'weapons', 'bosses', 'hideout', 'terminal', 'promo', 'guides', 'more']) {
       expect(ICON_NAMES).toContain(n);
     }
+  });
+});
+
+describe('State — заглушки загрузки', () => {
+  const html = (p: Parameters<typeof State>[0]) => renderToStaticMarkup(createElement(State, p));
+  const count = (h: string) => (h.match(/class="skeleton"/g) || []).length;
+
+  it('по умолчанию — вариант «список»: строки-заглушки, role=status и скрытый текст', () => {
+    const h = html({ loading: true, error: null });
+    expect(h).toContain('skel-list');
+    expect(h).toContain('role="status"');
+    expect(h).toContain('Загружаю данные…');
+    expect(count(h)).toBe(SKELETON_ROWS.list);
+  });
+
+  it('вариант «текст»', () => {
+    const h = html({ loading: true, error: null, variant: 'text' });
+    expect(h).toContain('skel-text');
+    expect(count(h)).toBe(SKELETON_ROWS.text);
+  });
+
+  it('ошибка — «Повторить», без загрузки — ничего', () => {
+    const h = html({ loading: false, error: 'сеть' });
+    expect(h).toContain('role="alert"');
+    expect(h).toContain('Повторить');
+    expect(count(h)).toBe(0);
+    expect(html({ loading: false, error: null })).toBe('');
   });
 });

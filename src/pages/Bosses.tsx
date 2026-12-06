@@ -1,9 +1,9 @@
 import { Component, lazy, ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
-import BodyMap from '../components/BodyMap';
 import { PARTS, PART_RU, PMC, PMC_TOTAL, hpOf, ratio, colorFor, total } from '../health';
 import { useData, State, Search, norm, Img } from '../ui';
 import { num, rub, loadMaps, loadItems } from '../api';
 import RefEmpty from '../components/RefEmpty';
+import PageHeader from '../components/PageHeader';
 
 // three.js тяжёлый — грузим его только на странице босса
 const Boss3D = lazy(() => import('../components/Boss3D'));
@@ -172,8 +172,7 @@ function BossList({ bosses, error, loading }: { bosses: any[]; error: string | n
   const list = bosses.filter((b: any) => !nq || norm(b.name).includes(nq) || b.spawns.some((s: any) => norm(s.map).includes(nq)));
   return (
     <section className="ref-page">
-      <h1>Боссы</h1>
-      <p className="lead">Где появляются, с какой охраной и как с ними справиться. Нажмите на босса — откроется страница с тактикой, снаряжением и лутом.</p>
+      <PageHeader route="bosses" sub="Где появляются, с какой охраной и как с ними справиться." />
       <div className="tip ref-boss-tip">
         <b>Новичку:</b> босс крепче обычного бойца и почти всегда ходит с охраной. Процент у карты — шанс, что босс будет в рейде.
         Услышали стрельбу в его районе — лучше обойти и не идти туда в одиночку.
@@ -192,13 +191,11 @@ function BossList({ bosses, error, loading }: { bosses: any[]; error: string | n
               <div className="row-main">
                 {b.imagePortraitLink ? <img className="portrait" src={b.imagePortraitLink} alt={b.name} loading="lazy" /> : <div className="portrait ph">☠</div>}
                 <div className="grow">
-                  <div className="title">{b.name}</div>
+                  <div className="title">{b.name} <span className="bs-go" aria-hidden="true">→</span></div>
                   {(b.spawns[0] || missingHome(b)) && <div className="small" title="Карта и шанс, что босс будет в рейде">{[missingHome(b) ? `${missingHome(b)} (обычно)` : '', ...b.spawns.slice(0, 3).map((s: any) => `${s.map} ${Math.round(s.chance * 100)}%`)].filter(Boolean).join(' · ')}</div>}
                   <div className="muted small">{[hp > 0 ? `Здоровье: ${num(hp)}` : '', guards > 0 ? `охрана: до ${guards}` : ''].filter(Boolean).join(' · ')}</div>
                 </div>
               </div>
-              {b.health?.length > 0 && <BodyMap health={b.health} />}
-              <span className="link small">Открыть страницу босса →</span>
             </a>
           );
         })}
@@ -248,12 +245,12 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
 
   return (
     <section className="boss-page">
-      <a href="#/bosses" className="link small">← Все боссы</a>
-      <h1>{b.name}</h1>
-      <div className="boss-sub muted">
-        {hp > 0 && <><b className="accent">{num(hp)} HP</b> · в {(hp / PMC_TOTAL).toFixed(1)} раза больше ЧВК · </>}
-        {[missingHome(b) ? `${missingHome(b)} (обычно)` : '', ...b.spawns.map((s: any) => `${s.map} ${Math.round(s.chance * 100)}%`)].filter(Boolean).join(' · ')}
-      </div>
+      <PageHeader route="bosses" back={{ href: '#/bosses', label: 'Все боссы' }} title={b.name}
+        meta={[
+          hp > 0 ? <><b className="accent">{num(hp)} HP</b> · в {(hp / PMC_TOTAL).toFixed(1).replace('.', ',')} раза больше ЧВК</> : null,
+          missingHome(b) ? `${missingHome(b)} (обычно)` : null,
+          ...b.spawns.map((s: any) => <>{s.map}: шанс <b>{Math.round(s.chance * 100)}%</b></>),
+        ]} />
 
       <div className="boss-hero">
         <div className="card boss-poster">

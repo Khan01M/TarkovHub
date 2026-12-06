@@ -3,6 +3,7 @@ import { GUIDES } from '../guides';
 import type { Guide } from '../guides';
 import { Search, norm, safeUrl } from '../ui';
 import RefEmpty from '../components/RefEmpty';
+import PageHeader, { plural } from '../components/PageHeader';
 
 // Наверху: для новичков, потом актуальное (патч, сезон, ивент)
 const TOP = ['Новичкам', 'Патчи', 'Сезон', 'Ивент'];
@@ -31,9 +32,8 @@ export default function Guides() {
 
   if (g) return (
     <article className="guide">
-      <a href="#/guides" className="link small">← Все гайды</a>
-      <div className="guide-meta"><span className="badge">{g.tag}</span>{g.updated && <span className="muted small">Обновлено: {g.updated}</span>}</div>
-      <h1>{g.title}</h1>
+      <PageHeader route="guides" back={{ href: '#/guides', label: 'Все гайды' }} title={g.title}
+        meta={[<b className="accent">{g.tag}</b>, g.updated ? `Обновлено: ${g.updated}` : null]} />
       {g.blocks.map((b, i) =>
         b.h ? <h3 key={i}>{b.h}</h3> :
         b.p ? <p key={i}>{b.p}</p> :
@@ -50,8 +50,8 @@ export default function Guides() {
 
   return (
     <section className="ref-page">
-      <h1>Гайды</h1>
-      <p className="lead">Разборы механик, карт, ивентов и сезона. Только начинаете — откройте «Первые рейды». Всего гайдов: {GUIDES.length}.</p>
+      <PageHeader route="guides" sub="Разборы механик, карт, ивентов и сезона. Только начинаете — откройте «Первые рейды»."
+        meta={[<><b>{GUIDES.length}</b> {plural(GUIDES.length, ['гайд', 'гайда', 'гайдов'])}</>]} />
       <div className="toolbar"><Search value={q} onChange={setQ} placeholder="Ледокол, убежище, Каппа…" /></div>
       <div className="chips">
         <button className={!tag ? 'chip on' : 'chip'} onClick={() => setTag('')}>Все</button>
