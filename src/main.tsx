@@ -9,6 +9,9 @@ import './styles/pages.css';
 import './styles/r3-quests.css';
 import './styles/r3-raid.css';
 import './styles/r3-misc.css';
+import './styles/r4-team.css';
+import './styles/r4-feedback.css';
+import './styles/r4-lists.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());
