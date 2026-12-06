@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSession, useStored, num as numC, K } from '../storage';
+import type { Codec } from '../storage';
 import { oneOf } from '../viewState';
 import { useData, State, Search, norm, Img } from '../ui';
 import { rub, num, loadItems } from '../api';
@@ -21,13 +22,15 @@ const SORTS: [string, string][] = [
 ];
 const CAT_C = oneOf(CATS.map(([v]) => v));
 const SORT_C = oneOf(SORTS.map(([v]) => v));
+// «Показать ещё» из сессии: только целое 60…600, иначе 60 — чтобы подменённое значение не рисовало тысячи строк
+const LIMIT_C: Codec<number> = { dec: (r) => { const n = numC.dec(r); return n !== undefined && Number.isInteger(n) && n >= 60 && n <= 600 ? n : undefined; }, enc: numC.enc };
 
 export default function Market() {
   const { data, error, loading } = useData(loadItems);
   const [q, setQ] = useSession(K.market.q, '');
   const [cat, setCat] = useSession(K.market.cat, '', CAT_C);
   const [sort, setSort] = useStored(K.market.sort, 'flea', SORT_C);
-  const [limit, setLimit] = useSession(K.market.limit, 60, numC);
+  const [limit, setLimit] = useSession(K.market.limit, 60, LIMIT_C);
   const [open, setOpen] = useState<any>(null);
   const lazy = useLazyNeeds(!!open);
 
