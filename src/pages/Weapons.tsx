@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useData, State, Search, norm, Img } from '../ui';
 import { rub, num, loadItems } from '../api';
 import type { Item } from '../api';
-import ItemModal, { rowImage, buyPrice } from '../components/ItemModal';
+import ItemModal, { rowImage, buyPrice, useLazyNeeds } from '../components/ItemModal';
 import RefEmpty from '../components/RefEmpty';
 
 
@@ -54,6 +54,7 @@ function Guns() {
   const [cal, setCal] = useState('');
   const [sort, setSort] = useState('recoil');
   const [open, setOpen] = useState<Item | null>(null);
+  const lazy = useLazyNeeds(!!open);
   const guns = useMemo(() => {
     const nq = norm(q);
     const list = (data?.items || []).filter((g: any) => g.gun?.caliber &&
@@ -119,7 +120,8 @@ function Guns() {
           );
         })}
       </div>
-      {open && <ItemModal item={open} allItems={data?.items} onClose={() => setOpen(null)} onOpen={setOpen} />}
+      {lazy.loader}
+      {open && <ItemModal item={open} allItems={data?.items} needs={lazy.needs} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </>
   );
 }
@@ -137,6 +139,7 @@ function Ammo() {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('pen');
   const [open, setOpen] = useState<Item | null>(null);
+  const lazy = useLazyNeeds(!!open);
   const ammo = useMemo(() => (data?.items || []).filter((i: any) => i.ammo).map((i: any) => ({ ...i.ammo, item: i, price: buyPrice(i) })), [data]);
   const calibers = useMemo(() => Array.from(new Set(ammo.map((a: any) => a.caliber).filter(Boolean))).sort() as string[], [ammo]);
   const list = useMemo(() => {
@@ -185,8 +188,8 @@ function Ammo() {
       )}
       {data && list.length > 0 && (
         <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>Патрон</th><th title="Цвет — класс брони, который патрон пробивает с хорошим шансом">Пробитие</th><th>Урон</th><th>Урон броне</th><th>Цена</th><th>Калибр</th><th>Скорость</th></tr></thead>
+          <table className="table first-sticky">
+            <thead><tr><th>Патрон</th><th title="Цвет — класс брони, который патрон пробивает с хорошим шансом">Пробитие</th><th>Урон</th><th>Урон броне</th><th>Цена</th><th className={cal ? 'narrow-hide' : undefined}>Калибр</th><th>Скорость</th></tr></thead>
             <tbody>
               {list.map((a: any) => (
                 <tr key={a.item.id} className="click" onClick={() => setOpen(a.item)}>
@@ -195,7 +198,7 @@ function Ammo() {
                   <td>{a.projectileCount > 1 ? `${a.damage}×${a.projectileCount}` : a.damage}</td>
                   <td>{a.armorDamage}%</td>
                   <td>{rub(a.price)}</td>
-                  <td className="muted">{caliberName(a.caliber)}</td>
+                  <td className={cal ? 'muted narrow-hide' : 'muted'}>{caliberName(a.caliber)}</td>
                   <td>{a.initialSpeed} м/с</td>
                 </tr>
               ))}
@@ -203,7 +206,8 @@ function Ammo() {
           </table>
         </div>
       )}
-      {open && <ItemModal item={open} allItems={data?.items} onClose={() => setOpen(null)} onOpen={setOpen} />}
+      {lazy.loader}
+      {open && <ItemModal item={open} allItems={data?.items} needs={lazy.needs} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </>
   );
 }

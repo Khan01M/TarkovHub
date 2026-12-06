@@ -1,9 +1,14 @@
 // Окно предмета: большое изображение, характеристики, цены и где купить/продать.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { useProgress as UseProgress } from '../progress';
 import type { Item, Offer } from '../api';
-import { rub, num } from '../api';
-import { Img, safeUrl } from '../ui';
+import { rub, num, loadTasks, loadHideout, getGameMode } from '../api';
+import { Img, safeUrl, useData } from '../ui';
 import { caliberName, penClass } from '../pages/Weapons';
+import { useProgress } from '../progress';
+import { MONEY, computeNeeds, needSummary } from '../needs';
+import { useModalHistory } from '../modalHistory';
+import type { NeedsResult } from '../needs';
 
 const ASSETS = 'https://assets.tarkov.dev/';
 
@@ -51,16 +56,97 @@ function BigImage({ it }: { it: Item }) {
   return <img className="im-img" src={list[i]} alt={it.name} onError={() => setI(i + 1)} />;
 }
 
-export default function ItemModal({ item, allItems, onClose, onOpen }: { item: Item; allItems?: Item[]; onClose: () => void; onOpen?: (it: Item) => void }) {
+// ---------- нужен ли предмет для квестов и убежища ----------
+/** null — ещё считается, 'error' — данные не загрузились */
+export type NeedsState = NeedsResult | null | 'error';
+
+/** Готов ли прогресс для подсчёта: 'error' — аккаунт не прочитан (локальные отметки дали бы ложное «не нужен»).
+ *  В аккаунте первый рендер ещё с локальными отметками — ждём, пока загрузка начнётся и закончится. */
+export function useProgressState(progress: ReturnType<typeof UseProgress>): 'ready' | 'loading' | 'error' {
+  const sawLoad = useRef(false);
+  if (progress.loading) sawLoad.current = true;
+  if (progress.source === 'local') return progress.auth.status === 'loading' ? 'loading' : 'ready';
+  if (progress.loadError) return 'error';
+  return sawLoad.current && !progress.loading ? 'ready' : 'loading';
+}
+
+/** Считает потребность по квестам (все невыполненные) и всем непостроенным уровням убежища.
+ *  Без входа — по отметкам на этом устройстве, как во вкладке «Убежище». */
+function NeedsLoader({ onReady }: { onReady: (n: NeedsState) => void }) {
+  const tasks = useData(loadTasks);
+  const hideout = useData(loadHideout);
+  const progress = useProgress(getGameMode());
+  const ps = useProgressState(progress);
+  const failed = !!(tasks.error || hideout.error) || ps === 'error';
+  const busy = tasks.loading || hideout.loading || ps === 'loading';
+  const result = useMemo<NeedsState>(() => {
+    if (failed) return 'error';
+    if (busy || !tasks.data || !hideout.data) return null;
+    let faction = '';
+    try { faction = localStorage.getItem('questsFaction') || ''; } catch { /* ignore */ }
+    return computeNeeds({ tasks: tasks.data.tasks, stations: hideout.data.stations, done: progress.done, faction, scope: 'all' });
+  }, [failed, busy, tasks.data, hideout.data, progress.done]);
+  useEffect(() => onReady(result), [result, onReady]);
+  return null;
+}
+
+/** Для страниц без своих данных о квестах: грузит их только после первого открытия окна (active)
+ *  и держит до ухода со страницы — повторные открытия новых запросов не делают. */
+export function useLazyNeeds(active: boolean) {
+  const [needs, setNeeds] = useState<NeedsState>(null);
+  const [on, setOn] = useState(false);
+  if (active && !on) setOn(true);
+  return { needs, loader: on ? <NeedsLoader onReady={setNeeds} /> : null };
+}
+
+const LIST_MAX = 5;
+const listOf = (xs: string[]) => xs.slice(0, LIST_MAX).join(', ') + (xs.length > LIST_MAX ? ` и ещё ${xs.length - LIST_MAX}` : '');
+
+/** Сводка «нужен ли». Считается только сдача предметов (giveItem) и уровни убежища.
+ *  Пока считается и когда не нужен — одна приглушённая строка той же высоты, чтобы ничего не прыгало. */
+function NeedBlock({ id, needs }: { id: string; needs: NeedsState }) {
+  if (MONEY[id]) return null;
+  if (needs === null) return <div className="im-need-line muted small"><span className="spinner" /> Проверяю, нужен ли для квестов и убежища…</div>;
+  if (needs === 'error') return <div className="im-need-line muted small">Не удалось проверить, нужен ли для квестов и убежища.</div>;
+  const n = needs.needs[id];
+  const any = needs.choices.filter((c) => c.items.includes(id)).map((c) => c.label);
+  const line = (kind: 'quest' | 'hideout') => n ? n.uses.filter((u) => u.kind === kind).map((u) => (u.count > 1 ? `${u.label} ×${u.count}` : u.label)) : [];
+  const quests = line('quest'), hideout = line('hideout');
+  const sum = needSummary(n);
+  if (!sum) return (
+    <div className="im-need-line muted small">
+      Не нужен для сдачи в квестах и убежище{any.length > 0 ? ` · подходит в «любой из списка»: ${listOf(any)}` : ''}
+    </div>
+  );
+  return (
+    <div className="im-need">
+      <b>{sum}</b>
+      <div className="small muted">по всем невыполненным квестам и непостроенным уровням убежища{needs.faction ? '' : '; квесты обеих фракций'}</div>
+      {quests.length > 0 && <div className="small">Квесты: {listOf(quests)}</div>}
+      {hideout.length > 0 && <div className="small">Убежище: {listOf(hideout)}</div>}
+      {any.length > 0 && <div className="small">Ещё подходит в «любой из списка»: {listOf(any)}</div>}
+      {n!.fir > 0 && <div className="small muted">FiR — только найденное в рейде: купленный не подойдёт, такие не продавайте.</div>}
+    </div>
+  );
+}
+
+export default function ItemModal({ item, allItems, needs, onClose, onOpen }: {
+  item: Item; allItems?: Item[];
+  /** Потребность для квестов и убежища; не передана — блок не показывается */
+  needs?: NeedsState;
+  onClose: () => void; onOpen?: (it: Item) => void;
+}) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  // «Назад» в браузере закрывает окно; close — для ✕, Esc и фона
+  const close = useModalHistory(onClose);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', esc);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
     return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = prev; };
-  }, [onClose]);
+  }, [close]);
 
   const g = item.gun, a = item.ammo;
   // Барахолку подписываем сами: в данных её имя может прийти сырым ключом (FleaMarket)
@@ -76,9 +162,9 @@ export default function ItemModal({ item, allItems, onClose, onOpen }: { item: I
   const ammo = useMemo(() => (g && allItems ? allItems.filter((x) => x.ammo?.caliber === g.caliber).sort((x, y) => y.ammo!.penetrationPower - x.ammo!.penetrationPower).slice(0, 8) : []), [g, allItems]);
 
   return (
-    <div className="im-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="im-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="im-dialog" role="dialog" aria-modal="true" aria-label={item.name}>
-        <button ref={closeRef} className="im-close" onClick={onClose} aria-label="Закрыть">✕</button>
+        <button ref={closeRef} className="im-close" onClick={close} aria-label="Закрыть">✕</button>
         <div className="im-hero"><BigImage it={item} /></div>
         <div className="im-body">
           <h2>{item.name}</h2>
@@ -103,6 +189,8 @@ export default function ItemModal({ item, allItems, onClose, onOpen }: { item: I
               </div>
             </div>
           )}
+
+          {needs !== undefined && !g && !a && <NeedBlock id={item.id} needs={needs} />}
 
           {g && (
             <>

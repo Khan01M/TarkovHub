@@ -73,6 +73,7 @@ h4 { font-size: 13px; margin: 12px 0 4px; color: var(--accent); text-transform: 
 .btn { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 600; cursor: pointer; }
 .btn.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); font-weight: 500; }
 .btn.small { padding: 4px 10px; font-size: 13px; margin: 4px 6px 0 0; }
+@media (max-width: 640px) { .btn.small { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; } }
 .more { display: block; margin: 14px auto; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 20px; cursor: pointer; font: inherit; }
 .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: #2c2a20; color: var(--accent); vertical-align: middle; margin-right: 6px; }
 .badge.ok { background: #1f3022; color: var(--ok); }
@@ -412,6 +413,12 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .gprice { font-weight: 700; white-space: nowrap; }
 .table tr.click { cursor: pointer; }
 .table tr.click:hover td { background: var(--panel2); }
+/* Первая колонка не уезжает при горизонтальной прокрутке; фон непрозрачный, при наведении — как у строки */
+.table.first-sticky td:first-child, .table.first-sticky th:first-child { position: sticky; left: 0; z-index: 1; box-shadow: inset -1px 0 var(--line); }
+.table.first-sticky td:first-child { background: var(--bg); }
+.table.first-sticky th:first-child { z-index: 2; }
+.table.first-sticky tr.click:hover td:first-child { background: var(--panel2); }
+@media (max-width: 640px) { .table .narrow-hide { display: none; } }
 @media (max-width: 640px) {
   .grow-row { flex-wrap: wrap; gap: 8px 12px; }
   .gimg { flex: 0 0 120px; height: 52px; }
@@ -436,6 +443,9 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .im-ammo { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
 .im-ammo-item { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .im-ammo-item:hover { border-color: var(--accent); }
+.im-need { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--panel2); border-left: 3px solid var(--ok); }
+.im-need > b { color: var(--ok); }
+.im-need-line { min-height: 1.5em; }
 @media (max-width: 640px) {
   .im-backdrop { padding: 0; align-items: stretch; }
   .im-dialog { max-height: 100vh; border-radius: 0; border: 0; }

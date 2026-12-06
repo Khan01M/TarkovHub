@@ -5,9 +5,10 @@ import { useData, State, Search, norm, Img } from '../ui';
 import { loadHideout, loadTasks, loadItems, getGameMode, rub, num } from '../api';
 import type { Item, Station, HideoutLevel, Task } from '../api';
 import { useProgress } from '../progress';
-import ItemModal from '../components/ItemModal';
-
-const MONEY: Record<string, string> = { '5449016a4bdc2d6f028b456f': '₽', '5696686a4bdc2da3298b456a': '$', '569668774bdc2da2298b4568': '€' };
+import ItemModal, { useProgressState } from '../components/ItemModal';
+import type { NeedsState } from '../components/ItemModal';
+import { MONEY, builtLevel, computeNeeds } from '../needs';
+import type { Need } from '../needs';
 
 function useStored(key: string, initial: string) {
   const [v, setV] = useState<string>(() => { try { return localStorage.getItem(key) || initial; } catch { return initial; } });
@@ -46,6 +47,16 @@ export default function Hideout() {
   const { have, setHave } = useHave(mode);
   const [tab, setTab] = useStored('hideoutTab', 'stations');
   const [open, setOpen] = useState<Item | null>(null);
+  const [faction] = useStored('questsFaction', '');
+  // Для окна предмета — все невыполненные квесты и все непостроенные уровни, как на других страницах
+  const isOpen = !!open;
+  const ps = useProgressState(progress);
+  const modalNeeds = useMemo<NeedsState>(() => {
+    if (!isOpen) return null;
+    if (tasks.error || hideout.error || ps === 'error') return 'error';
+    if (!tasks.data || !hideout.data || ps === 'loading') return null;
+    return computeNeeds({ tasks: tasks.data.tasks, stations: hideout.data.stations, done, faction, scope: 'all' });
+  }, [isOpen, ps, tasks.data, tasks.error, hideout.data, hideout.error, done, faction]);
 
   const byId = useMemo(() => {
     const m: Record<string, Item> = {};
@@ -56,11 +67,7 @@ export default function Hideout() {
   const stations = hideout.data?.stations || [];
   const stationById = useMemo(() => Object.fromEntries(stations.map((s) => [s.id, s])), [stations]);
   /** Построенный уровень: сколько уровней подряд отмечено с первого */
-  const built = useCallback((s: Station) => {
-    let n = 0;
-    for (const l of s.levels) { if (done['h:' + l.id]) n = l.level; else break; }
-    return n;
-  }, [done]);
+  const built = useCallback((s: Station) => builtLevel(s, done), [done]);
   // Инструкция открыта, если ничего не построено. Решаем один раз, когда загрузились данные и прогресс,
   // чтобы она не схлопывалась под пальцем при первой отметке.
   const howtoOpen = useRef<boolean | null>(null);
@@ -102,9 +109,9 @@ export default function Hideout() {
         <Stations stations={stations} stationById={stationById} built={built} setBuilt={setBuilt} byId={byId} have={have} onItem={setOpen} disabled={!progress.canEdit} />
       )}
       {hideout.data && tasks.data && items.data && tab === 'items' && (
-        <Needs stations={stations} built={built} tasks={tasks.data.tasks} done={done} byId={byId} have={have} setHave={setHave} onItem={setOpen} />
+        <Needs stations={stations} tasks={tasks.data.tasks} done={done} byId={byId} have={have} setHave={setHave} onItem={setOpen} />
       )}
-      {open && <ItemModal item={open} allItems={items.data?.items} onClose={() => setOpen(null)} onOpen={setOpen} />}
+      {open && <ItemModal item={open} allItems={items.data?.items} needs={modalNeeds} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </section>
   );
 }
@@ -195,12 +202,8 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
 }
 
 // ---------- сводка нужных предметов ----------
-type Use = { label: string; count: number; fir: boolean; kind: 'quest' | 'hideout' };
-type Need = { id: string; total: number; fir: number; uses: Use[] };
-type Choice = { key: string; label: string; text: string; count: number; fir: boolean; items: string[] };
-
-function Needs({ stations, built, tasks, done, byId, have, setHave, onItem }: {
-  stations: Station[]; built: (s: Station) => number; tasks: Task[]; done: Record<string, true>;
+function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
+  stations: Station[]; tasks: Task[]; done: Record<string, true>;
   byId: Record<string, Item>; have: Record<string, number>; setHave: (id: string, n: number) => void; onItem: (it: Item) => void;
 }) {
   const [src, setSrc] = useStored('needsSrc', 'all');          // all | quests | hideout
@@ -213,37 +216,9 @@ function Needs({ stations, built, tasks, done, byId, have, setHave, onItem }: {
   const [faction] = useStored('questsFaction', '');             // фракция выбирается во вкладке «Квесты»
 
   const { needs, choices, money } = useMemo(() => {
-    const m: Record<string, Need> = {};
-    const money: Record<string, number> = {};
-    const choices: Choice[] = [];
-    const add = (id: string, count: number, fir: boolean, use: Use) => {
-      if (MONEY[id]) { money[id] = (money[id] || 0) + count; return; }
-      const n = (m[id] ||= { id, total: 0, fir: 0, uses: [] });
-      n.total += count; if (fir) n.fir += count; n.uses.push(use);
-    };
-    if (src !== 'hideout') {
-      for (const t of tasks) {
-        // выполненные, проваленные и квесты другой фракции предметов уже не требуют
-        if (done[t.id] || done['f:' + t.id] || (faction && t.faction && t.faction !== faction)) continue;
-        for (const o of t.objectives) {
-          if (!o.give || done['o:' + o.id]) continue;
-          const g = o.give;
-          if (g.items.length === 1) add(g.items[0], g.count, g.fir, { label: t.name, count: g.count, fir: g.fir, kind: 'quest' });
-          else choices.push({ key: o.id, label: t.name, text: o.description, count: g.count, fir: g.fir, items: g.items });
-        }
-      }
-    }
-    if (src !== 'quests') {
-      for (const s of stations) {
-        const b = built(s);
-        for (const l of s.levels) {
-          if (l.level <= b || (scope === 'next' && l.level > b + 1)) continue;
-          for (const r of l.items) add(r.id, r.count, r.fir, { label: `${s.name} ${l.level}`, count: r.count, fir: r.fir, kind: 'hideout' });
-        }
-      }
-    }
-    return { needs: Object.values(m), choices, money };
-  }, [src, scope, faction, tasks, done, stations, built]);
+    const r = computeNeeds({ tasks, stations, done, faction, src, scope });
+    return { ...r, needs: Object.values(r.needs) };
+  }, [src, scope, faction, tasks, done, stations]);
 
   const nq = norm(q);
   const list = needs
