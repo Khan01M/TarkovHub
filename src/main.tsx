@@ -6,6 +6,9 @@ import './styles/header.css';
 import { applyTheme, getTheme } from './theme';
 import { OfflineBar, registerSW } from './pwa';
 import './styles/pages.css';
+import './styles/r3-quests.css';
+import './styles/r3-raid.css';
+import './styles/r3-misc.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

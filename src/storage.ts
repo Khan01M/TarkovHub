@@ -1,0 +1,112 @@
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+
+/**
+ * Хранение состояния интерфейса.
+ * - useStored  — localStorage: настройки, которые должны жить между визитами (вид, сортировка).
+ * - useSession — sessionStorage: поиск и фильтры; живут при переходах между разделами,
+ *   но не «залипают» навсегда (иначе через неделю — пустой список и непонятно почему).
+ * Строки хранятся сырыми (без JSON): старые ключи (questsView, questsFaction…) читаются как есть.
+ * Значение, равное начальному, из хранилища удаляется — localStorage почти забит кэшем данных.
+ */
+
+export type Codec<T> = { dec(raw: string): T | undefined; enc(v: T): string };
+
+export const str: Codec<string> = { dec: (r) => r, enc: (v) => v };
+export const flag: Codec<boolean> = { dec: (r) => (r === '1' ? true : r === '0' ? false : undefined), enc: (v) => (v ? '1' : '0') };
+export const num: Codec<number> = { dec: (r) => { const n = Number(r); return r.trim() !== '' && Number.isFinite(n) ? n : undefined; }, enc: (v) => String(v) };
+export function json<T>(guard: (x: unknown) => x is T): Codec<T> {
+  return { dec: (r) => { try { const x = JSON.parse(r); return guard(x) ? x : undefined; } catch { return undefined; } }, enc: (v) => JSON.stringify(v) };
+}
+
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/** Только null означает «нет значения» — пустую строку тоже сохраняем */
+export function readKey<T>(store: Store | null, key: string, init: T, c: Codec<T>): T {
+  if (!store) return init;
+  try {
+    const raw = store.getItem(key);
+    if (raw === null) return init;
+    const v = c.dec(raw);
+    return v === undefined ? init : v;
+  } catch { return init; }
+}
+
+export function writeKey<T>(store: Store | null, key: string, v: T, init: T, c: Codec<T>): void {
+  if (!store) return;
+  try {
+    if (c.enc(v) === c.enc(init)) store.removeItem(key);
+    else store.setItem(key, c.enc(v));
+  } catch { /* хранилище недоступно или переполнено — живём в памяти */ }
+}
+
+/** Запасное хранилище в памяти: Safari private / песочница без sessionStorage */
+export function memoryStore(): Store {
+  const m = new Map<string, string>();
+  return { getItem: (k) => (m.has(k) ? m.get(k)! : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
+}
+
+function probe(get: () => Storage): Store | null {
+  try { const s = get(); const k = '__th_probe'; s.setItem(k, '1'); s.removeItem(k); return s; } catch { return null; }
+}
+let localS: Store | null | undefined;
+let sessionS: Store | undefined;
+const local = () => (localS === undefined ? (localS = probe(() => window.localStorage)) : localS);
+const session = () => sessionS ?? (sessionS = probe(() => window.sessionStorage) ?? memoryStore());
+
+type Setter<T> = (v: T | ((p: T) => T)) => void;
+
+function useKey<T>(store: () => Store | null, key: string, init: T, c: Codec<T>): readonly [T, Setter<T>] {
+  const [v, setV] = useState<T>(() => readKey(store(), key, init, c));
+  const ref = useRef({ key, init, c }); ref.current = { key, init, c };
+  const set = useCallback<Setter<T>>((x) => {
+    setV((prev) => {
+      const next = typeof x === 'function' ? (x as (p: T) => T)(prev) : x;
+      if (Object.is(next, prev)) return prev;
+      const r = ref.current; writeKey(store(), r.key, next, r.init, r.c);
+      return next;
+    });
+  }, [store]);
+  return [v, set] as const;
+}
+
+/** localStorage. key — постоянный для компонента */
+export function useStored<T = string>(key: string, init: T, c: Codec<T> = str as unknown as Codec<T>) {
+  return useKey(local, key, init, c);
+}
+
+/** sessionStorage (или память, если недоступен). key — постоянный для компонента */
+export function useSession<T = string>(key: string, init: T, c: Codec<T> = str as unknown as Codec<T>) {
+  return useKey(session, key, init, c);
+}
+
+/** Реестр ключей: против опечаток и коллизий с done:, data:v8:, map* и т.п. */
+export const K = {
+  quests: { q: 's:quests:q', map: 's:quests:map', kappa: 's:quests:kappa', hideDone: 's:quests:hideDone', howtoSeen: 'ui:quests:howtoSeen' },
+  market: { q: 's:market:q', cat: 's:market:cat', limit: 's:market:limit', sort: 'ui:market:sort' },
+  weapons: { q: 's:weapons:q', tab: 's:weapons:tab', cal: 's:weapons:cal', sort: 'ui:weapons:sort' },
+  hideout: { q: 's:hideout:q', firOnly: 's:hideout:firOnly', hideGot: 's:hideout:hideGot' },
+  bosses: { q: 's:bosses:q' },
+  guides: { q: 's:guides:q', tag: 's:guides:tag' },
+  promo: { scope: 'ui:promo:scope', hideUsed: 's:promo:hideUsed' },
+} as const;
+
+/** Прокрутка списка: сохранить перед уходом на деталь, восстановить при возврате */
+export function saveScroll(id: string, y = typeof window !== 'undefined' ? window.scrollY : 0): void {
+  writeKey(session(), `s:scroll:${id}`, Math.round(y), 0, num);
+}
+export function takeScroll(id: string): number {
+  const s = session(); const k = `s:scroll:${id}`;
+  const y = readKey(s, k, 0, num);
+  try { s.removeItem(k); } catch { /* ignore */ }
+  return y;
+}
+/** Восстановить прокрутку, когда список отрисован (ready=true). Один раз за монтирование. */
+export function useRestoreScroll(id: string, ready: boolean): void {
+  const done = useRef(false);
+  useLayoutEffect(() => {
+    if (!ready || done.current) return;
+    done.current = true;
+    const y = takeScroll(id);
+    if (y > 0) window.scrollTo(0, y);
+  }, [id, ready]);
+}
