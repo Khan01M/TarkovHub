@@ -105,16 +105,18 @@ function Guns() {
           const p = g.gun;
           const price = buyPrice(g);
           return (
-            <button key={g.id} className="grow-row card" onClick={() => setOpen(g)}>
+            <button key={g.id} className="grow-row card wp-row" onClick={() => setOpen(g)}>
               <div className="gimg"><GunThumb it={g} /></div>
               <div className="ginfo">
                 <div className="title">{g.name}</div>
                 <div className="gmeta">
                   <span className="tag" title="Калибр">{caliberName(p.caliber)}</span>
-                  <span title="Отдача: вертикальная / горизонтальная. Меньше — лучше">Отдача <b>{num(p.recoilVertical)}</b>/<b>{num(p.recoilHorizontal)}</b></span>
-                  <span title="Эргономика: больше — лучше">Эрго <b>{num(p.ergonomics)}</b></span>
-                  <span title="Скорострельность"><b>{num(p.fireRate)}</b> выстр./мин</span>
                 </div>
+              </div>
+              <div className="wp-stats">
+                <span className="wp-stat" title="Отдача: вертикальная / горизонтальная. Меньше — лучше"><b>{num(p.recoilVertical)}<small>/{num(p.recoilHorizontal)}</small></b><span>отдача</span></span>
+                <span className="wp-stat" title="Эргономика: больше — лучше"><b>{num(p.ergonomics)}</b><span>эрго</span></span>
+                <span className="wp-stat" title="Скорострельность, выстрелов в минуту"><b>{num(p.fireRate)}</b><span>выстр./мин</span></span>
               </div>
               <div className="gprice" title="Дешевле всего купить">{price ? <><span className="ref-cap">купить</span>{rub(price)}</> : <span className="ref-cap">не продаётся</span>}</div>
             </button>

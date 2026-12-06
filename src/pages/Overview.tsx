@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useData, State, Img, safeUrl } from '../ui';
 import { getGameMode, rub } from '../api';
 import { storedLevel, levelChanges } from '../questAvail';
@@ -45,43 +45,47 @@ export default function Overview() {
   const noMarks = useMemo(() => marksReady && !!data && !data.tasks.some((t) => progress.done[t.id] || progress.done['a:' + t.id]),
     [marksReady, data, progress.done]);
   const canSignIn = auth.status === 'signedOut' || (auth.status === 'error' && !auth.userId);
+  const mapRows = useMemo(() => (data ? calcMapRows(data, current) : []), [data, current]);
 
   return (
     <section>
       <PageHeader route="overview" sub="Ваш план на рейд: открытые задания, на какую карту идти и что взять с собой." />
+      <RaidHeader rows={openIds && data ? mapRows : null} busy={loading || progress.loading || open.loading} levelInput={
+        <label className="small ov-level" title="Текущие задания — те, что открыты сейчас у торговцев: по уровню, лояльности и выполненным квестам. Лояльность и фракция — на странице «Квесты».">Мой уровень{' '}
+          <input className="search level-input" type="number" min={1} max={79} placeholder="любой" disabled={!progress.canEdit} {...levelInput} />
+        </label>
+      } />
+      <p className="muted small ov-note">Задания, открытые у торговцев по вашему уровню и квестам. Лояльность и фракция — на странице <a className="link" href="#/quests">Квесты</a>.</p>
       {noMarks && !progress.loading && !progress.loadError && (
-        <div className="alert info nav-hint">
-          <b>Вы ещё не отметили ни одного квеста</b> — поэтому ниже все задания, которые открыты с самого начала игры.
-          Укажите уровень в поле ниже и отметьте сделанное на странице «Квесты» — список станет точным.
-          <div><a className="btn small" href="#/quests">Отметить квесты</a></div>
+        <div className="alert info ov-line">
+          <span className="grow"><b>Квесты не отмечены</b> — ниже все задания с начала игры.</span>
+          <a className="btn small" href="#/quests">Отметить квесты</a>
         </div>
       )}
       {canSignIn && (
-        <p className="muted small nav-hint">Отметки сейчас хранятся только на этом устройстве. Войдите через Discord, чтобы сохранить их в аккаунте и видеть прогресс друзей.{' '}
-          <button className="linkbtn" onClick={() => { signIn().catch((e) => console.warn('signIn:', e)); }}>Войти</button></p>
+        <div className="ov-line ov-line-plain muted small" title="Войдите через Discord, чтобы сохранить отметки в аккаунте и видеть прогресс друзей">
+          <span className="grow">Отметки хранятся только на этом устройстве — войдите, чтобы видеть прогресс друзей.</span>
+          <button className="btn ghost small" onClick={() => { signIn().catch((e) => console.warn('signIn:', e)); }}>Войти</button>
+        </div>
       )}
-      <div className="toolbar level-bar">
-        <label className="small">Мой уровень:{' '}
-          <input className="search level-input" type="number" min={1} max={79} placeholder="любой" disabled={!progress.canEdit} {...levelInput} />
-        </label>
-        <span className="muted small">Текущие задания — те, что открыты сейчас у торговцев: по уровню, лояльности и выполненным квестам. Лояльность и фракция задаются на странице <a className="link" href="#/quests">Квесты</a>.</span>
-      </div>
       {progress.loadError && (
         <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Текущие задания могут быть неточными.
           <button className="btn small" onClick={progress.reload}>Повторить</button></div>
       )}
-      <State loading={loading || progress.loading || open.loading} error={error || (open.error && `список квестов не загрузился (${open.error}) — текущие задания не посчитать`)} />
+      {/* Загрузку показываем, только пока данных нет: при повторной загрузке прогресса блоки не прыгают */}
+      <State loading={!data && (loading || progress.loading || open.loading)} error={error || (open.error && `список квестов не загрузился (${open.error}) — текущие задания не посчитать`)} />
       {data && (
         <>
-          <div className="ov-grid">
-            {openIds && <MapPriority data={data} current={current} />}
-            <GoonTracker data={data} />
+          {openIds && <RaidItems data={data} current={current} done={progress.done} />}
+          <div className={data.goonReports.length ? 'ov-grid' : ''}>
+            {openIds && <MapPriority rows={mapRows} />}
+            {data.goonReports.length > 0 && <GoonTracker data={data} />}
           </div>
+          {!data.goonReports.length && <GoonTracker data={data} />}
           <RaidHistory mode={mode} />
           {openIds && (
             <>
               <Gunsmiths data={data} current={current} />
-              <RaidItems data={data} current={current} done={progress.done} />
               <CurrentList data={data} current={current} />
             </>
           )}
@@ -91,28 +95,57 @@ export default function Overview() {
   );
 }
 
-// ---------- Приоритет карт ----------
-function MapPriority({ data, current }: { data: QuestData; current: QuestTask[] }) {
-  const rows = useMemo(() => {
-    const per: Record<string, { tasks: Set<string>; objectives: number }> = {};
-    for (const t of current) for (const o of t.objectives) {
-      if (o.optional) continue;
-      for (const m of new Set(o.maps)) {
-        const r = (per[m] ||= { tasks: new Set(), objectives: 0 });
-        r.tasks.add(t.id); r.objectives++;
-      }
+// ---------- Шапка рейда: куда идти и что взять ----------
+type MapRow = { id: string; name: string; tasks: number; objectives: number };
+const goMap = (id: string) => { try { localStorage.setItem('mapById', id); } catch { /* ignore */ } };
+const toRaidItems = () => document.getElementById('ov-raid')?.scrollIntoView({ block: 'start',
+  behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+
+function RaidHeader({ rows, busy, levelInput }: { rows: MapRow[] | null; busy: boolean; levelInput: ReactNode }) {
+  return (
+    <div className="card ov-raidhead">
+      <div className="ov-raidhead-row">
+        <span className="ov-raidhead-label">Куда идти</span>
+        {rows && rows.length > 0 && rows.slice(0, 3).map((r) => (
+          <a key={r.id} href="#/maps" className="ov-mapchip" onClick={() => goMap(r.id)} title={`${r.name}: текущих заданий — ${r.tasks}. Откроется схема с точками заданий`}>
+            {r.name} <b>{r.tasks}</b>
+          </a>
+        ))}
+        {rows && rows.length === 0 && <span className="muted small">нет заданий, привязанных к картам</span>}
+        {!rows && busy && <span className="muted small">считаем…</span>}
+      </div>
+      <div className="ov-raidhead-row">
+        <button className="btn small ov-raidhead-go" onClick={toRaidItems} disabled={!rows}>Что взять в рейд ↓</button>
+        {levelInput}
+      </div>
+    </div>
+  );
+}
+
+/** Карты по числу текущих заданий (обязательные цели), топ-10 */
+function calcMapRows(data: QuestData, current: QuestTask[]): MapRow[] {
+  const per: Record<string, { tasks: Set<string>; objectives: number }> = {};
+  for (const t of current) for (const o of t.objectives) {
+    if (o.optional) continue;
+    for (const m of new Set(o.maps)) {
+      const r = (per[m] ||= { tasks: new Set(), objectives: 0 });
+      r.tasks.add(t.id); r.objectives++;
     }
-    return Object.entries(per).map(([id, r]) => ({ id, name: data.mapNames[id] || id, tasks: r.tasks.size, objectives: r.objectives }))
-      .filter((r) => r.name).sort((a, b) => b.tasks - a.tasks || b.objectives - a.objectives).slice(0, 10);
-  }, [data, current]);
+  }
+  return Object.entries(per).map(([id, r]) => ({ id, name: data.mapNames[id] || id, tasks: r.tasks.size, objectives: r.objectives }))
+    .filter((r) => r.name).sort((a, b) => b.tasks - a.tasks || b.objectives - a.objectives).slice(0, 10);
+}
+
+// ---------- Приоритет карт ----------
+function MapPriority({ rows }: { rows: MapRow[] }) {
   const max = Math.max(1, ...rows.map((r) => r.tasks));
   return (
-    <div className="card">
+    <div className="card ov-block">
       <h3>Приоритет карт</h3>
       <p className="muted small">Где больше всего ваших текущих заданий.</p>
       {rows.length === 0 && <div className="muted small">Нет заданий, привязанных к картам.</div>}
       {rows.map((r, i) => (
-        <a key={r.id} href={`#/maps`} onClick={() => { try { localStorage.setItem('mapById', r.id); } catch { /* ignore */ } }} className="prio-row">
+        <a key={r.id} href={`#/maps`} onClick={() => goMap(r.id)} className="prio-row">
           <span className="prio-n">{i + 1}</span>
           <span className="grow">{r.name}</span>
           <span className="prio-bar"><i style={{ width: `${(r.tasks / max) * 100}%` }} /></span>
@@ -135,16 +168,19 @@ function ago(t: number) {
 function GoonTracker({ data }: { data: QuestData }) {
   const r = data.goonReports;
   const last = r[0];
+  // Без свежих сообщений — одна строка вместо большой пустой карточки
+  if (!last) return (
+    <div className="card ov-block ov-line ov-goon-empty small">
+      <span className="grow"><b>Кочевники</b> <span className="muted">· свежих сообщений нет в этом режиме</span></span>
+      <a className="link small" href="#/bosses/knight">Страница Рыцаря →</a>
+    </div>
+  );
   return (
     <div className="card">
       <h3>Отслеживание Кочевников</h3>
       <p className="muted small">Гонщики — Рыцарь, Птичий Глаз и Большая Труба — кочуют между картами. Последние сообщения игроков (данные tarkov.dev):</p>
-      {last ? (
-        <>
-          <div className="goon-now">Последний раз: <b>{last.map}</b> · {ago(last.time)}</div>
-          <ul className="plain goon-list">{r.slice(1, 8).map((x, i) => <li key={i}>{x.map} <span className="muted small">· {ago(x.time)}</span></li>)}</ul>
-        </>
-      ) : <div className="muted small">Свежих сообщений нет. В этом режиме игроки давно не отмечали Кочевников — проверьте позже или переключитесь на другой режим.</div>}
+      <div className="goon-now">Последний раз: <b>{last.map}</b> · {ago(last.time)}</div>
+      <ul className="plain goon-list">{r.slice(1, 8).map((x, i) => <li key={i}>{x.map} <span className="muted small">· {ago(x.time)}</span></li>)}</ul>
       <a className="link small" href="#/bosses/knight">Страница Рыцаря →</a>
     </div>
   );
@@ -156,16 +192,31 @@ function Gunsmiths({ data, current }: { data: QuestData; current: QuestTask[] })
   const curIds = new Set(current.map((t) => t.id));
   const names = new Map(data.tasks.map((t) => [t.id, t]));
   const list = data.gunsmith.filter((g) => showAll || curIds.has(g.taskId));
+  // Свёрнут по умолчанию: в заголовке — итог по взятым частям
+  const [open, setOpen] = useState(false);
+  const taken = data.gunsmith.filter((g) => curIds.has(g.taskId));
+  const takenNames = taken.map((g) => names.get(g.taskId)?.name.replace(/^Оружейник\.?\s*/, '')).filter(Boolean);
+  const sum = taken.length ? `сейчас ${taken.length}: ${takenNames.join(', ')}` : 'сейчас нет взятых частей';
   return (
     <div className="card ov-block">
-      <div className="ov-head">
-        <h3>Оружейник</h3>
-        <button className={showAll ? 'chip on' : 'chip'} onClick={() => setShowAll(!showAll)}>{showAll ? 'Показаны все части' : 'Показать все части'}</button>
-      </div>
-      {!showAll && list.length === 0 && <div className="muted small">Сейчас у вас нет взятых частей «Оружейника». Нажмите «Показать все части», чтобы посмотреть любую сборку.</div>}
-      <div className="gs-list">
-        {list.map((g, i) => <GunsmithCard key={g.taskId + g.weapon} g={g} data={data} task={names.get(g.taskId)} initiallyOpen={i === 0} />)}
-      </div>
+      <h3 className="ov-fold-h">
+        <button className="ov-fold" onClick={() => setOpen(!open)} aria-expanded={open}>
+          <span className="ov-fold-title">Оружейник</span>
+          <span className="grow muted small ov-fold-sum">{sum}</span>
+          <span className="ov-fold-act">{open ? 'Скрыть ▾' : 'Показать ▸'}</span>
+        </button>
+      </h3>
+      {open && (
+        <>
+          <div className="ov-head">
+            <button className={showAll ? 'chip on' : 'chip'} onClick={() => setShowAll(!showAll)}>{showAll ? 'Показаны все части' : 'Показать все части'}</button>
+          </div>
+          {!showAll && list.length === 0 && <div className="muted small">Сейчас у вас нет взятых частей «Оружейника». Нажмите «Показать все части», чтобы посмотреть любую сборку.</div>}
+          <div className="gs-list">
+            {list.map((g, i) => <GunsmithCard key={g.taskId + g.weapon} g={g} data={data} task={names.get(g.taskId)} initiallyOpen={i === 0} />)}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -307,7 +358,7 @@ function RaidItems({ data, current, done }: { data: QuestData; current: QuestTas
   );
 
   return (
-    <div className="card ov-block">
+    <div className="card ov-block ov-raid" id="ov-raid">
       <div className="ov-head">
         <h3>Что взять в рейд</h3>
         <div className="seg small-seg">

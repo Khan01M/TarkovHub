@@ -122,6 +122,9 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
   byId: Record<string, Item>; have: Record<string, number>; onItem: (it: Item) => void; disabled: boolean;
 }) {
   const [filter, setFilter] = useState('');
+  // Требования следующего уровня: на ПК раскрыты, на телефоне свёрнуты. Это только начальное состояние
+  // (без подписки на смену ширины) — дальше игрок сам открывает и закрывает, так и задумано
+  const [wide] = useState(() => typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(min-width: 641px)').matches);
   const levelOf = (id: string) => (stationById[id] ? built(stationById[id]) : 0);
   const canBuild = (l?: HideoutLevel) => !!l && l.stations.every((r) => levelOf(r.id) >= r.level);
   const list = stations.filter((s) => {
@@ -147,15 +150,17 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
           const b = built(s);
           const next = s.levels.find((l) => l.level === b + 1);
           const ok = canBuild(next);
+          const st = !next ? 'max' : ok ? 'can' : 'need';
+          const reqs = next ? next.items.length + next.stations.length + next.traders.length + next.skills.length : 0;
           return (
-            <div key={s.id} className={`card hd-card ${!next ? 'max' : ''}`}>
+            <div key={s.id} className={`card hd-card hd-st-${st} ${!next ? 'max' : ''}`}>
               <div className="hd-head">
                 {s.image ? <img src={s.image} alt="" width={44} height={44} loading="lazy" /> : null}
                 <div className="grow">
                   <div className="title">{s.name}</div>
-                  <div className="muted small">{!next ? 'Построен полностью' : b === 0 ? 'Не построен' : `Уровень ${b} из ${s.levels.length}`}</div>
+                  <div className="muted small">{b === 0 ? 'Не построен' : `Уровень ${b} из ${s.levels.length}`}</div>
                 </div>
-                {next && <span className={`badge ${ok ? '' : 'warn'}`}>{ok ? 'можно строить' : 'нужны модули'}</span>}
+                <span className="hd-status">{st === 'max' ? 'Построен' : st === 'can' ? 'Можно строить' : 'Нужны модули'}</span>
               </div>
               <div className="hd-levels pg-levels" role="group" aria-label={`${s.name}: построенный уровень`}>
                 {[0, ...s.levels.map((l) => l.level)].map((lv) => (
@@ -164,8 +169,8 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
                 ))}
               </div>
               {next && (
-                <div className="hd-next">
-                  <div className="small"><b>Для уровня {next.level}:</b> <span className="muted">строится {hours(next.time)}</span></div>
+                <details className="hd-next" open={wide}>
+                  <summary className="small"><b>Что нужно для ур. {next.level}</b> <span className="muted">· {reqs} треб. · строится {hours(next.time)}</span></summary>
                   {(next.stations.length > 0 || next.traders.length > 0 || next.skills.length > 0) && (
                     <div className="hd-reqs">
                       {next.stations.map((r) => {
@@ -191,7 +196,7 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
                       );
                     })}
                   </div>
-                </div>
+                </details>
               )}
             </div>
           );

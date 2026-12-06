@@ -5,6 +5,7 @@ import './styles.css';
 import './styles/header.css';
 import { applyTheme, getTheme } from './theme';
 import { OfflineBar, registerSW } from './pwa';
+import './styles/pages.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

@@ -74,7 +74,6 @@ export default function Market() {
         </ul>
       </details>
       <State loading={loading} error={error} />
-      {data && rows.length > 0 && <div className="muted small">Найдено: {rows.length}</div>}
       {data && rows.length === 0 && (
         <RefEmpty text={q ? `По запросу «${q}» ничего нет` : 'В этой категории ничего нет'}
           hint="Попробуйте часть названия или короткое имя (GPU, LEDX, «Слоны») и категорию «Все»." onReset={reset} />
@@ -83,29 +82,27 @@ export default function Market() {
         {rows.slice(0, limit).map((it: any) => {
           const noFlea = it.types?.includes('noFlea');
           const traderBetter = !!it.best && it.best.priceRUB >= it.flea;
+          const ch = it.changeLast48hPercent;
+          const showSlot = it.slots > 1 || sort === 'slot';
           return (
-            <div key={it.id} className="row card" onClick={() => setOpen(it)}>
-              <div className="row-main">
-                <Img src={it.iconLink} alt={it.shortName} />
-                <div className="grow">
-                  <div className="title">{it.name}</div>
-                  <div className="muted small">{it.slots} кл. · за клетку <b className="ref-num">{rub(it.perSlot)}</b></div>
-                </div>
-                <div className="prices">
-                  {it.flea > 0
-                    ? <div className="price" title="Средняя цена на барахолке за 24 часа">{rub(it.flea)}</div>
-                    : <div className="small ref-noflea">{noFlea ? 'нельзя на барахолке' : 'нет цены барахолки'}</div>}
-                  {it.changeLast48hPercent != null && it.changeLast48hPercent !== 0 && (
-                    <div className={it.changeLast48hPercent > 0 ? 'up small' : 'down small'} title="Изменение цены за 48 часов">
-                      {it.changeLast48hPercent > 0 ? '▲' : '▼'} {num(Math.abs(it.changeLast48hPercent), 1)}%
-                    </div>
-                  )}
-                  <div className={`small ${traderBetter ? 'ref-better' : 'muted'}`} title="Лучшая цена продажи торговцу">
-                    {it.best ? `${it.best.vendor.name}: ${rub(it.best.priceRUB)}` : 'торговцы не берут'}
-                  </div>
-                </div>
-              </div>
-            </div>
+            <button type="button" key={it.id} className="row card mk-row" onClick={() => setOpen(it)}>
+              <span className="mk-img"><Img src={it.iconLink} alt={it.shortName} /></span>
+              <span className="title mk-name">{it.name}</span>
+              <span className="mk-meta">
+                {it.flea > 0
+                  ? <span className="price mk-price mk-pcell" title="Средняя цена на барахолке за 24 часа">{rub(it.flea)}</span>
+                  : <span className="small ref-noflea mk-pcell">{noFlea ? 'нельзя на барахолке' : 'нет цены барахолки'}</span>}
+                {ch != null && ch !== 0 && (
+                  <span className={ch > 0 ? 'mk-delta up' : 'mk-delta down'} title="Изменение цены за 48 часов">
+                    {ch > 0 ? '▲' : '▼'} {num(Math.abs(ch), 1)}%
+                  </span>
+                )}
+                <span className={`small mk-trader ${traderBetter ? 'ref-better' : 'muted'}`} title="Лучшая цена продажи торговцу">
+                  {it.best ? <>{it.best.vendor.name} <b className={traderBetter ? '' : 'ref-num'}>{rub(it.best.priceRUB)}</b></> : 'торговцы не берут'}
+                </span>
+                {showSlot && <span className="muted small mk-slot">{it.slots} кл. · за клетку <b className="ref-num">{rub(it.perSlot)}</b></span>}
+              </span>
+            </button>
           );
         })}
       </div>
