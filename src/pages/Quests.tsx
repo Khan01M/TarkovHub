@@ -9,6 +9,7 @@ import { isTaken, parsePicked, takenByAll, togglePicked } from '../together';
 import { holdId, NO_HELD, syncHeld } from '../questsView';
 import { desktop } from '../position';
 import type { Task } from '../api';
+import PageHeader from '../components/PageHeader';
 
 function useStored(key: string, initial: string) {
   const [v, setV] = useState<string>(() => { try { return localStorage.getItem(key) || initial; } catch { return initial; } });
@@ -222,8 +223,7 @@ export default function Quests() {
 
   return (
     <section className="qs">
-      <h1>Квесты</h1>
-      <p className="lead">Что нужно сделать и где. Отмечайте выполненные квесты — сайт покажет, какие можно взять дальше.</p>
+      <PageHeader route="quests" sub="Отмечайте выполненные квесты — сайт покажет, какие можно взять дальше и где их делать." />
       <details className="card howto pg-howto" open={howtoOpen.current || undefined}>
         <summary><b>Как пользоваться</b></summary>
         <ol className="small">

@@ -9,6 +9,7 @@ import ItemModal, { useProgressState } from '../components/ItemModal';
 import type { NeedsState } from '../components/ItemModal';
 import { MONEY, builtLevel, computeNeeds } from '../needs';
 import type { Need } from '../needs';
+import PageHeader from '../components/PageHeader';
 
 function useStored(key: string, initial: string) {
   const [v, setV] = useState<string>(() => { try { return localStorage.getItem(key) || initial; } catch { return initial; } });
@@ -81,8 +82,8 @@ export default function Hideout() {
 
   return (
     <section>
-      <h1>Убежище</h1>
-      <p className="lead">Отмечайте построенные уровни модулей — сайт покажет, что нужно для следующих, и соберёт общий список предметов для убежища и квестов.</p>
+      <PageHeader route="hideout" sub="Отмечайте построенные уровни — сайт покажет, что нужно для следующих и какие предметы собрать."
+        meta={[hideout.data && !progress.loading ? <>Построено <b>{stations.reduce((a, s) => a + built(s), 0)}</b> из {stations.reduce((a, s) => a + s.levels.length, 0)} уровней</> : null]} />
       <details className="card howto pg-howto" open={howtoOpen.current || undefined}>
         <summary><b>Как пользоваться</b></summary>
         <ol className="small">

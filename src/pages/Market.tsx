@@ -3,6 +3,7 @@ import { useData, State, Search, norm, Img } from '../ui';
 import { rub, num, loadItems } from '../api';
 import ItemModal, { traderSellOffers, useLazyNeeds } from '../components/ItemModal';
 import RefEmpty from '../components/RefEmpty';
+import PageHeader from '../components/PageHeader';
 
 
 const CATS: [string, string][] = [
@@ -51,8 +52,8 @@ export default function Market() {
 
   return (
     <section className="ref-page">
-      <h1>Барахолка и цены</h1>
-      <p className="lead">Сколько стоит лут и кому его выгоднее продать. Нажмите на предмет — откроются все цены.</p>
+      <PageHeader route="market" title="Барахолка и цены" sub="Сколько стоит лут и кому его выгоднее продать. Нажмите на предмет — откроются все цены."
+        meta={[data ? <>Найдено: <b>{rows.length}</b></> : null]} />
       <div className="toolbar">
         <Search value={q} onChange={(v) => { setQ(v); setLimit(60); }} placeholder="Например: Слоны, GPU, LEDX, ключ…" />
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" title="Сортировка">

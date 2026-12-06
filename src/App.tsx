@@ -14,23 +14,14 @@ import Terminal from './pages/Terminal';
 import ErrorBoundary from './components/ErrorBoundary';
 import { useAuth, signIn, signOut } from './auth';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
-import { Icon, IconName } from './icons';
+import { Icon } from './icons';
+import { ROUTES, Route, RouteId } from './routes';
 
-// top — в верхнем меню на компьютере, tab — в нижней панели на телефоне; остальное — в «Ещё»
-type Route = { id: string; label: string; short?: string; icon: IconName; hint: string; el: () => JSX.Element; top?: boolean; tab?: boolean };
-const ROUTES: Route[] = [
-  { id: 'home', label: 'Главная', icon: 'home', hint: 'С чего начать и все разделы', el: Home, top: true, tab: true },
-  { id: 'overview', label: 'Обзор', icon: 'overview', hint: 'Мои текущие задания и что взять в рейд', el: Overview, top: true, tab: true },
-  { id: 'quests', label: 'Квесты', icon: 'quests', hint: 'Задания торговцев, отметки выполненного', el: Quests, top: true, tab: true },
-  { id: 'maps', label: 'Карты', icon: 'maps', hint: 'Выходы, спавны, точки заданий', el: Maps, top: true, tab: true },
-  { id: 'market', label: 'Барахолка', short: 'Цены', icon: 'market', hint: 'Цены и кому выгоднее продать', el: Market, top: true, tab: true },
-  { id: 'weapons', label: 'Оружие', icon: 'weapons', hint: 'Стволы и пробитие патронов', el: Weapons, top: true },
-  { id: 'bosses', label: 'Боссы', icon: 'bosses', hint: 'Где появляются и с какой охраной', el: Bosses, top: true },
-  { id: 'hideout', label: 'Убежище', icon: 'hideout', hint: 'Что нужно для улучшений', el: Hideout, top: true },
-  { id: 'terminal', label: 'Терминал', icon: 'terminal', hint: 'Финал сюжета: готовность команды', el: Terminal },
-  { id: 'promo', label: 'Промокоды', icon: 'promo', hint: 'Рабочие коды на снаряжение', el: Promo },
-  { id: 'guides', label: 'Гайды', icon: 'guides', hint: 'Механики, заработок, лечение', el: Guides },
-];
+// Компоненты страниц; подписи, иконки и группы разделов — в routes.ts
+const PAGES: Record<RouteId, () => JSX.Element> = {
+  home: Home, overview: Overview, quests: Quests, maps: Maps, market: Market, weapons: Weapons,
+  bosses: Bosses, hideout: Hideout, terminal: Terminal, promo: Promo, guides: Guides,
+};
 const MODE_NAME: Record<GameMode, string> = { regular: 'PvP', pve: 'PvE' };
 
 // Роутинг через #hash — работает и на сайте, и в EXE (file://), и в APK.
@@ -50,7 +41,7 @@ export default function App() {
   const [mode, setMode] = useState<GameMode>(getGameMode());
   const [modeNote, setModeNote] = useState(false);
   const current = ROUTES.find((r) => r.id === route) || ROUTES[0];
-  const Page = current.el;
+  const Page = PAGES[current.id];
 
   useEffect(() => {
     if (!modeNote) return;

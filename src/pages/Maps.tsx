@@ -9,6 +9,7 @@ import { desktop, parseScreenshotName, Pos } from '../position';
 import MapView, { hasMapImage, type MapMark } from '../components/MapView';
 import { loadTerminalTransits } from '../terminal';
 import { PinMark, QuestPin, TYPE_ICON } from '../components/Pin';
+import PageHeader from '../components/PageHeader';
 
 
 const FACTION: Record<string, { label: string; color: string; hint: string }> = {
@@ -125,8 +126,7 @@ export default function Maps() {
 
   return (
     <section className="ref-page">
-      <h1>Карты локаций</h1>
-      <p className="lead">Выходы, точки квестов и боссы. Перед рейдом найдите свои выходы — цвет точки показывает, кому они доступны.</p>
+      <PageHeader route="maps" title="Карты локаций" sub="Выходы, точки квестов и боссы. Цвет выхода показывает, кому он доступен." />
       <State loading={loading} error={error} onRetry={reload} />
       {map && (
         <>
