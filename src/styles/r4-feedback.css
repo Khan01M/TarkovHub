@@ -1,1 +1,28 @@
 /* Круг 4, ветка feedback: стили этой ветки. Подключается в main.tsx после r3-*.css. */
+
+/* Тост (components/Toast.tsx) поверх .nav-toast из styles.css: текст и «Отменить» в одну строку */
+.fb-toast { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.fb-toast:empty { padding: 0; border-width: 0; }
+.fb-toast-msg { min-width: 0; overflow-wrap: anywhere; }
+.fb-toast-undo { flex: none; min-height: 40px; margin: -6px -8px -6px 0; padding: 0 10px; border: 0; border-radius: 8px;
+  background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+@media (hover: hover) { .fb-toast-undo:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); } }
+.fb-toast-undo:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 860px) { .fb-toast { text-align: left; } }
+
+/* Значок «не сохранено» у аватара в шапке: поверх угла аватара, места в тесной шапке не занимает.
+   Аватар есть всегда — без картинки или при ошибке загрузки это инициал (App.tsx, AuthAvatar). */
+.fb-avatar-ph { width: 24px; height: 24px; }
+.auth { position: relative; }
+.fb-save-dot { position: absolute; left: -9px; top: -9px; width: 24px; height: 24px; padding: 0; border: 0; background: none;
+  display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+.fb-save-dot > span { width: 10px; height: 10px; border-radius: 50%; background: var(--st-warn); box-shadow: 0 0 0 2px var(--bg); }
+.fb-save-dot.err > span { background: var(--st-bad); }
+.fb-save-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+
+/* Квесты: «Идём вместе со всеми» в ряду команды */
+.fb-all-mates { white-space: nowrap; }
+@media (max-width: 640px) { .teambar .fb-all-mates { min-height: 40px; padding: 8px 14px; } }
+
+/* Убежище, «Нужные предметы»: «✓ всё» рядом с − и + («Показать ещё» — общий .more) */
+.have button.fb-have-all { width: auto; padding: 0 8px; font-size: 13px; white-space: nowrap; }

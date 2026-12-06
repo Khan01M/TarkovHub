@@ -1,10 +1,8 @@
 // Булавка задания на карте и общие подписи типов целей.
+import { objIconPaths } from '../icons';
+
 export type QuestPin = { x: number; z: number; taskId: string; name: string; label: string; type: string; done: boolean };
 
-export const TYPE_ICON: Record<string, string> = {
-  visit: '◎', mark: '⚑', plantItem: '⬇', plantQuestItem: '⬇', findQuestItem: '✋', findItem: '✋', giveItem: '⇄', giveQuestItem: '⇄',
-  shoot: '⌖', extract: '⇲', useItem: '✱',
-};
 const TYPE_RU: Record<string, string> = {
   visit: 'Посетить', mark: 'Отметить маркером', plantItem: 'Заложить предмет', plantQuestItem: 'Заложить предмет', findQuestItem: 'Найти квестовый предмет',
   findItem: 'Найти', giveItem: 'Сдать', giveQuestItem: 'Сдать', shoot: 'Устранить', extract: 'Выйти', useItem: 'Использовать',
@@ -19,7 +17,10 @@ export function PinMark({ q, x, y, u, selected, onSelect }: { q: QuestPin; x: nu
     <g className={`pin ${on ? 'on' : ''} ${dim ? 'dim' : ''} ${q.done ? 'done' : ''}`} onClick={(e) => { e.stopPropagation(); onSelect?.(on ? null : q.taskId); }}>
       <title>{`${q.name}\n${TYPE_RU[q.type] || ''}: ${q.label}`}</title>
       <path d={`M ${x} ${y} C ${x - 2 * s} ${y - 6 * s}, ${x - 8 * s} ${y - 9 * s}, ${x - 8 * s} ${y - 16 * s} A ${8 * s} ${8 * s} 0 1 1 ${x + 8 * s} ${y - 16 * s} C ${x + 8 * s} ${y - 9 * s}, ${x + 2 * s} ${y - 6 * s}, ${x} ${y} Z`} style={{ strokeWidth: 1.5 * u }} />
-      <text x={x} y={y - 13.2 * s} className="pin-ico" style={{ fontSize: 9 * s }}>{TYPE_ICON[q.type] || '!'}</text>
+      {/* Иконка цели в головке булавки (радиус 8): квадрат 11 — с полями, чтобы штрих не упирался в край */}
+      <svg x={x - 5.5 * s} y={y - 21.5 * s} width={11 * s} height={11 * s} viewBox="0 0 24 24" className="pin-ico" aria-hidden="true">
+        {objIconPaths(q.type)}
+      </svg>
       {on && <text x={x} y={y - 29 * s} className="pin-label" style={{ fontSize: 11 * u, strokeWidth: 3 * u }}>{q.name}</text>}
     </g>
   );

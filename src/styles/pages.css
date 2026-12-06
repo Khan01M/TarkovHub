@@ -105,14 +105,6 @@ button.tm-unv:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .wp-stat b { font-size: 17px; line-height: 1.2; color: var(--text); white-space: nowrap; }
 .wp-stat b small { font-size: 12px; font-weight: 600; color: var(--muted); }
 .wp-stat > span { font-size: 11px; color: var(--muted); white-space: nowrap; }
-@media (max-width: 640px) {
-  .wp-row { grid-template-columns: 96px minmax(0, 1fr) auto; grid-template-areas: "img info info" "stats stats price"; gap: 8px 10px; }
-  .wp-row .gimg { width: 96px; height: 48px; }
-  .wp-row .gprice { align-self: end; margin-left: 0; }
-  .wp-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .wp-stat { padding: 4px; }
-  .wp-stat b { font-size: 15px; }
-}
 
 /* ===== Боссы: без схемы здоровья в списке (она на странице босса) ===== */
 .ref-boss-list .bs-go { color: var(--muted); font-weight: 400; }

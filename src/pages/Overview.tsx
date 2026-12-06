@@ -7,12 +7,10 @@ import { useProgress, useLazyNumber } from '../progress';
 import { loadQuestData, useOpenTaskIds, QuestData, QuestTask, Gunsmith } from '../questdata';
 import { signIn } from '../auth';
 import PageHeader from '../components/PageHeader';
+import TeamPlan from '../components/TeamPlan';
+import { ObjIcon } from '../icons';
 
 
-const OBJ_ICON: Record<string, string> = {
-  visit: '◎', mark: '⚑', plantItem: '⬇', plantQuestItem: '⬇', findQuestItem: '✋', findItem: '✋', giveItem: '⇄', giveQuestItem: '⇄',
-  shoot: '⌖', extract: '⇲', buildWeapon: '⚙', useItem: '✱',
-};
 
 export default function Overview() {
   const mode = getGameMode();
@@ -56,6 +54,7 @@ export default function Overview() {
         </label>
       } />
       <p className="muted small ov-note">Задания, открытые у торговцев по вашему уровню и квестам. Лояльность и фракция — на странице <a className="link" href="#/quests">Квесты</a>.</p>
+      {data && <TeamPlan mode={mode} progress={progress} data={data} openIds={openIds} goMap={goMap} />}
       {noMarks && !progress.loading && !progress.loadError && (
         <div className="alert info ov-line">
           <span className="grow"><b>Квесты не отмечены</b> — ниже все задания с начала игры.</span>
@@ -137,11 +136,14 @@ function calcMapRows(data: QuestData, current: QuestTask[]): MapRow[] {
 }
 
 // ---------- Приоритет карт ----------
+// Топ-3 уже в «Куда идти», поэтому полный список свёрнут: на телефоне закрыт, на ПК открыт
+const wide = () => !window.matchMedia?.('(max-width: 640px)').matches;
 function MapPriority({ rows }: { rows: MapRow[] }) {
   const max = Math.max(1, ...rows.map((r) => r.tasks));
+  const [open] = useState(wide);
   return (
-    <div className="card ov-block">
-      <h3>Приоритет карт</h3>
+    <details className="card ov-block ov-allmaps" open={open}>
+      <summary><b>Все карты по заданиям</b> <span className="muted small">· {rows.length}</span></summary>
       <p className="muted small">Где больше всего ваших текущих заданий.</p>
       {rows.length === 0 && <div className="muted small">Нет заданий, привязанных к картам.</div>}
       {rows.map((r, i) => (
@@ -153,7 +155,7 @@ function MapPriority({ rows }: { rows: MapRow[] }) {
         </a>
       ))}
       {rows.length > 0 && <p className="muted small">Нажмите на карту — откроется схема с точками заданий.</p>}
-    </div>
+    </details>
   );
 }
 
@@ -460,7 +462,7 @@ function CurrentList({ data, current }: { data: QuestData; current: QuestTask[] 
                 <div className="title small">{t.name} <span className="muted">· {t.trader}{t.loyalty > 1 ? ` ЛЛ${t.loyalty}` : ''}</span></div>
                 <ul className="plain small">
                   {t.objectives.filter((o) => !o.optional).map((o) => (
-                    <li key={o.id}><span className="obj-ico">{OBJ_ICON[o.type] || '•'}</span>{o.description}{o.maps.length > 1 ? <span className="muted"> ({o.maps.map((m) => data.mapNames[m]).filter(Boolean).join(', ')})</span> : null}</li>
+                    <li key={o.id}><span className="obj-ico"><ObjIcon type={o.type} size={14} /></span>{o.description}{o.maps.length > 1 ? <span className="muted"> ({o.maps.map((m) => data.mapNames[m]).filter(Boolean).join(', ')})</span> : null}</li>
                   ))}
                 </ul>
               </div>

@@ -7,6 +7,7 @@ import { useProgress, useTeam } from '../progress';
 import { signIn } from '../auth';
 import { STORY_CHAPTERS } from '../guides';
 import PageHeader from '../components/PageHeader';
+import { Face } from '../components/TeamPlan';
 import {
   loadTerminal, SHORELINE_MAP_ID, HIDEOUT_REQS, ROUTES, PASS_KEY, chapterKey, routeOf, routeChanges, chaptersDone,
   personalSteps, summarize, teamReadiness, stationOrFallback, builtLevel, hoursText, chaptersBeforeText, groupIds, inGroup,
@@ -107,11 +108,12 @@ export default function Terminal() {
             <option value={ALL_CHAPTERS_DONE}>весь сюжет пройден</option>
           </select>
         </label>
-        <div className="small muted">
+        <details className="small muted tm-more">
+          <summary>Подробнее</summary>
           Выберите главу, которую проходите сейчас, — предыдущие отметятся пройденными. После The Ticket главы идут параллельно:
           выбор такой главы не трогает остальные, их отмечайте по одной в разделе <button className="linkbtn" onClick={() => goTo('pg-tm-story')}>«Сюжет»</button>.
           Игра не пишет главы в логи — отмечаете вы.
-        </div>
+        </details>
         {gapsHint}
 
         <div className="progress">
@@ -361,15 +363,23 @@ function TeamBlock({ progress, team, rule, setRule, spoilers }: {
   const routeName = (r: RouteId | null) => (r ? (spoilers ? ROUTES.find((x) => x.id === r)?.name : 'выбран') : '—');
   const flip = (id: string) => { const n = new Set(ids); if (n.has(id)) n.delete(id); else n.add(id); setGroup([...n]); };
   const ruleText = rule === 'each' ? 'пропуск нужен каждому' : 'хватит одного пропуска на группу';
+  const avatars = new Map(team.team.map((t) => [t.userId, t.avatar]));
   return (
     <div className="card">
+      <div className={`tm-verdict tm-verdict-top ${st.ready ? 'ok' : ''}`} role="status">
+        {team.loading && !all.length ? <><span className="spinner" /> Загружаю…</>
+          : team.error ? <><span className="down">Не удалось загрузить команду: {team.error}</span> <button className="btn small" onClick={team.reload}>Повторить</button></>
+          : !all.length ? <span className="tm-verdict-empty">В команде пока никого нет. Друзья появятся здесь, когда войдут через Discord на сайте.</span>
+          : st.ready ? <>Команда готова <span className="muted small">(считали так: {ruleText})</span></>
+          : <>Ждём: {st.waiting.join('; ')} <span className="muted small">(считали так: {ruleText})</span></>}
+      </div>
       <div className="small">Пропуск нужен:{'\u00a0'}<Unverified text="не проверено" /></div>
       <div className="chips">
         <button className={rule === 'each' ? 'chip on' : 'chip'} onClick={() => setRule('each')}>каждому</button>
         <button className={rule === 'one' ? 'chip on' : 'chip'} onClick={() => setRule('one')}>одного на группу</button>
       </div>
       {all.length > 0 && (
-        <div className="table-wrap">
+        <div className="table-wrap tm-team-table">
           <table className="table">
             <thead><tr><th>В группе</th><th>Игрок</th><th>Сюжет</th><th>Пропуск</th><th>Путь</th><th>Не хватает</th></tr></thead>
             <tbody>
@@ -392,13 +402,34 @@ function TeamBlock({ progress, team, rule, setRule, spoilers }: {
           </table>
         </div>
       )}
-      <div className={`tm-verdict ${st.ready ? 'ok' : ''}`}>
-        {team.loading && !all.length ? <><span className="spinner" /> Загружаю…</>
-          : team.error ? <><span className="down">Не удалось загрузить команду: {team.error}</span> <button className="btn small" onClick={team.reload}>Повторить</button></>
-          : !all.length ? 'В команде пока никого нет. Друзья появятся здесь, когда войдут через Discord на сайте.'
-          : st.ready ? `Команда готова (считали так: ${ruleText})`
-          : <>Ждём: {st.waiting.join('; ')} <span className="muted small">(считали так: {ruleText})</span></>}
-      </div>
+      {all.length > 0 && (
+        <ul className="plain tm-cards">
+          {all.map((t) => {
+            const id = t.userId || t.name;
+            const m = byId.get(id);
+            const done = t.done as Set<string>;
+            const av = avatars.get(t.userId);
+            return (
+              <li key={id} className={`tm-pcard ${m ? '' : 'tm-out'}`}>
+                <label className="tm-pcard-in" title={t.me ? 'Вы всегда в группе' : 'В группе'}>
+                  <input type="checkbox" checked={!!m} disabled={t.me} onChange={() => flip(id)} aria-label={`${t.name} в группе`} />
+                </label>
+                <Face p={{ name: t.name, avatar: av }} size={32} />
+                <div className="grow tm-pcard-body">
+                  <div><b>{t.me ? 'Я' : t.name}</b> <span className="muted small">· {chapterStatusText(done)}</span></div>
+                  <div className="small">
+                    {done.has(PASS_KEY) ? <span className="up">✓ пропуск</span> : <span className="muted">✗ пропуска нет</span>}
+                    <span className="muted"> · путь: </span>{routeName(routeOf(done))}
+                  </div>
+                  <div className={`small ${!m ? 'muted' : m.missing.length ? 'down' : 'up'}`}>
+                    {!m ? 'не в группе' : m.missing.length ? `не хватает: ${m.missing.join(', ')}` : 'готов'}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <div className="small muted">
         Готовность — только по отмеченным «в группе» (выбор хранится на этом устройстве). Каждому нужны главы {chaptersBeforeText()} и выбранный путь; пропуск — по правилу выше, сейчас он есть у {st.passHolders}.
         {' '}<button className="linkbtn small" onClick={team.reload} disabled={team.loading}>{team.loading ? 'Загружаю…' : 'Обновить'}</button>

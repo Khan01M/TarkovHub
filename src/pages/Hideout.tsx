@@ -12,6 +12,7 @@ import type { Need } from '../needs';
 import PageHeader from '../components/PageHeader';
 import ResetFilters from '../components/ResetFilters';
 import { useSession, useStored, flag, K } from '../storage';
+import { toast } from '../components/Toast';
 
 /** Сколько предметов уже есть — только на этом устройстве, отдельно для PvP и PvE */
 function useHave(mode: string) {
@@ -40,7 +41,7 @@ export default function Hideout() {
   const items = useData(loadItems);
   const mode = getGameMode();
   const progress = useProgress(mode);
-  const { done, setMarks } = progress;
+  const { done, setMarksUndoable } = progress;
   const { have, setHave } = useHave(mode);
   const [tab, setTab] = useStored('hideoutTab', 'stations');
   const [open, setOpen] = useState<Item | null>(null);
@@ -71,9 +72,12 @@ export default function Hideout() {
   // auth 'loading': useProgress пока читает локальные отметки — ждём, иначе у вошедшего она останется открытой
   if (howtoOpen.current === null && hideout.data && !progress.loading && progress.auth.status !== 'loading') howtoOpen.current = stations.every((s) => built(s) === 0);
   const setBuilt = (s: Station, level: number) => {
+    const was = built(s);
     const ch: Record<string, boolean> = {};
     for (const l of s.levels) ch['h:' + l.id] = l.level <= level;
-    setMarks(ch);
+    const { undo } = setMarksUndoable(ch);
+    // Снятие уровней стирает старшие — даём вернуть одним нажатием
+    if (undo && level < was) toast(`${s.name}: ${level ? `ур. ${level}` : 'не построен'} (было ${was})`, { undo });
   };
 
   return (
@@ -151,7 +155,7 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
           return (
             <div key={s.id} className={`card hd-card hd-st-${st} ${!next ? 'max' : ''}`}>
               <div className="hd-head">
-                {s.image ? <img src={s.image} alt="" width={44} height={44} loading="lazy" /> : null}
+                <Img src={s.image} alt="" size={44} />
                 <div className="grow">
                   <div className="title">{s.name}</div>
                   <div className="muted small">{b === 0 ? 'Не построен' : `Уровень ${b} из ${s.levels.length}`}</div>
@@ -215,6 +219,7 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
   const [sort, setSort] = useStored('needsSort', 'uses');
   const [openId, setOpenId] = useState<string | null>(null);
   const [faction] = useStored('questsFaction', '');             // фракция выбирается во вкладке «Квесты»
+  const [limit, setLimit] = useState(PAGE);                     // длинный список — порциями; при поиске и фильтрах — весь
 
   const { needs, choices, money } = useMemo(() => {
     const r = computeNeeds({ tasks, stations, done, faction, src, scope });
@@ -236,6 +241,13 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
   const filtered = !!q || firOnly || hideGot;
   const reset = () => { setQ(''); setFirOnly(false); setHideGot(false); };
   const left = needs.reduce((a, n) => a + Math.max(0, n.total - (have[n.id] || 0)), 0);
+  // Весь список — только при поиске и FiR; «Скрыть собранное» список не сужает настолько, чтобы снимать лимит
+  const shown = q || firOnly ? list : list.slice(0, limit);
+  const gotAll = (n: Need, name: string) => {
+    const was = have[n.id] || 0;
+    setHave(n.id, n.total);
+    toast(`Собрано: ${name}`, { undo: () => setHave(n.id, was) });
+  };
 
   return (
     <>
@@ -267,7 +279,7 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
       {filtered && list.length > 0 && <ResetFilters onClick={reset} />}
 
       <div className="list needs">
-        {list.map((n) => {
+        {shown.map((n) => {
           const it = byId[n.id];
           const got = have[n.id] || 0;
           const rest = Math.max(0, n.total - got);
@@ -287,6 +299,8 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
                   <input inputMode="numeric" value={got} onChange={(e) => setHave(n.id, Number(e.target.value.replace(/\D/g, '')) || 0)} aria-label={`${it?.name || 'Предмет'}: сколько есть`} />
                   <button onClick={() => setHave(n.id, got + 1)} aria-label={`${it?.name || 'Предмет'}: на один больше`}>+</button>
                   <span className="small">{rest === 0 ? '✓' : `ещё ${rest}`}</span>
+                  {/* При rest = 0 не прячем, а выключаем — ряд не сдвигается */}
+                  <button className="fb-have-all" disabled={rest === 0} onClick={() => gotAll(n, it?.name || 'предмет')} title="Отметить, что собрано всё нужное" aria-label={`${it?.name || 'Предмет'}: собрано всё (${n.total})`}>✓ всё</button>
                 </div>
               </div>
               {openId === n.id && (
@@ -300,6 +314,9 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
           );
         })}
       </div>
+      {shown.length < list.length && (
+        <button className="more" onClick={() => setLimit(limit + PAGE)}>Показать ещё · осталось {list.length - shown.length}</button>
+      )}
       {emptyState(list.length, needs.length, filtered ? reset : undefined)}
 
       {choices.length > 0 && src !== 'hideout' && (
@@ -325,6 +342,8 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
     </>
   );
 }
+
+const PAGE = 40;
 
 const emptyState = (shown: number, all: number, onReset?: () => void) =>
   shown === 0 ? (

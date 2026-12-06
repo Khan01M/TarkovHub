@@ -70,12 +70,21 @@ h4 { font-size: 13px; margin: 12px 0 4px; color: var(--accent); text-transform: 
 .grow { flex: 1; min-width: 0; }
 .title { font-weight: 600; }
 .price { font-weight: 700; color: var(--accent); white-space: nowrap; }
-.prices { text-align: right; }
 .up { color: var(--ok); } .down { color: var(--bad); }
 .thumb { object-fit: contain; background: var(--sunken); border-radius: 6px; flex-shrink: 0; }
-.img-ph { background: var(--sunken); border-radius: 6px; flex-shrink: 0; }
+.img-ph { display: inline-grid; place-items: center; background: var(--sunken); border-radius: 6px; flex-shrink: 0; }
+/* Картинка (Img в ui.tsx): пока грузится — пульс фона прозрачностью, загрузилась — проявляется; нет картинки — буква на --panel2.
+   Пульс — 4 цикла, дальше статичный фон: ленивые картинки за краем экрана висят в «грузится» долго, сотни вечных анимаций ни к чему */
+.thumb.img-wait { background: var(--panel2); animation: img-pulse 1.4s ease-in-out 4; }
+.thumb.img-in { animation: img-in .3s ease-out; }
+@keyframes img-pulse { 0%, 100% { opacity: .9; } 50% { opacity: .4; } }
+@keyframes img-in { from { opacity: .2; } }
+.img-fb { background: var(--panel2); color: var(--muted); font-weight: 700; line-height: 1; overflow: hidden; user-select: none; }
+.img-round { border-radius: 50%; }
+.img-fill { width: 100%; height: 100%; }
+.img-fill.img-fb { font-size: 22px; }
+@media (prefers-reduced-motion: reduce) { .thumb.img-wait, .thumb.img-in { animation: none; } }
 .details { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); cursor: default; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .kv { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
 .kv span { color: var(--muted); }
 .link { color: var(--accent); display: inline-block; margin-top: 8px; }
@@ -135,7 +144,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
 .stat { background: var(--panel2); border-radius: 8px; padding: 6px; text-align: center; }
 .stat b { display: block; font-size: 16px; } .stat span { font-size: 11px; color: var(--muted); }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
@@ -192,10 +200,8 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
   .tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 0; font-size: 12px; color: var(--muted); }
   .tabbar a.active { color: var(--accent); }
   .tabbar .ti { display: grid; place-items: center; width: 48px; height: 28px; border-radius: 99px; margin-bottom: 2px; transition: background-color .15s; }
-  .grid2 { grid-template-columns: 1fr; }
   .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .chip { white-space: nowrap; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
   h1 { font-size: 22px; }
   /* iOS увеличивает страницу при фокусе на поле с шрифтом меньше 16 px; :not() поднимает вес выше .map-floors select и т. п. */
   .search, select:not([multiple]):not([size]), textarea,
@@ -232,19 +238,12 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 @media (max-width: 860px) { .auth-name { display: none; } }
 
 /* Здоровье боссов: 3D и схемы */
-.boss-viewer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 14px; scroll-margin-top: calc(var(--topbar-h) + 12px); }
 .boss3d { position: relative; height: 420px; border-radius: 10px; overflow: hidden;
   background: radial-gradient(ellipse at 50% 70%, #262b29 0%, #121514 70%); touch-action: pan-y; }
 .boss3d-canvas { width: 100% !important; height: 100% !important; display: block; cursor: grab; }
 .boss3d-canvas:active { cursor: grabbing; }
-.boss3d-label { position: absolute; left: 0; top: 0; pointer-events: none; font: 700 12px/1 system-ui, sans-serif; color: #fff;
-  background: rgba(15,17,16,.72); border: 1px solid rgba(255,255,255,.12); padding: 3px 6px; border-radius: 6px; white-space: nowrap; transition: opacity .2s; }
-.boss3d-label.on { background: var(--accent); color: var(--on-accent); }
 .boss3d-tip { position: absolute; left: 10px; right: 10px; bottom: 34px; background: rgba(15,17,16,.85); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 .boss3d-hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; pointer-events: none; }
-.boss-viewer-info { display: flex; flex-direction: column; gap: 12px; }
-.boss-viewer-info select { width: 100%; }
-.hp-total { font-size: 22px; } .hp-total b { color: var(--accent); }
 .hp-bars { display: flex; flex-direction: column; gap: 8px; }
 .hp-row { display: grid; grid-template-columns: 70px 1fr 44px; align-items: center; gap: 8px; font-size: 13px; }
 .hp-name { color: var(--muted); }
@@ -258,7 +257,6 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .hp-legend i.pmc-mark { width: 2px; height: 12px; background: #fff; border-radius: 1px; }
 .boss .btn.ghost.small { align-self: flex-start; margin-top: 8px; }
 @media (max-width: 860px) {
-  .boss-viewer { grid-template-columns: 1fr; }
   .boss3d { height: 340px; }
 }
 @media (prefers-reduced-motion: reduce) { .hp-fill { transition: none; } }
@@ -400,16 +398,12 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .gs-note { color: var(--accent2); }
 .gs-total { margin-top: 8px; font-size: 14px; }
 .gs-reqs td { white-space: normal; }
-.raid-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .raid-item { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 14px; }
-.alt-keys { margin: -2px 0 4px 50px; }
 .cur-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin: 8px 0 12px; }
 .cur-task { background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
 .cur-task ul { margin-top: 4px; padding-left: 0; list-style: none; }
 .cur-task li { margin: 2px 0; }
-.obj-ico { display: inline-block; width: 18px; color: var(--accent); }
-.q-mark rect { fill: #ff8a3d; stroke: #1a0f08; stroke-width: 2; cursor: help; }
-.legend i.q-dot { background: #ff8a3d; border-radius: 2px; transform: rotate(45deg); }
+.obj-ico { display: inline-flex; width: 20px; vertical-align: -2px; color: var(--accent); }
 @media (max-width: 860px) { .ov-grid, .gs-body { grid-template-columns: 1fr; } }
 
 /* Карта местности */
@@ -425,10 +419,12 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 /* Булавки квестов и список квестов карты */
 .pin { cursor: pointer; }
 .pin path { fill: #ff8a3d; stroke: #1a0f08; }
-.pin .pin-ico { fill: #1a0f08; text-anchor: middle; dominant-baseline: middle; font-weight: 700; pointer-events: none; }
 .pin.done path { fill: #6f8f73; }
 .pin.dim { opacity: .35; }
 .pin.on path { fill: #ffd25a; stroke: #fff; }
+/* Иконка цели (SVG из icons.tsx) в головке булавки: после .pin.on path — у неё своя заливка и штрих */
+.pin .pin-ico { overflow: visible; pointer-events: none; }
+.pin .pin-ico path, .pin .pin-ico circle { fill: none; stroke: #1a0f08; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
 .pin-label { fill: #fff; text-anchor: middle; font-weight: 700; paint-order: stroke; stroke: rgba(0,0,0,.9); stroke-linejoin: round; pointer-events: none; }
 @media (hover: hover) { .pin:hover path { filter: brightness(1.15); } }
 .legend i.q-pin, .mq i.q-pin { width: 10px; height: 14px; display: inline-block; background: #ff8a3d;
@@ -455,8 +451,9 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .grow-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; padding: 8px 12px; }
 @media (hover: hover) { .grow-row:hover { border-color: var(--accent); } }
 @media (hover: hover) { .grow-row:hover .title { color: var(--accent); } }
-.gimg { flex: 0 0 170px; height: 68px; display: flex; align-items: center; justify-content: center; background: var(--sunken); border-radius: 8px; overflow: hidden; }
-.gimg img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.gimg { height: 68px; display: flex; align-items: center; justify-content: center; background: var(--sunken); border-radius: 8px; overflow: hidden; }
+.gimg .thumb { border-radius: 0; }
+.gimg .thumb:not(.img-wait) { background: none; }
 .ginfo { flex: 1; min-width: 0; }
 .gmeta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 4px; align-items: center; }
 .gmeta b { color: var(--text); font-weight: 600; }
@@ -469,12 +466,6 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .table.first-sticky th:first-child { z-index: 2; }
 @media (hover: hover) { .table.first-sticky tr.click:hover td:first-child { background: var(--panel2); } }
 @media (max-width: 640px) { .table .narrow-hide { display: none; } }
-@media (max-width: 640px) {
-  .grow-row { flex-wrap: wrap; gap: 8px 12px; }
-  .gimg { flex: 0 0 120px; height: 52px; }
-  .ginfo { flex: 1 1 140px; }
-  .gprice { margin-left: auto; }
-}
 
 /* ---------- Окно предмета ---------- */
 .im-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -669,7 +660,6 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .nav-start { margin-bottom: 8px; padding: 14px 16px; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .nav-start .ov-head { margin-bottom: 2px; }
 .nav-start-title { margin: 0; font-size: 18px; }
-.nav-start-show { margin-top: 10px; }
 .nav-steps { list-style: none; counter-reset: step; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .nav-steps li { counter-increment: step; position: relative; padding-left: 38px; min-height: 28px; font-size: 14px; }
 .nav-steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 26px; height: 26px; border-radius: 50%;

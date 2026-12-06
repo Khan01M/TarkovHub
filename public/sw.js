@@ -21,6 +21,8 @@
 // офлайн остаётся прежняя рабочая пара «страница + файлы». VERSION поднимать при изменении логики
 // этого файла — старые кэши удалятся в activate.
 
+// v1 оставлен и после того, как страница стала запрашиваться с cache: 'no-cache', а оболочкой стала только
+// сама страница: формат кэшей не менялся, а подъём VERSION стёр бы у игроков офлайн-копии данных.
 const VERSION = 'v1';
 const SHELL = 'th-shell-' + VERSION;
 const ASSETS = 'th-assets-' + VERSION;
@@ -55,7 +57,9 @@ function swRoute(url, method, scope, mode) {
   if (u.origin !== s.origin || !u.pathname.startsWith(s.pathname)) return null;
   const rest = u.pathname.slice(s.pathname.length);
   if (rest === 'promocodes.json') return 'data';
-  if (mode === 'navigate' || rest === '' || rest === 'index.html') return 'shell';
+  // Оболочка — только сама страница сайта. Другая навигация в папке (icons/…png, манифест, открытые
+  // во вкладке) идёт мимо воркера: иначе вместо файла пришла бы index.html.
+  if (rest === '' || rest === 'index.html') return 'shell';
   if (rest.startsWith('assets/')) return 'asset';
   if (rest === 'icon.svg' || rest === 'manifest.webmanifest' || rest.startsWith('icons/')) return 'static';
   return null;
@@ -144,9 +148,11 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
 
   const timeout = (ms) => new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms));
 
-  const networkFirstShell = async (req) => {
+  const networkFirstShell = async () => {
     const cached = caches.open(SHELL).then((c) => c.match(shellUrl(), MATCH));
-    const net = fetch(req).then((r) => {
+    // Мимо HTTP-кэша браузера (GitHub Pages отдаёт max-age=600): иначе после выкладки до 10 минут
+    // приходит прежняя страница. Сайт на #-маршрутах, поэтому всегда берём саму оболочку, как при установке.
+    const net = fetch(shellUrl(), { cache: 'no-cache' }).then((r) => {
       if (r.ok && (r.headers.get('content-type') || '').includes('text/html')) saveShell(r.clone()).catch(() => {});
       return r;
     });
@@ -222,7 +228,7 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
   self.addEventListener('fetch', (e) => {
     const req = e.request;
     const kind = swRoute(req.url, req.method, scope(), req.mode);
-    if (kind === 'shell') e.respondWith(networkFirstShell(req));
+    if (kind === 'shell') e.respondWith(networkFirstShell());
     else if (kind === 'asset') e.respondWith(cacheFirst(req));
     else if (kind === 'static') e.respondWith(staleWhileRevalidate(req, e));
     else if (kind === 'data') e.respondWith(networkFirstData(req));
