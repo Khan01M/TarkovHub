@@ -155,7 +155,7 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
           return (
             <div key={s.id} className={`card hd-card hd-st-${st} ${!next ? 'max' : ''}`}>
               <div className="hd-head">
-                {s.image ? <img src={s.image} alt="" width={44} height={44} loading="lazy" /> : null}
+                <Img src={s.image} alt="" size={44} />
                 <div className="grow">
                   <div className="title">{s.name}</div>
                   <div className="muted small">{b === 0 ? 'Не построен' : `Уровень ${b} из ${s.levels.length}`}</div>

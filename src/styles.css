@@ -403,7 +403,7 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .cur-task { background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
 .cur-task ul { margin-top: 4px; padding-left: 0; list-style: none; }
 .cur-task li { margin: 2px 0; }
-.obj-ico { display: inline-block; width: 18px; color: var(--accent); }
+.obj-ico { display: inline-flex; width: 20px; vertical-align: -2px; color: var(--accent); }
 @media (max-width: 860px) { .ov-grid, .gs-body { grid-template-columns: 1fr; } }
 
 /* Карта местности */

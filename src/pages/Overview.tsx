@@ -8,12 +8,9 @@ import { loadQuestData, useOpenTaskIds, QuestData, QuestTask, Gunsmith } from '.
 import { signIn } from '../auth';
 import PageHeader from '../components/PageHeader';
 import TeamPlan from '../components/TeamPlan';
+import { ObjIcon } from '../icons';
 
 
-const OBJ_ICON: Record<string, string> = {
-  visit: '◎', mark: '⚑', plantItem: '⬇', plantQuestItem: '⬇', findQuestItem: '✋', findItem: '✋', giveItem: '⇄', giveQuestItem: '⇄',
-  shoot: '⌖', extract: '⇲', buildWeapon: '⚙', useItem: '✱',
-};
 
 export default function Overview() {
   const mode = getGameMode();
@@ -465,7 +462,7 @@ function CurrentList({ data, current }: { data: QuestData; current: QuestTask[] 
                 <div className="title small">{t.name} <span className="muted">· {t.trader}{t.loyalty > 1 ? ` ЛЛ${t.loyalty}` : ''}</span></div>
                 <ul className="plain small">
                   {t.objectives.filter((o) => !o.optional).map((o) => (
-                    <li key={o.id}><span className="obj-ico">{OBJ_ICON[o.type] || '•'}</span>{o.description}{o.maps.length > 1 ? <span className="muted"> ({o.maps.map((m) => data.mapNames[m]).filter(Boolean).join(', ')})</span> : null}</li>
+                    <li key={o.id}><span className="obj-ico"><ObjIcon type={o.type} size={14} /></span>{o.description}{o.maps.length > 1 ? <span className="muted"> ({o.maps.map((m) => data.mapNames[m]).filter(Boolean).join(', ')})</span> : null}</li>
                   ))}
                 </ul>
               </div>

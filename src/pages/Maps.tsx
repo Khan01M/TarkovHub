@@ -8,7 +8,8 @@ import { rub } from '../api';
 import { desktop, parseScreenshotName, Pos } from '../position';
 import MapView, { hasMapImage, type MapMark } from '../components/MapView';
 import { loadTerminalTransits } from '../terminal';
-import { PinMark, QuestPin, TYPE_ICON } from '../components/Pin';
+import { PinMark, QuestPin } from '../components/Pin';
+import { ObjIcon } from '../icons';
 import PageHeader from '../components/PageHeader';
 import { extractGroups } from '../raid';
 
@@ -434,7 +435,7 @@ function MapQuestList({ quests, data, selected, onSelect, scope, setScope, done,
                   <ol className="small">
                     {task.objectives.filter((o) => !o.optional).map((o) => (
                       <li key={o.id} className={objs.includes(o) ? 'here' : ''}>
-                        <span className="obj-ico">{TYPE_ICON[o.type] || '•'}</span>{o.description}{o.count && o.count > 1 ? ` (×${o.count})` : ''}
+                        <span className="obj-ico"><ObjIcon type={o.type} size={14} /></span>{o.description}{o.count && o.count > 1 ? ` (×${o.count})` : ''}
                         {objs.includes(o) && <span className="badge ll">на этой карте</span>}
                       </li>
                     ))}

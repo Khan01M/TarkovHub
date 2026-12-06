@@ -3,12 +3,6 @@ import { objIconPaths } from '../icons';
 
 export type QuestPin = { x: number; z: number; taskId: string; name: string; label: string; type: string; done: boolean };
 
-// Текстовые глифы — только для списка целей в Maps.tsx (span.obj-ico). Булавки рисуют SVG из icons.tsx;
-// списку стоит перейти на <ObjIcon type=…> оттуда же, после этого TYPE_ICON можно удалить.
-export const TYPE_ICON: Record<string, string> = {
-  visit: '◎', mark: '⚑', plantItem: '⬇', plantQuestItem: '⬇', findQuestItem: '✋', findItem: '✋', giveItem: '⇄', giveQuestItem: '⇄',
-  shoot: '⌖', extract: '⇲', useItem: '✱',
-};
 const TYPE_RU: Record<string, string> = {
   visit: 'Посетить', mark: 'Отметить маркером', plantItem: 'Заложить предмет', plantQuestItem: 'Заложить предмет', findQuestItem: 'Найти квестовый предмет',
   findItem: 'Найти', giveItem: 'Сдать', giveQuestItem: 'Сдать', shoot: 'Устранить', extract: 'Выйти', useItem: 'Использовать',
