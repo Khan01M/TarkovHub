@@ -5,6 +5,9 @@ import {
   migrateUsedCodes, mirrorLocal, promoChanges, promoKey, promoProgressMode, readOwner, readUsedLocal, sameMarks, usedInAccount, writeUsedLocal,
 } from '../promo';
 import PageHeader from '../components/PageHeader';
+import { getGameMode } from '../api';
+import { useSession, useStored, flag, K } from '../storage';
+import { myPromoModes, oneOf, promoOrder } from '../viewState';
 
 // Список промокодов живёт в public/promocodes.json.
 // Сайт и приложения (EXE, APK) берут свежую версию с сайта, поэтому для
@@ -153,6 +156,8 @@ function useUsed(codes: Code[]) {
   return { isUsed, canToggle, toggle, where, authStatus: auth.status, loadError, saveError, syncError, retry };
 }
 
+const SCOPE_C = oneOf(['mine', 'all'] as const);
+
 const dateRu = (s?: string) => {
   if (!s) return '';
   const d = new Date(s + 'T00:00:00');
@@ -162,22 +167,27 @@ const dateRu = (s?: string) => {
 export default function Promo() {
   const { data, live } = usePromo();
   const used = useUsed(data.codes);
-  const [mode, setMode] = useState<'' | Code['mode']>('');
-  const [hideUsed, setHideUsed] = useState(false);
+  const [scope, setScope] = useStored(K.promo.scope, 'mine', SCOPE_C);
+  const [hideUsed, setHideUsed] = useSession(K.promo.hideUsed, false, flag);
+  const gameMode = getGameMode();
   const [copied, setCopied] = useState('');
   // «Как активировать» раскрыта только при первом заходе — дальше не занимает первый экран
   const [howtoOpen] = useState(() => { try { return !localStorage.getItem('promoHowtoSeen'); } catch { return true; } });
   useEffect(() => { try { localStorage.setItem('promoHowtoSeen', '1'); } catch { /* ignore */ } }, []);
 
-  // Рабочие коды выбранного режима — без учёта «Скрыть активированные»
-  const forMode = useMemo(() => data.codes
-    .filter((c) => c.status !== 'expired')
-    .filter((c) => !mode || c.mode === mode || c.mode === 'unknown'), [data, mode]);
-  const codes = useMemo(() => forMode
-    .filter((c) => !hideUsed || !used.isUsed(c.code))
-    .sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || (b.added || '').localeCompare(a.added || '')),
-  [forMode, hideUsed, used.isUsed]);
+  // Рабочие коды: все и «мой режим» (PvP — обычный и сезонный PvP, PvE — PvE; «режим уточняется» — обоим)
+  const working = useMemo(() => data.codes.filter((c) => c.status !== 'expired'), [data]);
+  const mine = useMemo(() => { const m = myPromoModes(gameMode); return working.filter((c) => m.includes(c.mode)); }, [working, gameMode]);
+  const forMode = scope === 'mine' ? mine : working;
+  // Порядок (активированные ниже) и состав при «Скрыть активированные» — снимок: пересчитываем при смене
+  // фильтра, данных или когда отметки загрузились, но не при самой отметке — карточка не уезжает из-под пальца
+  const isUsedRef = useRef(used.isUsed); isUsedRef.current = used.isUsed;
+  const codes = useMemo(() => {
+    const isUsed = isUsedRef.current;
+    return promoOrder(forMode.filter((c) => !hideUsed || !isUsed(c.code)), isUsed);
+  }, [forMode, hideUsed, used.where]); // eslint-disable-line react-hooks/exhaustive-deps
   const expired = data.codes.filter((c) => c.status === 'expired');
+  const modeName = gameMode === 'pve' ? 'PvE' : 'PvP';
 
   const copy = async (code: string) => {
     try { await navigator.clipboard.writeText(code); } catch {
@@ -206,12 +216,21 @@ export default function Promo() {
         <p className="muted small">Код можно активировать на сайте escapefromtarkov.com в личном кабинете — результат тот же. «Проверьте» — код мог закончиться: просто попробуйте.</p>
       </details>
 
-      <div className="chips">
-        {([['', 'Все'], ['pve', 'PvE'], ['season', 'PvP-сезон'], ['pvp', 'PvP']] as const).map(([v, l]) => (
-          <button key={v} className={mode === v ? 'chip on' : 'chip'} onClick={() => setMode(v)}>{l}</button>
-        ))}
-        <button className={hideUsed ? 'chip on' : 'chip'} onClick={() => setHideUsed(!hideUsed)}>Скрыть активированные</button>
+      <div className="seg r3-promo-scope" role="group" aria-label="Какие коды показать">
+        <button className={scope === 'mine' ? 'on' : ''} aria-pressed={scope === 'mine'} onClick={() => setScope('mine')}
+          title={gameMode === 'pve' ? 'Коды для PvE и с неуточнённым режимом' : 'Коды для PvP, PvP-сезона и с неуточнённым режимом'}>
+          Мой режим<b>({mine.length})</b>
+        </button>
+        <button className={scope === 'all' ? 'on' : ''} aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Все<b>({working.length})</b></button>
       </div>
+      <p className="muted small r3-promo-hint">
+        {scope === 'mine'
+          ? <>Сейчас режим <b>{modeName}</b> — {gameMode === 'pve' ? 'коды для PvE' : 'коды для PvP и PvP-сезона'} и с неуточнённым режимом. Режим меняется вверху экрана.</>
+          : 'Все рабочие коды. У каждого указано, в каком режиме придут предметы.'}
+      </p>
+      <label className="r3-promo-hide">
+        <input type="checkbox" checked={hideUsed} onChange={(e) => setHideUsed(e.target.checked)} /> Скрыть активированные
+      </label>
       {used.where && (
         <p className="muted small">
           {used.where === 'account'
@@ -232,9 +251,9 @@ export default function Promo() {
 
       {codes.length === 0 && (
         <div className="ref-empty">
-          <b>{hideUsed && forMode.length > 0 ? 'Все коды здесь вы уже активировали' : 'Рабочих кодов для этого режима сейчас нет'}</b>
+          <b>{hideUsed && forMode.length > 0 ? 'Все коды здесь вы уже активировали' : scope === 'mine' ? `Рабочих кодов для ${modeName} сейчас нет` : 'Рабочих кодов сейчас нет'}</b>
           <div className="muted small">Новые коды обычно выходят к ивентам и патчам — загляните позже.</div>
-          <button className="btn ghost small" onClick={() => { setMode(''); setHideUsed(false); }}>Показать все коды</button>
+          {(scope === 'mine' || hideUsed) && <button className="btn ghost small" onClick={() => { setScope('all'); setHideUsed(false); }}>Показать все коды</button>}
         </div>
       )}
       <div className="cards">

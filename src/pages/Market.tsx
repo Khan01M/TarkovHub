@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
+import { useSession, useStored, num as numC, K } from '../storage';
+import { oneOf } from '../viewState';
 import { useData, State, Search, norm, Img } from '../ui';
 import { rub, num, loadItems } from '../api';
 import ItemModal, { traderSellOffers, useLazyNeeds } from '../components/ItemModal';
 import RefEmpty from '../components/RefEmpty';
+import ResetFilters from '../components/ResetFilters';
 import PageHeader from '../components/PageHeader';
 
 
@@ -16,13 +19,15 @@ const SORTS: [string, string][] = [
   ['flea', 'Цена на барахолке'], ['slot', 'Цена за клетку'], ['trader', 'Продажа торговцу'],
   ['change', 'Изменение за 48ч'], ['name', 'Название'],
 ];
+const CAT_C = oneOf(CATS.map(([v]) => v));
+const SORT_C = oneOf(SORTS.map(([v]) => v));
 
 export default function Market() {
   const { data, error, loading } = useData(loadItems);
-  const [q, setQ] = useState('');
-  const [cat, setCat] = useState('');
-  const [sort, setSort] = useState('flea');
-  const [limit, setLimit] = useState(60);
+  const [q, setQ] = useSession(K.market.q, '');
+  const [cat, setCat] = useSession(K.market.cat, '', CAT_C);
+  const [sort, setSort] = useStored(K.market.sort, 'flea', SORT_C);
+  const [limit, setLimit] = useSession(K.market.limit, 60, numC);
   const [open, setOpen] = useState<any>(null);
   const lazy = useLazyNeeds(!!open);
 
@@ -49,6 +54,7 @@ export default function Market() {
   }, [data, q, cat, sort]);
 
   const reset = () => { setQ(''); setCat(''); setLimit(60); };
+  const filtered = !!q || !!cat;
 
   return (
     <section className="ref-page">
@@ -63,6 +69,7 @@ export default function Market() {
       <div className="chips">
         {CATS.map(([v, l]) => <button key={v} className={cat === v ? 'chip on' : 'chip'} onClick={() => { setCat(v); setLimit(60); }}>{l}</button>)}
       </div>
+      {filtered && !(data && rows.length === 0) && <ResetFilters onClick={reset} />}
       <details className="ref-legend">
         <summary>Что значат цены</summary>
         <ul>

@@ -10,12 +10,8 @@ import type { NeedsState } from '../components/ItemModal';
 import { MONEY, builtLevel, computeNeeds } from '../needs';
 import type { Need } from '../needs';
 import PageHeader from '../components/PageHeader';
-
-function useStored(key: string, initial: string) {
-  const [v, setV] = useState<string>(() => { try { return localStorage.getItem(key) || initial; } catch { return initial; } });
-  const set = (x: string) => { setV(x); try { localStorage.setItem(key, x); } catch { /* ignore */ } };
-  return [v, set] as const;
-}
+import ResetFilters from '../components/ResetFilters';
+import { useSession, useStored, flag, K } from '../storage';
 
 /** Сколько предметов уже есть — только на этом устройстве, отдельно для PvP и PvE */
 function useHave(mode: string) {
@@ -213,9 +209,9 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
 }) {
   const [src, setSrc] = useStored('needsSrc', 'all');          // all | quests | hideout
   const [scope, setScope] = useStored('needsScope', 'next');    // next — только следующий уровень модулей, all — все
-  const [firOnly, setFirOnly] = useState(false);
-  const [hideGot, setHideGot] = useState(false);
-  const [q, setQ] = useState('');
+  const [firOnly, setFirOnly] = useSession(K.hideout.firOnly, false, flag);
+  const [hideGot, setHideGot] = useSession(K.hideout.hideGot, false, flag);
+  const [q, setQ] = useSession(K.hideout.q, '');
   const [sort, setSort] = useStored('needsSort', 'uses');
   const [openId, setOpenId] = useState<string | null>(null);
   const [faction] = useStored('questsFaction', '');             // фракция выбирается во вкладке «Квесты»
@@ -237,6 +233,8 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
       const d = sort === 'count' ? rb - ra : sort === 'price' ? price(b) - price(a) : sort === 'name' ? 0 : b.uses.length - a.uses.length || rb - ra;
       return d || (byId[a.id]?.name || '').localeCompare(byId[b.id]?.name || '', 'ru');
     });
+  const filtered = !!q || firOnly || hideGot;
+  const reset = () => { setQ(''); setFirOnly(false); setHideGot(false); };
   const left = needs.reduce((a, n) => a + Math.max(0, n.total - (have[n.id] || 0)), 0);
 
   return (
@@ -266,6 +264,7 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
         {Object.keys(money).length > 0 && <> · Деньги на модули: {Object.entries(money).map(([id, v]) => `${num(v)} ${MONEY[id]}`).join(', ')}</>}
         {' '}· Выполненные квесты и отмеченные цели не учитываются.
       </div>
+      {filtered && list.length > 0 && <ResetFilters onClick={reset} />}
 
       <div className="list needs">
         {list.map((n) => {
@@ -301,7 +300,7 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
           );
         })}
       </div>
-      {emptyState(list.length, needs.length)}
+      {emptyState(list.length, needs.length, filtered ? reset : undefined)}
 
       {choices.length > 0 && src !== 'hideout' && (
         <>
@@ -327,5 +326,10 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
   );
 }
 
-const emptyState = (shown: number, all: number) =>
-  shown === 0 ? <div className="state">{all === 0 ? 'Ничего собирать не нужно 🎉' : 'Ничего не найдено'}</div> : null;
+const emptyState = (shown: number, all: number, onReset?: () => void) =>
+  shown === 0 ? (
+    <div className="state">
+      {all === 0 ? 'Ничего собирать не нужно 🎉' : 'Ничего не найдено'}
+      {all > 0 && onReset && <div><ResetFilters onClick={onReset} /></div>}
+    </div>
+  ) : null;
