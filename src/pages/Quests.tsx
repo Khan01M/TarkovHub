@@ -5,6 +5,7 @@ import { useProgress, useTeam, Teammate, readLegacy, archiveLegacy, addLocal, re
 import { signIn } from '../auth';
 import { forFaction, playerLevel, playerLL, availabilityFor, storedLevel, levelChanges, llChanges } from '../questAvail';
 import { parseLogs, marksFromLogs, LogResult, saveRaids } from '../logimport';
+import { parsePicked, takenByAll, togglePicked } from '../together';
 import type { Task } from '../api';
 
 function useStored(key: string, initial: string) {
@@ -65,6 +66,23 @@ export default function Quests() {
   const setLL = (tr: string, n: number) => progress.setMarks((cur) => llChanges(cur, tr, n)).catch(keep);
   const avail = useMemo(() => availabilityFor(tasks, done), [tasks, done]);
   const onlyOpen = scope === 'open';
+
+  // «Вместе с…»: квесты, взятые и у меня, и у выбранных тиммейтов (выбор хранится на устройстве).
+  // Пока смотрим чужой прогресс — фильтр не применяется.
+  const [togetherRaw, setTogetherRaw] = useStored('questsTogether', '');
+  const mates = useMemo(() => team.team.filter((t) => !t.me), [team.team]);
+  const mateIds = mates.map((m) => m.userId);
+  const pickedMates = useMemo(() => {
+    if (readOnly) return [];
+    const ids = parsePicked(togetherRaw, mates.map((m) => m.userId));
+    return mates.filter((m) => ids.includes(m.userId));
+  }, [readOnly, togetherRaw, mates]);
+  const togetherOn = pickedMates.length > 0;
+  const myMarks = useMemo(() => new Set(Object.keys(myDone)), [myDone]);
+  const taskIds = useMemo(() => tasks.map((t) => t.id), [tasks]);
+  const together = useMemo(() => takenByAll(taskIds, myMarks, pickedMates.map((m) => m.done)), [taskIds, myMarks, pickedMates]);
+  const togetherCount = (m: Teammate) => takenByAll(taskIds, myMarks, [m.done]).size;
+  const pickedNames = pickedMates.map((m) => m.name).join(', ');
   // Торговцы в игровом порядке, только те, у кого есть квесты
   const traderInfo = useMemo(() => (data?.traders || []).filter((t) => tasks.some((x) => x.trader === t.name)), [data, tasks]);
   const traders = traderInfo.map((t) => t.name);
@@ -81,9 +99,10 @@ export default function Quests() {
     return tasks
       .filter((t) => (!activeTrader || t.trader === activeTrader) && (!mapF || t.map === mapF) && (!kappa || t.kappaRequired) && (!hideDone || !done[t.id]))
       .filter((t) => !onlyOpen || avail[t.id]?.state === 'open')
+      .filter((t) => !togetherOn || together.has(t.id))
       .filter((t) => !nq || norm(t.name).includes(nq) || t.objectives.some((o) => norm(o.description).includes(nq)))
       .sort((a, b) => (onlyOpen ? Number(!!avail[b.id]?.active) - Number(!!avail[a.id]?.active) : 0) || a.loyalty - b.loyalty || a.minPlayerLevel - b.minPlayerLevel || a.name.localeCompare(b.name, 'ru'));
-  }, [tasks, q, activeTrader, mapF, kappa, hideDone, done, onlyOpen, avail]);
+  }, [tasks, q, activeTrader, mapF, kappa, hideDone, done, onlyOpen, avail, togetherOn, together]);
 
   const groups = useMemo(() => {
     if (!byLoyalty) return [];
@@ -174,7 +193,7 @@ export default function Quests() {
           <li><b>Отметьте выполненные квесты</b> галочкой слева. Нажмите на квест — откроются цели, их можно отмечать по одной.</li>
           <li><b>«Открытые сейчас»</b> — квесты, которые торговцы дают вам прямо сейчас. Укажите уровень ЧВК — список станет точнее. <b>«Все квесты»</b> — полный список, по торговцам и уровням лояльности (ЛЛ).</li>
           <li><b>На ПК быстрее импорт из логов</b>: сайт сам отметит выполненные квесты по файлам игры.</li>
-          <li><b>Играете с друзьями?</b> Все входят через Discord — тогда у квеста видно, кто его уже сделал, а над списком появится команда: нажмите на друга, чтобы посмотреть его прогресс.</li>
+          <li><b>Играете с друзьями?</b> Все входят через Discord — тогда у квеста видно, кто его уже сделал, а над списком появится команда: нажмите на друга, чтобы посмотреть его прогресс. Кнопка «Взяты вместе с» оставит квесты, взятые и у вас, и у друга.</li>
           <li>Новичку: начните с первых квестов Прапора и Терапевта — они простые и открывают следующие. Фильтр «Нужны для Каппы» пока можно не трогать.</li>
         </ol>
       </details>
@@ -245,13 +264,29 @@ export default function Quests() {
       <div className="chips pg-wrap">
         <button className={kappa ? 'chip on' : 'chip'} aria-pressed={kappa} onClick={() => setKappa(!kappa)} title="Квесты, без которых не получить контейнер «Каппа» — самый большой защищённый контейнер. Цель на поздний вайп.">Нужны для Каппы</button>
         {!onlyOpen && <button className={hideDone ? 'chip on' : 'chip'} aria-pressed={hideDone} onClick={() => setHideDone(!hideDone)}>Скрыть выполненные</button>}
-        {(kappa || mapF || q) && <button className="chip" onClick={() => { setKappa(false); setMapF(''); setQ(''); }}>✕ Сбросить фильтры</button>}
+        {(kappa || mapF || q || togetherOn) && <button className="chip" onClick={() => { setKappa(false); setMapF(''); setQ(''); setTogetherRaw(''); }}>✕ Сбросить фильтры</button>}
       </div>
+      {!readOnly && mates.length > 0 && (
+        <div className="chips pg-wrap pg-together" role="group" aria-label="Квесты, взятые вместе с тиммейтами">
+          <span className="small muted">Взяты вместе с:</span>
+          {mates.map((m) => {
+            const on = pickedMates.includes(m);
+            return (
+              <button key={m.userId} className={on ? 'chip on' : 'chip'} aria-pressed={on} onClick={() => setTogetherRaw(togglePicked(togetherRaw, m.userId, mateIds))}
+                title={`Квесты, которые сейчас взяты и у вас, и у игрока ${m.name}`}>
+                <Avatar p={m} small /> {m.name} <b>{togetherCount(m)}</b>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {togetherOn && together.size > 0 && <div className="small muted pg-note">Квесты, которые сейчас взяты и у вас, и у {pickedNames}, — их можно делать в одном рейде. «Взят» сайт узнаёт из импорта логов игры: пусть тиммейт тоже сделает импорт.</div>}
       {kappa && <div className="small muted pg-note">«Каппа» — самый большой защищённый контейнер, его дают за квест «Коллекционер». Здесь — квесты, которые для него нужно выполнить.</div>}
       <State loading={loading} error={error} />
       {data && list.length === 0 && (
         <div className="state">
-          {kappa || mapF || q ? 'Под выбранные фильтры квестов нет — сбросьте фильтры.'
+          {togetherOn && together.size === 0 ? `Общих взятых квестов с ${pickedNames} нет. Пусть каждый сделает импорт из логов игры после того, как возьмёт квесты у торговцев.`
+            : kappa || mapF || q || togetherOn ? 'Под выбранные фильтры квестов нет — сбросьте фильтры.'
             : onlyOpen ? 'Открытых квестов нет — проверьте уровень ЧВК и лояльность или откройте «Все квесты».' : 'Ничего не найдено.'}
         </div>
       )}
