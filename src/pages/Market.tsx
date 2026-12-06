@@ -96,7 +96,7 @@ export default function Market() {
           const showSlot = it.slots > 1 || sort === 'slot';
           return (
             <button type="button" key={it.id} className="row card mk-row" onClick={() => setOpen(it)}>
-              <span className="mk-img"><Img src={it.iconLink} alt={it.shortName} /></span>
+              <span className="mk-img"><Img src={it.iconLink} alt="" letter={it.shortName || it.name} /></span>
               <span className="title mk-name">{it.name}</span>
               <span className="mk-meta">
                 {it.flea > 0

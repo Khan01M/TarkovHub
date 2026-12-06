@@ -73,8 +73,9 @@ h4 { font-size: 13px; margin: 12px 0 4px; color: var(--accent); text-transform: 
 .up { color: var(--ok); } .down { color: var(--bad); }
 .thumb { object-fit: contain; background: var(--sunken); border-radius: 6px; flex-shrink: 0; }
 .img-ph { display: inline-grid; place-items: center; background: var(--sunken); border-radius: 6px; flex-shrink: 0; }
-/* Картинка (Img в ui.tsx): пока грузится — пульс фона прозрачностью, загрузилась — проявляется; нет картинки — буква на --panel2 */
-.thumb.img-wait { background: var(--panel2); animation: img-pulse 1.4s ease-in-out infinite; }
+/* Картинка (Img в ui.tsx): пока грузится — пульс фона прозрачностью, загрузилась — проявляется; нет картинки — буква на --panel2.
+   Пульс — 4 цикла, дальше статичный фон: ленивые картинки за краем экрана висят в «грузится» долго, сотни вечных анимаций ни к чему */
+.thumb.img-wait { background: var(--panel2); animation: img-pulse 1.4s ease-in-out 4; }
 .thumb.img-in { animation: img-in .3s ease-out; }
 @keyframes img-pulse { 0%, 100% { opacity: .9; } 50% { opacity: .4; } }
 @keyframes img-in { from { opacity: .2; } }

@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { onRetryAll, retryAll, State, SKELETON_ROWS, Img, imgLetter } from './ui';
 import { ICON_NAMES, OBJ_ICON, OBJ_ICON_NAMES, objIcon, ObjIcon } from './icons';
-import { gunsVisible, GUN_STEP } from './gunList';
+import { gunsVisible, GUN_STEP, nameHasCaliber } from './gunList';
 
 describe('retryAll — «Повторить» без своего обработчика', () => {
   it('вызывает все подписанные загрузки', () => {
@@ -104,6 +104,19 @@ describe('Img — картинка предмета', () => {
     expect(html({ alt: 'M4', fill: true })).not.toContain('style=');
   });
 
+  it('letter — буква заглушки при пустом alt, без подписи для диктора', () => {
+    const h = html({ alt: '', letter: 'Сайга-9' });
+    expect(h).toContain('>С<');
+    expect(h).toContain('aria-hidden="true"');
+    expect(h).not.toContain('aria-label');
+    expect(h).not.toContain('<svg');
+  });
+
+  it('fallback, совпавший с src, не считается второй попыткой', () => {
+    const h = html({ src: 'https://x/a.webp', fallback: 'https://x/a.webp', alt: '' });
+    expect(h.match(/<img/g)).toHaveLength(1);
+  });
+
   it('буква заглушки: пропускает кавычки и пробелы', () => {
     expect(imgLetter('«Слоны»')).toBe('С');
     expect(imgLetter('  9x19')).toBe('9');
@@ -149,5 +162,20 @@ describe('Оружие — «Показать ещё» на телефоне', (
 
   it('лимит меньше шага не прячет первые строки', () => {
     expect(gunsVisible(172, { phone: true, filtered: false, limit: 0 })).toBe(40);
+  });
+});
+
+describe('Оружие — калибр в названии', () => {
+  it('узнаёт калибр в разных записях', () => {
+    for (const n of ['Автомат Калашникова АК-74М 5.45x39', 'Пистолет Colt M1911A1 .45 ACP', 'Помповое ружьё MP-133 12к',
+      'Гранатомёт Milkor M32A1 MSGL 40мм', 'Пистолет ТТ-33 7.62x25 ТТ', 'Винтовка SIG MCX .300 Blackout', 'Ружьё ТОЗ-106 20к', 'Remington 870 12ga']) {
+      expect(nameHasCaliber(n)).toBe(true);
+    }
+  });
+
+  it('без калибра: сигнальные патроны и номера моделей не путает с калибром', () => {
+    for (const n of ['Реактивный сигнальный патрон РСП-30 (Зеленый)', 'TDI KRISS Vector Gen.2', 'Винтовка Мосина 1891г.', 'MP-18', '']) {
+      expect(nameHasCaliber(n)).toBe(false);
+    }
   });
 });

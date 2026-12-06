@@ -8,7 +8,7 @@ import ResetFilters from '../components/ResetFilters';
 import { useSession, useStored, K } from '../storage';
 import { oneOf } from '../viewState';
 import PageHeader from '../components/PageHeader';
-import { GUN_STEP, PHONE_Q, gunsVisible } from '../gunList';
+import { GUN_STEP, PHONE_Q, gunsVisible, nameHasCaliber } from '../gunList';
 
 
 // "Caliber556x45NATO" → "5.56x45 NATO"
@@ -138,7 +138,10 @@ function Guns() {
                 <span className="wp-stat" title="Эргономика: больше — лучше"><b>{num(p.ergonomics)}</b><span>эрго</span></span>
                 <span className="wp-stat" title="Скорострельность, выстрелов в минуту"><b>{num(p.fireRate)}</b><span>выстр./мин</span></span>
               </div>
-              <div className="wp-mini">отдача <b>{num(p.recoilVertical)}/{num(p.recoilHorizontal)}</b> · эрго <b>{num(p.ergonomics)}</b> · <b>{num(p.fireRate)}</b>/мин</div>
+              <div className="wp-mini">
+                <span>отдача <b>{num(p.recoilVertical)}/{num(p.recoilHorizontal)}</b></span> · <span>эрго <b>{num(p.ergonomics)}</b></span> · <span><b>{num(p.fireRate)}</b>/мин</span>
+                {!nameHasCaliber(g.name) && <> · <span className="wp-cal" title="Калибр">{caliberName(p.caliber)}</span></>}
+              </div>
               <div className="gprice" title="Дешевле всего купить">{price ? <><span className="ref-cap wp-buy">купить</span>{rub(price)}</> : <span className="ref-cap">не продаётся</span>}</div>
             </button>
           );
@@ -156,7 +159,7 @@ function Guns() {
 // Сборка целиком на прозрачном фоне; не загрузилась — иконка предмета; нет и её — заглушка с буквой
 function GunThumb({ it }: { it: Item }) {
   const src = rowImage(it);
-  return <Img src={src} fallback={src !== it.iconLink ? it.iconLink : undefined} alt={it.shortName} size={170} height={68} fill />;
+  return <Img src={src} fallback={src !== it.iconLink ? it.iconLink : undefined} alt="" letter={it.shortName || it.name} size={170} height={68} fill />;
 }
 
 function Ammo() {
@@ -221,7 +224,7 @@ function Ammo() {
             <tbody>
               {list.map((a: any) => (
                 <tr key={a.item.id} className="click" onClick={() => setOpen(a.item)}>
-                  <td><div className="cell-item"><Img src={a.item.iconLink} alt="" size={28} />{a.item.shortName || a.item.name}</div></td>
+                  <td><div className="cell-item"><Img src={a.item.iconLink} alt="" letter={a.item.shortName || a.item.name} size={28} />{a.item.shortName || a.item.name}</div></td>
                   <td><span className={`pen pen${penClass(a.penetrationPower)}`} title={penClass(a.penetrationPower) ? `С хорошим шансом пробивает броню до ${penClass(a.penetrationPower)} класса; чем больше запас, тем надёжнее` : 'Против брони слабый'}>{a.penetrationPower}</span></td>
                   <td>{a.projectileCount > 1 ? `${a.damage}×${a.projectileCount}` : a.damage}</td>
                   <td>{a.armorDamage}%</td>

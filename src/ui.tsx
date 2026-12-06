@@ -70,11 +70,13 @@ type ImgPhase = 'wait' | 'in' | 'done';
  * не загрузилась (или ссылки нет) — заглушка с первой буквой названия.
  * fallback — запасная ссылка, её пробуем до заглушки. height — для нестандартных пропорций (по умолчанию квадрат size×size).
  * fill — занять весь родительский блок (размер задаёт CSS родителя; size/height — только пропорции картинки).
+ * letter — откуда брать букву заглушки, если alt пустой (картинка рядом с названием): на доступность не влияет.
  */
-export function Img({ src, alt, size = 48, height, className, round, fallback, fill }: {
-  src?: string; alt: string; size?: number; height?: number; className?: string; round?: boolean; fallback?: string; fill?: boolean;
+export function Img({ src, alt, size = 48, height, className, round, fallback, fill, letter }: {
+  src?: string; alt: string; size?: number; height?: number; className?: string; round?: boolean; fallback?: string; fill?: boolean; letter?: string;
 }) {
-  const list = [src, fallback].filter(Boolean) as string[];
+  // Без повторов: fallback, совпавший с src, иначе ключ не сменится и картинка застрянет в «грузится»
+  const list = [...new Set([src, fallback].filter(Boolean) as string[])];
   const key = list.join(' ');
   const [st, setSt] = useState<{ key: string; i: number; phase: ImgPhase }>({ key, i: 0, phase: 'wait' });
   const cur = st.key === key ? st : { key, i: 0, phase: 'wait' as ImgPhase };
@@ -89,11 +91,11 @@ export function Img({ src, alt, size = 48, height, className, round, fallback, f
   const h = height ?? size;
   const cls = (base: string) => [base, round && 'img-round', fill && 'img-fill', className].filter(Boolean).join(' ');
   if (!url) {
-    const letter = imgLetter(alt);
+    const ch = imgLetter(alt || letter);
     return (
       <span className={cls('img-ph img-fb')} style={fill ? undefined : { width: size, height: h, fontSize: Math.round(Math.min(size, h) * 0.42) }}
         role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true}>
-        {letter || <svg viewBox="0 0 24 24" width="50%" height="50%" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        {ch || <svg viewBox="0 0 24 24" width="50%" height="50%" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true" focusable="false">
           <path d="M12 3.5 4 7.5v9l8 4 8-4v-9l-8-4Z" /><path d="m4 7.5 8 4 8-4M12 11.5v9" />
         </svg>}
       </span>
