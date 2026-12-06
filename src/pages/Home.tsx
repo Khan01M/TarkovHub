@@ -64,13 +64,15 @@ export default function Home() {
   const lazy = useLazyNeeds(!!open);
   const [hideStart, setHideStart] = useState(() => { try { return localStorage.getItem(START_KEY) === '1'; } catch { return false; } });
   const toggleStart = (v: boolean) => { setHideStart(v); try { if (v) localStorage.setItem(START_KEY, '1'); else localStorage.removeItem(START_KEY); } catch { /* ignore */ } };
-  // Вернувшийся игрок — есть выполненные квесты. Решаем только по загруженному прогрессу: пока он грузится,
-  // блок «С чего начать» не показываем вовсе, чтобы он не мелькнул и не схлопнулся у того, у кого отметки есть
+  // Вернувшийся игрок — есть выполненные квесты. Решаем только по загруженному прогрессу.
+  // Строка в hero («С чего начать?», затем статус) есть сразу — её высота зарезервирована, страница не прыгает.
+  // Сам блок раскрывается автоматически только без аккаунта (решение мгновенное); у вошедшего — по ссылке.
   const doneN = useMemo(() => (ready ? doneQuestCount(progress.done) : 0), [ready, progress.done]);
   const returning = ready && doneN > 0;
   const [showStart, setShowStart] = useState(false); // «С чего начать?» нажата в этот заход
   const decided = ready || !!progress.loadError; // прогресс не загрузился — ведём себя как раньше (по «Скрыть»)
-  const startOpen = showStart || (decided && !returning && !hideStart);
+  const startOpen = showStart || (decided && !returning && !hideStart && progress.source !== 'account');
+  const heroRow = returning || !startOpen;
   const openStart = () => { if (hideStart) toggleStart(false); setShowStart(true); };
   const closeStart = () => { toggleStart(true); setShowStart(false); };
 
@@ -80,15 +82,19 @@ export default function Home() {
         <h1>Справочник по Таркову на русском</h1>
         <p>Квесты с трекером прогресса для вас и друзей, карты с выходами, боссы, оружие и цены барахолки. Данные обновляются автоматически.
           {desktop ? ' Связь с игрой включена: позиция в рейде появится на карте после скриншота.' : ''}</p>
-        {decided && !startOpen && <button className="linkbtn small nav-start-show" onClick={openStart}>С чего начать?</button>}
+        {heroRow && (
+          <div className="r3-hero-row">
+            {returning && (
+              <span className="r3-status">
+                <b>{getGameMode() === 'pve' ? 'PvE' : 'PvP'}</b> · выполнено {doneN} {plural(doneN, ['квест', 'квеста', 'квестов'])}
+                {' '}<a className="link" href="#/overview">Обзор →</a>
+              </span>
+            )}
+            {!startOpen && <button className="linkbtn small" onClick={openStart}>С чего начать?</button>}
+          </div>
+        )}
       </div>
       {startOpen && <StartSteps onHide={closeStart} />}
-      {returning && (
-        <div className="r3-status">
-          <span><b>{getGameMode() === 'pve' ? 'PvE' : 'PvP'}</b> · выполнено {doneN} {plural(doneN, ['квест', 'квеста', 'квестов'])}</span>
-          <a className="link" href="#/overview">Обзор →</a>
-        </div>
-      )}
       {GROUPS.map((g) => (
         <div key={g.title} className="nav-group">
           <h2>{g.title}{g.text && <span className="muted small nav-group-sub">{g.text}</span>}</h2>
@@ -116,8 +122,8 @@ export default function Home() {
                   <Img src={i.iconLink} alt="" size={36} />
                   <span className="grow title">{i.name}</span>
                   <span className="r3-loot-price">
-                    <span className="price">{rub(i.perSlot)}<span className="r3-loot-unit"> / кл.</span></span>
-                    <span className="muted small">{i.slots > 1 ? `${rub(i.avg24hPrice)} · ${i.slots} кл.` : '1 клетка'}</span>
+                    <span className="price">{rub(i.perSlot)}</span>
+                    {i.slots > 1 && <span className="muted small">{rub(i.avg24hPrice)} · {i.slots} кл.</span>}
                   </span>
                 </span>
               </button>

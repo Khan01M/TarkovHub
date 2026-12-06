@@ -223,11 +223,7 @@ export default function Promo() {
         </button>
         <button className={scope === 'all' ? 'on' : ''} aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Все<b>({working.length})</b></button>
       </div>
-      <p className="muted small r3-promo-hint">
-        {scope === 'mine'
-          ? <>Сейчас режим <b>{modeName}</b> — {gameMode === 'pve' ? 'коды для PvE' : 'коды для PvP и PvP-сезона'} и с неуточнённым режимом. Режим меняется вверху экрана.</>
-          : 'Все рабочие коды. У каждого указано, в каком режиме придут предметы.'}
-      </p>
+      {scope === 'mine' && <p className="muted small r3-promo-hint">Показаны коды для {modeName}</p>}
       <label className="r3-promo-hide">
         <input type="checkbox" checked={hideUsed} onChange={(e) => setHideUsed(e.target.checked)} /> Скрыть активированные
       </label>
