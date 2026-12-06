@@ -12,7 +12,9 @@ import Overview from './pages/Overview';
 import Hideout from './pages/Hideout';
 import Terminal from './pages/Terminal';
 import ErrorBoundary from './components/ErrorBoundary';
+import { ToastHost, toast, clearToast } from './components/Toast';
 import { useAuth, signIn, signOut } from './auth';
+import { useSaveState } from './progress';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
 import { Icon } from './icons';
 import { ROUTES, Route, RouteId } from './routes';
@@ -39,18 +41,22 @@ function useHash() {
 export default function App() {
   const route = useHash();
   const [mode, setMode] = useState<GameMode>(getGameMode());
-  const [modeNote, setModeNote] = useState(false);
+  const modeNote = useRef(false);
   const current = ROUTES.find((r) => r.id === route) || ROUTES[0];
   const Page = PAGES[current.id];
 
+  // Сменили страницу или режим — прежний тост гасим: его «Отменить» относится к прежней странице.
+  // Подсказку о смене режима показываем уже после этого.
   useEffect(() => {
-    if (!modeNote) return;
-    const t = setTimeout(() => setModeNote(false), 4000);
-    return () => clearTimeout(t);
-  }, [modeNote, mode]);
+    clearToast();
+    if (modeNote.current) {
+      modeNote.current = false;
+      toast(`Режим ${MODE_NAME[mode]}: цены, квесты и отметки прогресса — для ${MODE_NAME[mode]}.`);
+    }
+  }, [current.id, mode]);
   const switchMode = (m: GameMode) => {
     if (m === mode) return;
-    setGameMode(m); setMode(m); setModeNote(true);
+    setGameMode(m); setMode(m); modeNote.current = true;
   };
 
   return (
@@ -63,7 +69,7 @@ export default function App() {
           ))}
         </nav>
         <MoreMenu variant="top" current={current.id} />
-        <AuthButton />
+        <AuthButton mode={mode} />
         <ThemeButton />
         <div className="mode" role="group" aria-label="Режим игры"
           title="Режим игры. PvP — обычный онлайн, PvE — против ботов. У каждого режима свои цены, квесты и отметки прогресса">
@@ -72,10 +78,7 @@ export default function App() {
           ))}
         </div>
       </header>
-      {/* Контейнер живёт всегда, меняется только текст — иначе скринридеры не озвучат подсказку */}
-      <div className={`nav-toast${modeNote ? ' on' : ''}`} role="status">
-        {modeNote ? `Режим ${MODE_NAME[mode]}: цены, квесты и отметки прогресса — для ${MODE_NAME[mode]}.` : ''}
-      </div>
+      <ToastHost />
       <main className="content" key={current.id + mode}>
         <ErrorBoundary key={current.id + mode}>
           <Page />
@@ -139,7 +142,7 @@ function MoreMenu({ variant, current }: { variant: 'top' | 'tab'; current: strin
   );
 }
 
-function AuthButton() {
+function AuthButton({ mode }: { mode: GameMode }) {
   const a = useAuth();
   if (a.status === 'off' || a.status === 'app') return null;
   if (a.status === 'loading') return <span className="auth muted small" role="status"><span className="spinner" aria-hidden="true" /><span className="nav-sr">Проверяем вход</span></span>;
@@ -156,11 +159,31 @@ function AuthButton() {
   return (
     <div className="auth" title={why}>
       {a.avatar && <img src={a.avatar} alt="" width={24} height={24} className="avatar" />}
+      {a.status === 'allowed' && a.userId && <SaveDot mode={mode} userId={a.userId} />}
       <span className="auth-name">{a.name}</span>
       {a.status === 'denied' && <span className="badge bad">нет доступа</span>}
       {a.status === 'error' && <span className="badge bad">ошибка</span>}
       <button className="linkbtn small nav-logout" onClick={signOut} aria-label={`Выйти из аккаунта ${a.name || ''}`.trim()}>Выйти</button>
     </div>
+  );
+}
+
+/** Значок «не сохранено» у аватара: отметки лежат в очереди дольше пары секунд (нет сети, сбой) или запись
+ *  не удалась. Пока запрос просто идёт, не мигаем. Нажатие — отправить снова. */
+function SaveDot({ mode, userId }: { mode: GameMode; userId: string }) {
+  const { unsaved, error, retry } = useSaveState(mode, userId);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!unsaved) { setLate(false); return; }
+    const t = setTimeout(() => setLate(true), 2500);
+    return () => clearTimeout(t);
+  }, [unsaved]);
+  if (!unsaved || !(error || late)) return null;
+  const label = 'Отметки ещё не сохранены — повторить';
+  return (
+    <button type="button" className={`fb-save-dot${error ? ' err' : ''}`} onClick={retry} title={error ? `${label} (${error})` : label} aria-label={label}>
+      <span aria-hidden="true" />
+    </button>
   );
 }
 

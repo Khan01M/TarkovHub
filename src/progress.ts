@@ -2,7 +2,7 @@
 // Ключи: id квеста; «o:<id цели>» — выполненная цель квеста; «h:<id уровня>» — построенный уровень модуля убежища.
 // Без входа — localStorage на устройстве (ключи done:regular и done:pve).
 // После входа игрока из списка — таблица quest_progress в Supabase (строка = квест выполнен).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameMode } from './api';
 import { getClient, useAuth } from './auth';
 import { exclusiveCleanup, uploadPlan, withSideMarks } from './questAvail';
@@ -125,6 +125,7 @@ type Queue = {
   inherited: Set<string>;                             // ключи из localStorage, не правленные в этой вкладке
   rejected: Set<string>;                              // ключи, которые сервер отклонил окончательно
   rejectError: string | null;
+  sending: Set<string>;                               // ключи, запрос по которым сейчас в пути
   seq: number; error: string | null; running: Promise<void> | null;
   listeners: Set<(foreign?: Pending) => void>;
 };
@@ -154,7 +155,7 @@ function queueOf(mode: GameMode, userId: string): Queue {
   let q = queues.get(k);
   if (!q) {
     const pending = readPending(k);
-    q = { pending, foreign: {}, written: new Map(), inherited: new Set(Object.keys(pending)), rejected: new Set(), rejectError: null, seq: 0, error: null, running: null, listeners: new Set() };
+    q = { pending, foreign: {}, written: new Map(), inherited: new Set(Object.keys(pending)), rejected: new Set(), rejectError: null, sending: new Set(), seq: 0, error: null, running: null, listeners: new Set() };
     queues.set(k, q);
   }
   return q;
@@ -205,7 +206,12 @@ function flush(mode: GameMode, userId: string): Promise<void> {
   let last: { id: string; v: boolean; sig: string } | null = null;
   const send = async (part: [string, boolean][]): Promise<void> => {
     try {
-      await writeRemote(mode, userId, part.filter(([, v]) => v).map(([id]) => id), part.filter(([, v]) => !v).map(([id]) => id));
+      for (const [id] of part) q.sending.add(id);
+      try {
+        await writeRemote(mode, userId, part.filter(([, v]) => v).map(([id]) => id), part.filter(([, v]) => !v).map(([id]) => id));
+      } finally {
+        for (const [id] of part) q.sending.delete(id);
+      }
       confirm(part);
       last = null;
     } catch (e: any) {
@@ -265,6 +271,38 @@ function enqueue(mode: GameMode, userId: string, changes: [string, boolean][]): 
   return flush(mode, userId);
 }
 
+/** Отмена ещё не отправленных значений: ключ просто убираем из очереди, если в нём лежит именно v
+ *  и запрос по нему не в пути. Возвращает убранные ключи — их записывать не нужно. */
+function dropUnsent(mode: GameMode, userId: string, items: [string, boolean][]): Set<string> {
+  const q = queueOf(mode, userId);
+  const drop = items.filter(([id, v]) => q.pending[id] === v && !q.sending.has(id));
+  if (!drop.length) return new Set();
+  const n = { ...q.pending };
+  for (const [id] of drop) { delete n[id]; q.inherited.delete(id); }
+  q.pending = n;
+  if (!Object.keys(n).length) q.error = null;
+  mergePending(pendingKey(mode, userId), [], drop);
+  notify(q);
+  return new Set(drop.map(([id]) => id));
+}
+
+/** Лёгкая подписка на очередь сохранений (для значка в шапке): без чтения прогресса с сервера.
+ *  unsaved — сколько отметок ещё не ушло в аккаунт, error — последняя ошибка записи, retry — отправить снова. */
+export function useSaveState(mode: GameMode, userId?: string | null) {
+  const [, rerender] = useState(0);
+  useEffect(() => {
+    if (!userId) return;
+    const q = queueOf(mode, userId);
+    const f = () => rerender((x) => x + 1);
+    q.listeners.add(f);
+    f(); // очередь могла измениться между отрисовкой и подпиской
+    return () => { q.listeners.delete(f); };
+  }, [mode, userId]);
+  const retry = useCallback(() => { if (userId) flush(mode, userId).catch(noop); }, [mode, userId]);
+  const q = userId ? queueOf(mode, userId) : null;
+  return { unsaved: q ? Object.keys(q.pending).length : 0, error: q?.error || null, retry };
+}
+
 /** Наложить на отметки то, что ещё не сохранено (своё и других вкладок), и то, что подтверждено после sinceSeq */
 function overlay(m: Marks, q: Queue, sinceSeq: number) {
   const apply = (id: string, v: boolean) => { if (v) m[id] = true; else delete m[id]; };
@@ -280,6 +318,32 @@ const quietReject = (msg: string) => { const p = Promise.reject(new Error(msg));
 // ---------- хук для страницы квестов ----------
 export type ProgressSource = 'local' | 'account';
 type Changes = Record<string, boolean>;
+/** Фактически изменённые ключи с прежними значениями: [ключ, было] */
+export type MarkDiff = [string, boolean][];
+
+/** Применить изменения к отметкам. real — что реально поменялось (ключ, новое значение), prev — как было. */
+export function diffMarks(cur: Record<string, true>, all: Changes) {
+  const next = { ...cur };
+  const real: [string, boolean][] = [];
+  const prev: MarkDiff = [];
+  for (const [id, v] of Object.entries(all)) {
+    if (!!next[id] === v) continue;
+    if (v) next[id] = true; else delete next[id];
+    real.push([id, v]);
+    prev.push([id, !v]);
+  }
+  return { next, real, prev };
+}
+
+/** Изменения для отката: прежние значения тех ключей, что с тех пор не меняли ещё раз */
+export function undoChanges(cur: Record<string, true>, prev: MarkDiff): Changes {
+  const out: Changes = {};
+  for (const [id, was] of prev) if (!!cur[id] !== was) out[id] = was;
+  return out;
+}
+
+/** Результат правки с возможностью отката: undo — null, если ничего не поменялось или правка запрещена */
+export type MarkEdit = { saved: Promise<number>; undo: (() => void) | null };
 
 export function useProgress(mode: GameMode) {
   const auth = useAuth();
@@ -354,28 +418,46 @@ export function useProgress(mode: GameMode) {
   const canEditRef = useRef(canEdit);
   canEditRef.current = canEdit;
 
+  /** Записать изменения как есть (без побочных отметок). Для отката undoOf — ключи, которые лежали в очереди
+   *  ещё до исходной правки: их пишем заново, а остальные, пока не отправлены, просто снимаем с очереди.
+   *  queued в ответе — такие ключи для будущего отката этой правки. */
+  const commit = useCallback((all: Changes, undoOf?: Set<string>): { saved: Promise<number>; prev: MarkDiff; queued: Set<string> } => {
+    const queued = new Set<string>();
+    if (!canEditRef.current) return { saved: quietReject('прогресс из аккаунта не загружен — отметки пока нельзя менять'), prev: [], queued };
+    const { next, real, prev } = diffMarks(doneRef.current, all);
+    if (!real.length) return { saved: Promise.resolve(0), prev, queued };
+    apply(next);
+    if (!account) { writeLocal(mode, next); return { saved: Promise.resolve(0), prev, queued }; }
+    const q = queueOf(mode, account);
+    for (const [id] of real) if (id in q.pending || id in q.foreign) queued.add(id);
+    // Откат того, что ещё не ушло на сервер: не пишем туда-обратно, а убираем из очереди
+    const dropped = undoOf ? dropUnsent(mode, account, real.filter(([id]) => !undoOf.has(id)).map(([id, v]) => [id, !v])) : new Set<string>();
+    const send = real.filter(([id]) => !dropped.has(id));
+    const p = (send.length ? enqueue(mode, account, send) : Promise.resolve()).then(() => send.filter(([id]) => q.rejected.has(id)).length);
+    p.catch(noop); // вызывающий может не ждать — ошибку покажет saveError
+    return { saved: p, prev, queued };
+  }, [mode, account]);
+
+  /** Как setMarks, но с откатом: undo возвращает прежние значения именно тех ключей, что поменялись
+   *  (вместе с побочными «a:»/«f:»), если их с тех пор не меняли ещё раз. */
+  const setMarksUndoable = useCallback((changes: Changes | ((cur: Record<string, true>) => Changes)): MarkEdit => {
+    const all = withSideMarks(typeof changes === 'function' ? changes(doneRef.current) : changes);
+    const { saved, prev, queued } = commit(all);
+    if (!prev.length) return { saved, undo: null };
+    let used = false;
+    const undo = () => {
+      if (used || !canEditRef.current) return;
+      used = true;
+      commit(undoChanges(doneRef.current, prev), queued).saved.catch(noop);
+    };
+    return { saved, undo };
+  }, [commit]);
+
   /** Задать сразу несколько отметок (например, уровни модуля убежища). changes можно посчитать
    *  от текущих отметок функцией. В аккаунте промис завершается, когда всё отправлено, или с ошибкой;
    *  результат — сколько из этих отметок сервер не принял окончательно. */
-  const setMarks = useCallback((changes: Changes | ((cur: Record<string, true>) => Changes)): Promise<number> => {
-    if (!canEditRef.current) return quietReject('прогресс из аккаунта не загружен — отметки пока нельзя менять');
-    const cur = doneRef.current;
-    const all = withSideMarks(typeof changes === 'function' ? changes(cur) : changes);
-    const n = { ...cur };
-    const real: [string, boolean][] = [];
-    for (const [id, v] of Object.entries(all)) {
-      if (!!n[id] === v) continue;
-      if (v) n[id] = true; else delete n[id];
-      real.push([id, v]);
-    }
-    if (!real.length) return Promise.resolve(0);
-    apply(n);
-    if (!account) { writeLocal(mode, n); return Promise.resolve(0); }
-    const q = queueOf(mode, account);
-    const p = enqueue(mode, account, real).then(() => real.filter(([id]) => q.rejected.has(id)).length);
-    p.catch(noop); // вызывающий может не ждать — ошибку покажет saveError
-    return p;
-  }, [mode, account]);
+  const setMarks = useCallback((changes: Changes | ((cur: Record<string, true>) => Changes)): Promise<number> =>
+    setMarksUndoable(changes).saved, [setMarksUndoable]);
 
   const toggle = useCallback((id: string) => {
     setMarks((cur) => ({ [id]: !cur[id] })).catch(noop);
@@ -393,7 +475,7 @@ export function useProgress(mode: GameMode) {
   const rejected = q ? q.rejected.size : 0;
   const rejectError = q?.rejectError || null;
 
-  return { done, toggle, setMarks, source, loading, loadError, canEdit, unsaved, saveError, rejected, rejectError, retry, reload, auth };
+  return { done, toggle, setMarks, setMarksUndoable, source, loading, loadError, canEdit, unsaved, saveError, rejected, rejectError, retry, reload, auth };
 }
 
 /** Числовое поле, которое сохраняет не на каждый символ, а по уходу с поля, Enter или через delay мс
@@ -472,38 +554,91 @@ async function fetchTeam(mode: GameMode, myId: string): Promise<Teammate[]> {
   return list.sort((a, b) => (a.me ? -1 : b.me ? 1 : a.name.localeCompare(b.name, 'ru')));
 }
 
+/** Кэш промисов по ключу: одновременные запросы получают один и тот же промис, готовый ответ живёт ttl мс,
+ *  force — запросить заново (если запрос уже идёт — ждём его, он и так свежий). Ошибка не кэшируется. */
+export function createCache<T>(ttl: number, now: () => number = Date.now) {
+  type Entry = { p: Promise<T>; at: number; data?: T; settled: boolean };
+  const m = new Map<string, Entry>();
+  const fresh = (e?: Entry) => !!e && e.settled && now() - e.at < ttl;
+  return {
+    get(key: string, load: () => Promise<T>, force = false): Promise<T> {
+      const e = m.get(key);
+      if (e && (!e.settled || (!force && fresh(e)))) return e.p;
+      const entry: Entry = { p: null as unknown as Promise<T>, at: now(), data: e?.data, settled: false };
+      entry.p = load().then((data) => {
+        entry.data = data; entry.at = now(); entry.settled = true;
+        return data;
+      }, (err) => {
+        if (m.get(key) === entry) { if (e) m.set(key, e); else m.delete(key); }
+        throw err;
+      });
+      m.set(key, entry);
+      return entry.p;
+    },
+    /** Последний полученный ответ (даже устаревший) — показать сразу, пока идёт обновление */
+    peek: (key: string): T | undefined => m.get(key)?.data,
+    /** Есть свежий ответ — запроса не будет */
+    fresh: (key: string) => fresh(m.get(key)),
+    clear: () => m.clear(),
+  };
+}
+
+// Прогресс команды читается целиком (все строки режима), поэтому один запрос на всех и не чаще раза в 45 с
+const TEAM_TTL = 45_000;
+const teamCache = createCache<Teammate[]>(TEAM_TTL);
+// Профиль (ник и аватар) пишем раз за сессию — и заново, только если он поменялся
+const profileCache = createCache<void>(Infinity);
+const EMPTY: Teammate[] = [];
+
 export function useTeam(mode: GameMode, enabled: boolean, myId?: string, myName?: string, myAvatar?: string, myDone?: Record<string, true>) {
-  const [team, setTeam] = useState<Teammate[]>([]);
+  const key = enabled && myId ? `${mode}|${myId}` : '';
+  const [team, setTeam] = useState<Teammate[]>(() => (key && teamCache.peek(key)) || EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [missingTable, setMissingTable] = useState(false);
+  const gen = useRef(0);
 
-  const load = useCallback(async () => {
-    if (!enabled || !myId) { setTeam([]); return; }
-    setLoading(true); setError(null);
+  const load = useCallback(async (force = false) => {
+    const my = ++gen.current;
+    if (!key || !myId) { setTeam(EMPTY); setLoading(false); return; }
+    const name = myName || 'Игрок';
+    // Ответ уже есть и свежий — показываем без «Обновляю…»
+    if (force || !teamCache.fresh(key)) setLoading(true);
+    setError(null);
     try {
-      // Профиль обновляем при каждом входе: вдруг сменили ник или аватар
-      await saveProfile(myId, myName || 'Игрок', myAvatar).catch((e) => { throw e; });
-      setTeam(await fetchTeam(mode, myId));
+      const t = await teamCache.get(key, async () => {
+        await profileCache.get(`${myId}|${name}|${myAvatar || ''}`, () => saveProfile(myId, name, myAvatar));
+        return fetchTeam(mode, myId);
+      }, force);
+      if (my !== gen.current) return;
+      setTeam(t); // из кэша приходит тот же массив — React не перерисовывает
       setMissingTable(false);
     } catch (e: any) {
+      if (my !== gen.current) return;
       const msg = e?.message || String(e);
       // Таблицы players ещё нет — значит, team.sql не запускали. Просто не показываем блок команды.
       if (/players/.test(msg) && /(schema cache|does not exist|PGRST205)/i.test(msg + (e?.code || ''))) setMissingTable(true);
       else setError(msg);
-    } finally { setLoading(false); }
-  }, [mode, enabled, myId, myName, myAvatar]);
+    } finally { if (my === gen.current) setLoading(false); }
+  }, [mode, key, myId, myName, myAvatar]);
 
   useEffect(() => { load(); }, [load]);
-  // Обновляем, когда игрок возвращается на вкладку
+  // Обновляем, когда игрок возвращается на вкладку (не чаще TTL — дальше отвечает кэш)
   useEffect(() => {
-    if (!enabled) return;
+    if (!key) return;
     const f = () => { if (document.visibilityState === 'visible') load(); };
     document.addEventListener('visibilitychange', f);
     return () => document.removeEventListener('visibilitychange', f);
-  }, [enabled, load]);
+  }, [key, load]);
 
-  // Мои отметки берём из локального состояния страницы, чтобы они обновлялись сразу
-  const merged = team.map((t) => (t.me && myDone ? { ...t, done: new Set(Object.keys(myDone)) } : t));
-  return { team: merged, error, loading, missingTable, reload: load };
+  // Кнопка «Обновить» — мимо кэша
+  const reload = useCallback(() => { load(true); }, [load]);
+
+  // Мои отметки берём из локального состояния страницы, чтобы они обновлялись сразу.
+  // Пересчитываем, только когда поменялась команда или мои отметки.
+  const merged = useMemo(
+    () => (myDone ? team.map((t) => (t.me ? { ...t, done: new Set(Object.keys(myDone)) } : t)) : team),
+    [team, myDone],
+  );
+  return { team: merged, error, loading, missingTable, reload };
 }

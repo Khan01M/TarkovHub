@@ -103,3 +103,11 @@ describe('регистрация service worker', () => {
     }
   });
 });
+
+describe('sw.js: страница из сети — мимо HTTP-кэша', () => {
+  it('networkFirstShell запрашивает оболочку с cache: no-cache (GitHub Pages кэширует на 10 минут)', () => {
+    const body = src.slice(src.indexOf('const networkFirstShell'), src.indexOf('const cacheFirst'));
+    expect(body).toContain("fetch(shellUrl(), { cache: 'no-cache' })");
+    expect(body).not.toMatch(/fetch\(req\b/);
+  });
+});

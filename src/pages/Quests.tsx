@@ -13,6 +13,7 @@ import PageHeader from '../components/PageHeader';
 import RefEmpty from '../components/RefEmpty';
 import { useStored, useSession, flag, K } from '../storage';
 import { activeFilters } from '../questFilters';
+import { toast } from '../components/Toast';
 
 const fmt = (n: number) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(n);
 
@@ -35,6 +36,12 @@ export default function Quests() {
   const { unsaved } = progress;
   // Первая отметка — инструкция больше не нужна (сейчас не схлопываем, свернётся при следующем заходе)
   const toggle = (k: string) => { progress.toggle(k); if (!howtoSeen) setHowtoSeen(true); };
+  // Снятие выполненного квеста — с тостом «Отменить»: откат возвращает и побочные отметки («взят» и т. п.)
+  const toggleQuest = (t: Task) => {
+    if (!progress.done[t.id]) { toggle(t.id); return; }
+    const { undo } = progress.setMarksUndoable({ [t.id]: false });
+    if (undo) toast(`Снято: ${t.name}`, { undo });
+  };
   const myDone = progress.done;
   const a = progress.auth;
   const team = useTeam(mode, progress.source === 'account', a.userId, a.name, a.avatar, myDone);
@@ -83,6 +90,11 @@ export default function Quests() {
     return mates.filter((m) => ids.includes(m.userId));
   }, [readOnly, togetherRaw, mates]);
   const togetherOn = pickedMates.length > 0;
+  // «Идём вместе со всеми»: одним нажатием выбрать всех тиммейтов (ещё раз — снять выбор)
+  const pickAllMates = () => {
+    const cur = parsePicked(togetherRaw, mateIds);
+    setTogetherRaw(cur.length === mateIds.length ? '' : mateIds.filter((id) => !cur.includes(id)).reduce((raw, id) => togglePicked(raw, id, mateIds), togetherRaw));
+  };
   const myMarks = useMemo(() => new Set(Object.keys(myDone)), [myDone]);
   const taskIds = useMemo(() => tasks.map((t) => t.id), [tasks]);
   const together = useMemo(() => takenByAll(taskIds, myMarks, pickedMates.map((m) => m.done)), [taskIds, myMarks, pickedMates]);
@@ -184,7 +196,7 @@ export default function Quests() {
       <div className="row-main" onClick={() => setOpen(open === t.id ? null : t.id)}>
         {/* Зона касания галочки 44×44: label вокруг, клик по нему не раскрывает карточку */}
         <label className="q-check" onClick={(e) => e.stopPropagation()} title={readOnly ? 'Только просмотр' : 'Отметить выполненным'}>
-          <input type="checkbox" className="pg-check" checked={!!done[t.id]} onChange={() => { if (!readOnly) { hold(t.id); toggle(t.id); } }} aria-label={`Выполнен: ${t.name}`} disabled={!progress.canEdit || readOnly} />
+          <input type="checkbox" className="pg-check" checked={!!done[t.id]} onChange={() => { if (!readOnly) { hold(t.id); toggleQuest(t); } }} aria-label={`Выполнен: ${t.name}`} disabled={!progress.canEdit || readOnly} />
         </label>
         <div className="grow">
           <div className="title">
@@ -278,7 +290,8 @@ export default function Quests() {
       <ProgressPanel progress={progress} mode={mode} />
       {!readOnly && data && <LogImport progress={progress} tasks={data.tasks} mode={mode} />}
       {team.team.length > 1 && (
-        <TeamBar team={team.team} tasks={tasks.map((t) => t.id)} viewing={viewed?.userId || a.userId || ''} onPick={(id) => setViewing(id === a.userId ? '' : id)} onRefresh={team.reload} loading={team.loading} />
+        <TeamBar team={team.team} tasks={tasks.map((t) => t.id)} viewing={viewed?.userId || a.userId || ''} onPick={(id) => setViewing(id === a.userId ? '' : id)} onRefresh={team.reload} loading={team.loading}
+          allTogether={!readOnly && mates.length > 1 ? { on: pickedMates.length === mates.length, toggle: pickAllMates } : undefined} />
       )}
       {progress.source === 'account' && !team.loading && !team.error && !team.missingTable && team.team.length <= 1 && (
         <div className="small muted pg-note" title="Тогда у квестов будет видно, кто что уже сделал">Друзья появятся здесь, когда войдут через Discord.</div>
@@ -644,8 +657,9 @@ function Avatar({ p, small }: { p: Teammate; small?: boolean }) {
 }
 
 /** Команда: кто сколько выполнил в этом режиме; нажатие открывает его список квестов. */
-function TeamBar({ team, tasks, viewing, onPick, onRefresh, loading }: {
+function TeamBar({ team, tasks, viewing, onPick, onRefresh, loading, allTogether }: {
   team: Teammate[]; tasks: string[]; viewing: string; onPick: (id: string) => void; onRefresh: () => void; loading: boolean;
+  allTogether?: { on: boolean; toggle: () => void };
 }) {
   const ids = new Set(tasks);
   return (
@@ -661,6 +675,10 @@ function TeamBar({ team, tasks, viewing, onPick, onRefresh, loading }: {
           </button>
         );
       })}
+      {allTogether && (
+        <button className={`chip fb-all-mates${allTogether.on ? ' on' : ''}`} aria-pressed={allTogether.on} onClick={allTogether.toggle}
+          title="Оставить квесты, взятые и у вас, и у всех тиммейтов">Идём вместе со всеми</button>
+      )}
       <button className="linkbtn small" onClick={onRefresh} disabled={loading}>{loading ? 'Обновляю…' : 'Обновить'}</button>
     </div>
   );

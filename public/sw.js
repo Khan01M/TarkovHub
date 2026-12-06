@@ -144,9 +144,11 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
 
   const timeout = (ms) => new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms));
 
-  const networkFirstShell = async (req) => {
+  const networkFirstShell = async () => {
     const cached = caches.open(SHELL).then((c) => c.match(shellUrl(), MATCH));
-    const net = fetch(req).then((r) => {
+    // Мимо HTTP-кэша браузера (GitHub Pages отдаёт max-age=600): иначе после выкладки до 10 минут
+    // приходит прежняя страница. Сайт на #-маршрутах, поэтому всегда берём саму оболочку, как при установке.
+    const net = fetch(shellUrl(), { cache: 'no-cache' }).then((r) => {
       if (r.ok && (r.headers.get('content-type') || '').includes('text/html')) saveShell(r.clone()).catch(() => {});
       return r;
     });
@@ -222,7 +224,7 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
   self.addEventListener('fetch', (e) => {
     const req = e.request;
     const kind = swRoute(req.url, req.method, scope(), req.mode);
-    if (kind === 'shell') e.respondWith(networkFirstShell(req));
+    if (kind === 'shell') e.respondWith(networkFirstShell());
     else if (kind === 'asset') e.respondWith(cacheFirst(req));
     else if (kind === 'static') e.respondWith(staleWhileRevalidate(req, e));
     else if (kind === 'data') e.respondWith(networkFirstData(req));
