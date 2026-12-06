@@ -56,8 +56,8 @@ export default function Overview() {
           <input className="search level-input" type="number" min={1} max={79} placeholder="любой" disabled={!progress.canEdit} {...levelInput} />
         </label>
       } />
-      {data && <TeamPlan mode={mode} progress={progress} data={data} openIds={openIds} goMap={goMap} />}
       <p className="muted small ov-note">Задания, открытые у торговцев по вашему уровню и квестам. Лояльность и фракция — на странице <a className="link" href="#/quests">Квесты</a>.</p>
+      {data && <TeamPlan mode={mode} progress={progress} data={data} openIds={openIds} goMap={goMap} />}
       {noMarks && !progress.loading && !progress.loadError && (
         <div className="alert info ov-line">
           <span className="grow"><b>Квесты не отмечены</b> — ниже все задания с начала игры.</span>

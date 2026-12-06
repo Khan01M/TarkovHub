@@ -7,6 +7,7 @@ import { useProgress, useTeam } from '../progress';
 import { signIn } from '../auth';
 import { STORY_CHAPTERS } from '../guides';
 import PageHeader from '../components/PageHeader';
+import { Face } from '../components/TeamPlan';
 import {
   loadTerminal, SHORELINE_MAP_ID, HIDEOUT_REQS, ROUTES, PASS_KEY, chapterKey, routeOf, routeChanges, chaptersDone,
   personalSteps, summarize, teamReadiness, stationOrFallback, builtLevel, hoursText, chaptersBeforeText, groupIds, inGroup,
@@ -413,8 +414,7 @@ function TeamBlock({ progress, team, rule, setRule, spoilers }: {
                 <label className="tm-pcard-in" title={t.me ? 'Вы всегда в группе' : 'В группе'}>
                   <input type="checkbox" checked={!!m} disabled={t.me} onChange={() => flip(id)} aria-label={`${t.name} в группе`} />
                 </label>
-                {av ? <img className="avatar" src={av} alt="" width={32} height={32} />
-                  : <span className="avatar ph" style={{ width: 32, height: 32 }}>{t.name.slice(0, 1).toUpperCase()}</span>}
+                <Face p={{ name: t.name, avatar: av }} size={32} />
                 <div className="grow tm-pcard-body">
                   <div><b>{t.me ? 'Я' : t.name}</b> <span className="muted small">· {chapterStatusText(done)}</span></div>
                   <div className="small">
