@@ -14,7 +14,7 @@ import Terminal from './pages/Terminal';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastHost, toast, clearToast, hasUndoToast } from './components/Toast';
 import { useAuth, signIn, signOut } from './auth';
-import { useSaveState, clearTeamCache } from './progress';
+import { useSaveState } from './progress';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
 import { Icon } from './icons';
 import { ROUTES, Route, RouteId } from './routes';
@@ -143,6 +143,13 @@ function MoreMenu({ variant, current }: { variant: 'top' | 'tab'; current: strin
   );
 }
 
+/** «Выйти»: не вышло (нет сети, вход остался на устройстве) — говорим честно, интерфейс остаётся в аккаунте.
+ *  Кэш команды чистит progress.ts, когда вход действительно пропал. */
+function logout() {
+  signOut().then((ok) => { if (!ok) toast('Не удалось выйти — проверьте сеть и попробуйте ещё раз'); },
+    (e) => { console.warn('signOut:', e); toast('Не удалось выйти — проверьте сеть и попробуйте ещё раз'); });
+}
+
 function AuthButton({ mode }: { mode: GameMode }) {
   const a = useAuth();
   if (a.status === 'off' || a.status === 'app') return null;
@@ -164,7 +171,7 @@ function AuthButton({ mode }: { mode: GameMode }) {
       <span className="auth-name">{a.name}</span>
       {a.status === 'denied' && <span className="badge bad">нет доступа</span>}
       {a.status === 'error' && <span className="badge bad">ошибка</span>}
-      <button className="linkbtn small nav-logout" onClick={() => { clearTeamCache(); signOut(); }} aria-label={`Выйти из аккаунта ${a.name || ''}`.trim()}>Выйти</button>
+      <button className="linkbtn small nav-logout" onClick={logout} aria-label={`Выйти из аккаунта ${a.name || ''}`.trim()}>Выйти</button>
     </div>
   );
 }

@@ -259,16 +259,20 @@ export default function Promo() {
               <code className="promo-code">{c.code}</code>
               <button className="btn small" onClick={() => copy(c.code)}>{copied === c.code ? 'Скопировано ✓' : 'Копировать'}</button>
             </div>
-            <div className="promo-tags">
-              <span className={`badge ${(STATUS[c.status] ?? STATUS.check).cls}`}>{(STATUS[c.status] ?? STATUS.check).label}</span>
-              <span className="tag">{MODE[c.mode] ?? MODE.unknown}</span>
-              {c.event && <span className="badge ll">{c.event}</span>}
+            <div className="r5-promo-bottom">
+              <div className="r5-promo-info">
+                <div className="promo-tags">
+                  <span className={`badge ${(STATUS[c.status] ?? STATUS.check).cls}`}>{(STATUS[c.status] ?? STATUS.check).label}</span>
+                  <span className="tag">{MODE[c.mode] ?? MODE.unknown}</span>
+                  {c.event && <span className="badge ll">{c.event}</span>}
+                </div>
+                <div className="small">{c.rewards}</div>
+                {c.noteText && <div className="muted small">{c.noteText}</div>}
+              </div>
+              <label className="small used-check">
+                <input type="checkbox" checked={used.isUsed(c.code)} disabled={!used.canToggle(c.code)} onChange={() => used.toggle(c)} /> <span>Я уже активировал</span>
+              </label>
             </div>
-            <div className="small">{c.rewards}</div>
-            {c.noteText && <div className="muted small">{c.noteText}</div>}
-            <label className="small used-check">
-              <input type="checkbox" checked={used.isUsed(c.code)} disabled={!used.canToggle(c.code)} onChange={() => used.toggle(c)} /> Я уже активировал
-            </label>
           </div>
         ))}
       </div>
