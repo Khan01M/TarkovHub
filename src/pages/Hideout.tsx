@@ -11,6 +11,9 @@ import { MONEY, builtLevel, computeNeeds } from '../needs';
 import type { Need } from '../needs';
 import PageHeader from '../components/PageHeader';
 import ResetFilters from '../components/ResetFilters';
+import RefEmpty from '../components/RefEmpty';
+import MoreButton from '../components/MoreButton';
+import { CheckIcon } from '../icons';
 import { useSession, useStored, flag, K } from '../storage';
 import { toast } from '../components/Toast';
 
@@ -144,7 +147,11 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
           <button key={v} className={filter === v ? 'chip on' : 'chip'} onClick={() => setFilter(v)}>{l}</button>
         ))}
       </div>
-      {list.length === 0 && <div className="state">Ничего не найдено</div>}
+      {list.length === 0 && (filter === 'todo'
+        ? <RefEmpty icon={<CheckIcon />} text="Все модули достроены" hint="Отмеченные уровни — во вкладке «Все»." onReset={() => setFilter('')} resetLabel="Показать все модули" />
+        : filter === 'can'
+          ? <RefEmpty text="Сейчас строить нечего" hint="Для следующих уровней не хватает других модулей — смотрите «Не достроены»." onReset={() => setFilter('todo')} resetLabel="Показать недостроенные" />
+          : <RefEmpty text="Модулей нет" hint="Данные убежища не пришли — обновите страницу." />)}
       <div className="hd-grid">
         {list.map((s) => {
           const b = built(s);
@@ -314,10 +321,8 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
           );
         })}
       </div>
-      {shown.length < list.length && (
-        <button className="more" onClick={() => setLimit(limit + PAGE)}>Показать ещё · осталось {list.length - shown.length}</button>
-      )}
-      {emptyState(list.length, needs.length, filtered ? reset : undefined)}
+      <MoreButton shown={shown.length} total={list.length} step={PAGE} onMore={() => setLimit(limit + PAGE)} />
+      {emptyState(list.length, needs.length, filtered ? reset : undefined, hideGot && !q && !firOnly)}
 
       {choices.length > 0 && src !== 'hideout' && (
         <>
@@ -345,10 +350,9 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
 
 const PAGE = 40;
 
-const emptyState = (shown: number, all: number, onReset?: () => void) =>
-  shown === 0 ? (
-    <div className="state">
-      {all === 0 ? 'Ничего собирать не нужно 🎉' : 'Ничего не найдено'}
-      {all > 0 && onReset && <div><ResetFilters onClick={onReset} /></div>}
-    </div>
-  ) : null;
+/** Пусто в «Нужных предметах»: собирать нечего, всё собрано (скрыто «Скрыть собранное») или ничего не нашлось */
+const emptyState = (shown: number, all: number, onReset?: () => void, onlyHideGot?: boolean) =>
+  shown > 0 ? null
+    : all === 0 ? <RefEmpty icon={<CheckIcon />} text="Ничего собирать не нужно" hint="Для выбранных квестов и модулей предметы не нужны." />
+    : onlyHideGot ? <RefEmpty icon={<CheckIcon />} text="Всё собрано" hint="Собранные предметы скрыты фильтром «Скрыть собранное»." onReset={onReset} resetLabel="Показать собранное" />
+    : <RefEmpty text="Ничего не найдено" hint="Попробуйте другое название предмета, квеста или модуля." onReset={onReset} />;

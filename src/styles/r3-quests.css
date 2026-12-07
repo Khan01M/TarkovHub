@@ -12,7 +12,7 @@
 .q-me > summary > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-me > summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: transform .15s; }
 .q-me[open] > summary::after { transform: rotate(180deg); }
-.q-me-auto { flex: none; font-size: 11px; border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; }
+.q-me-auto { flex: none; font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; }
 .q-me > .me-stats { margin: 10px 0 0; }
 .q-me > .muted.small { margin-top: 8px; }
 

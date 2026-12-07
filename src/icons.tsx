@@ -27,6 +27,16 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   );
 }
 
+/** Галочка в круге — «всё готово» в пустых состояниях (вместо эмодзи 🎉, которое на Android разное) */
+export function CheckIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="8.5" /><path d="m8 12.3 2.7 2.7L16 9.5" />
+    </svg>
+  );
+}
+
 // Типы целей квестов (objective.type из tarkov.dev). Тот же стиль 24×24, но без заливок: точки — путь нулевой длины
 // с круглым концом. Так иконку можно вложить в булавку карты и перекрасить одним stroke (см. .pin .pin-ico).
 const OBJ_PATHS = {

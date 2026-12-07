@@ -1,1 +1,5 @@
 /* Круг 5, ветка a11y: стили этой ветки. Подключается в main.tsx после r4-*.css. */
+
+/* Пустое состояние со значком (RefEmpty icon): «Ничего собирать не нужно», «Все модули достроены» */
+.ref-empty-title { display: inline-flex; align-items: center; gap: 8px; }
+.ref-empty-title .icon { flex: none; color: var(--st-done); }

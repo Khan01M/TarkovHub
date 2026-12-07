@@ -205,7 +205,7 @@ function Gunsmiths({ data, current }: { data: QuestData; current: QuestTask[] })
         <button className="ov-fold" onClick={() => setOpen(!open)} aria-expanded={open}>
           <span className="ov-fold-title">Оружейник</span>
           <span className="grow muted small ov-fold-sum">{sum}</span>
-          <span className="ov-fold-act">{open ? 'Скрыть ▾' : 'Показать ▸'}</span>
+          <span className="ov-fold-act">{open ? 'Скрыть' : 'Показать'} <span aria-hidden="true">{open ? '▾' : '▸'}</span></span>
         </button>
       </h3>
       {open && (
@@ -247,10 +247,10 @@ function GunsmithCard({ g, data, task, initiallyOpen }: { g: Gunsmith; data: Que
   const opLabel = (op: string) => (op === '>=' ? 'не меньше' : op === '<=' ? 'не больше' : op === '>' ? 'больше' : op === '<' ? 'меньше' : op);
   return (
     <div className="gs-card">
-      <button className="gs-title" onClick={() => setOpen(!open)}>
+      <button className="gs-title" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="grow">{task?.name || 'Оружейник'}</span>
         <span className="muted small">{task?.trader}{task && task.minPlayerLevel > 1 ? ` · ур. ${task.minPlayerLevel}` : ''}</span>
-        <span>{open ? '▾' : '▸'}</span>
+        <span aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
         <div className="gs-body">
