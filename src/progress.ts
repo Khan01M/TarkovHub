@@ -4,7 +4,8 @@
 // После входа игрока из списка — таблица quest_progress в Supabase (строка = квест выполнен).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameMode } from './api';
-import { getClient, useAuth } from './auth';
+import { getAuth, getClient, onAuth, useAuth } from './auth';
+import type { AuthState } from './auth';
 import { exclusiveCleanup, uploadPlan, withSideMarks } from './questAvail';
 
 type Marks = Record<string, true>;
@@ -240,10 +241,15 @@ function flush(mode: GameMode, userId: string): Promise<void> {
       }
       last = { id, v, sig };
       console.warn('quest_progress: сервер отклонил отметку', id, v, e.message);
-      const n = { ...q.pending };
-      if (n[id] === v) delete n[id];
-      q.pending = n;
-      q.rejected.add(id); q.rejectError = e.message; q.error = null;
+      // Значение за время запроса уже поменяли (правка, откат) — отклонено устаревшее: новое ждёт в очереди,
+      // в «отклонённые» ключ не записываем
+      if (q.pending[id] === v) {
+        const n = { ...q.pending };
+        delete n[id];
+        q.pending = n;
+        q.rejected.add(id); q.rejectError = e.message;
+      }
+      q.error = null;
       q.tried.delete(id); // одиночный ключ отклонён — сервер его не применил
       mergePending(k, [], part);
       notify(q);
@@ -386,7 +392,7 @@ export function commitMarks(mode: GameMode, account: string | null, cur: Record<
 /** Для тестов: состояние очереди аккаунта (копии) */
 export function queueSnapshot(mode: GameMode, userId: string) {
   const q = queueOf(mode, userId);
-  return { pending: { ...q.pending }, error: q.error, running: q.running, tried: new Set(q.tried) };
+  return { pending: { ...q.pending }, error: q.error, running: q.running, tried: new Set(q.tried), rejected: new Set(q.rejected), rejectError: q.rejectError };
 }
 
 export function useProgress(mode: GameMode) {
@@ -628,8 +634,33 @@ const teamCache = createCache<Teammate[]>(TEAM_TTL);
 // Профиль (ник и аватар) пишем раз за сессию — и заново, только если он поменялся
 const profileCache = createCache<void>(Infinity);
 const EMPTY: Teammate[] = [];
-/** Выход из аккаунта: прогресс команды и отметку «профиль записан» не держим */
-export function clearTeamCache() { teamCache.clear(); profileCache.clear(); }
+
+// Чей это кэш: id допущенного игрока, иначе null. Сменился вход, вышли (кнопкой, в другой вкладке,
+// вход отозван) или игрока убрали из списка — прогресс команды и отметку «профиль записан» не держим.
+// Подписываемся при первом обращении к кэшу: всё, что в него попадает, попадает уже под присмотром.
+let teamOwner: string | null | undefined; // undefined — ещё не подписались
+const ownerOf = (s: AuthState) => (s.status === 'allowed' && s.userId) || null;
+function watchTeamOwner() {
+  if (teamOwner !== undefined) return teamOwner;
+  teamOwner = ownerOf(getAuth());
+  onAuth((s) => {
+    const o = ownerOf(s);
+    if (o === teamOwner) return;
+    teamOwner = o;
+    teamCache.clear(); profileCache.clear();
+  });
+  return teamOwner;
+}
+
+/** Прогресс команды через кэш (без React). Вход уже не тот, под которым просят, — в сеть не ходим и
+ *  в кэш не кладём: смонтированная страница могла попросить по visibilitychange сразу после выхода. */
+export async function loadTeam(mode: GameMode, myId: string, name: string, avatar?: string, force = false): Promise<Teammate[]> {
+  if (watchTeamOwner() !== myId) return EMPTY;
+  return teamCache.get(`${mode}|${myId}`, async () => {
+    await profileCache.get(`${myId}|${name}|${avatar || ''}`, () => saveProfile(myId, name, avatar));
+    return fetchTeam(mode, myId);
+  }, force);
+}
 
 export function useTeam(mode: GameMode, enabled: boolean, myId?: string, myName?: string, myAvatar?: string, myDone?: Record<string, true>) {
   const key = enabled && myId ? `${mode}|${myId}` : '';
@@ -647,10 +678,7 @@ export function useTeam(mode: GameMode, enabled: boolean, myId?: string, myName?
     if (force || !teamCache.fresh(key)) setLoading(true);
     setError(null);
     try {
-      const t = await teamCache.get(key, async () => {
-        await profileCache.get(`${myId}|${name}|${myAvatar || ''}`, () => saveProfile(myId, name, myAvatar));
-        return fetchTeam(mode, myId);
-      }, force);
+      const t = await loadTeam(mode, myId, name, myAvatar, force);
       if (my !== gen.current) return;
       setTeam(t); // из кэша приходит тот же массив — React не перерисовывает
       setMissingTable(false);

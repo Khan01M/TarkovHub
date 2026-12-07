@@ -101,11 +101,23 @@ export async function signIn() {
   if (error) set({ ...state, status: 'error', error: error.message });
 }
 
-export async function signOut() {
+/** Выйти. false — вход остался на устройстве (нет сети, а токен истёк: без обновления клиент
+ *  не может ни отозвать вход на сервере, ни снять его локально) — интерфейс «вышел» не показывает.
+ *  supabase-js 2.118: при сбое отзыва на сервере локальная сессия всё равно стирается, но если не
+ *  удалось сначала прочитать сессию (истёкший токен не обновился), не стирается ничего. Поэтому при
+ *  ошибке — второй вызов scope:'local': сессии уже нет — он просто подтверждает выход; есть — ещё раз
+ *  пробует снять её только на этом устройстве. */
+export async function signOut(): Promise<boolean> {
   const c = await getClient();
-  if (!c) return;
-  await c.auth.signOut();
+  if (!c) return true;
+  const { error } = await c.auth.signOut();
+  if (error) {
+    console.warn('signOut:', error.message);
+    const local = await c.auth.signOut({ scope: 'local' });
+    if (local.error) { console.warn('signOut local:', local.error.message); return false; }
+  }
   set({ status: 'signedOut' });
+  return true;
 }
 
 export function useAuth(): AuthState {
