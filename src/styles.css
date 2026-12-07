@@ -249,6 +249,7 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .boss3d-canvas:active { cursor: grabbing; }
 .boss3d-tip { position: absolute; left: 10px; right: 10px; bottom: 34px; background: rgba(15,17,16,.85); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 .boss3d-hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; pointer-events: none; }
+.boss3d-load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: none; }
 .hp-bars { display: flex; flex-direction: column; gap: 8px; }
 .hp-row { display: grid; grid-template-columns: 70px 1fr 44px; align-items: center; gap: 8px; font-size: 13px; }
 .hp-name { color: var(--muted); }
@@ -304,6 +305,10 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .hp-plate-bar span { display: block; background: linear-gradient(#e0782f, #b9561a); color: #fff; font: 700 11px/1 system-ui, sans-serif;
   text-align: center; padding: 3px 6px; text-shadow: 0 1px 1px rgba(0,0,0,.5); }
 .hp-plate.on .hp-plate-bar { border-color: var(--accent); }
+.boss3d-leaders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.boss3d-leaders line { stroke: rgba(232,228,218,.38); stroke-width: 1; }
+.boss3d-leaders circle { fill: rgba(232,228,218,.75); }
+.boss3d-leaders .on line { stroke: var(--accent); } .boss3d-leaders .on circle { fill: var(--accent); }
 .boss3d-toggle.btn.small { position: absolute; top: 8px; right: 8px; margin: 0; }
 @media (max-width: 860px) {
   .boss-hero, .boss-cols { grid-template-columns: 1fr; }
