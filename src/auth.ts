@@ -37,7 +37,11 @@ export async function getClient(): Promise<SupabaseClient | null> {
   return client;
 }
 
+// Поколение проверки входа: поздний ответ am_i_allowed после выхода или новой сессии не перезапишет состояние
+let gen = 0;
+
 async function applySession(session: Session | null) {
+  const my = ++gen;
   if (!session) { set({ status: 'signedOut' }); return; }
   const u = session.user;
   const m: any = u.user_metadata || {};
@@ -45,9 +49,11 @@ async function applySession(session: Session | null) {
   try {
     const c = await getClient();
     const { data, error } = await c!.rpc('am_i_allowed');
+    if (my !== gen) return;
     if (error) throw error;
     set({ ...base, status: data === true ? 'allowed' : 'denied' });
   } catch (e: any) {
+    if (my !== gen) return;
     // Кратковременный сбой проверки (сеть, 5xx) у уже допущенного игрока не выкидывает его из аккаунта:
     // иначе прогресс молча переключился бы на локальный
     if (state.status === 'allowed' && state.userId === u.id) { console.warn('am_i_allowed:', e?.message || e); set({ ...base, status: 'allowed' }); return; }
@@ -116,6 +122,7 @@ export async function signOut(): Promise<boolean> {
     const local = await c.auth.signOut({ scope: 'local' });
     if (local.error) { console.warn('signOut local:', local.error.message); return false; }
   }
+  gen++; // проверка входа, начатая до выхода, уже не применится
   set({ status: 'signedOut' });
   return true;
 }

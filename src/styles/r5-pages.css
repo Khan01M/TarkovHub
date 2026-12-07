@@ -14,7 +14,7 @@
   .ref-page .r5-promo-bottom .used-check {
     flex: none; flex-direction: column; justify-content: center; gap: 2px;
     width: 76px; min-height: 44px; margin: -4px -6px -4px 0; padding: 4px 2px;
-    font-size: 11px; line-height: 1.15; text-align: center;
+    font-size: 12px; line-height: 1.15; text-align: center;
   }
   .ref-page .r5-promo-bottom .used-check input { width: 20px; height: 20px; margin: 0; }
 }

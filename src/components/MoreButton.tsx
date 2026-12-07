@@ -6,16 +6,17 @@ import { useState } from 'react';
 export default function MoreButton({ shown, total, step, onMore }: {
   shown: number; total: number; step: number; onMore: () => void;
 }) {
-  const [clicked, setClicked] = useState(false);
+  // Объявляем только после нажатия и пока список тот же: поиск меняет total — живая область молчит
+  const [clicked, setClicked] = useState<number | null>(null);
   const rest = Math.max(0, total - shown);
   return (
     <>
       {rest > 0 && (
-        <button type="button" className="more" onClick={() => { setClicked(true); onMore(); }}>
+        <button type="button" className="more" onClick={() => { setClicked(total); onMore(); }}>
           Показать ещё{rest > step ? ` ${step}` : ''} · осталось {rest}
         </button>
       )}
-      <span className="sr-only" role="status" aria-live="polite">{clicked && total > 0 ? `Показано ${Math.min(shown, total)} из ${total}` : ''}</span>
+      <span className="sr-only" role="status" aria-live="polite">{clicked === total && total > 0 ? `Показано ${Math.min(shown, total)} из ${total}` : ''}</span>
     </>
   );
 }
