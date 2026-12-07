@@ -7,6 +7,7 @@ import { rub, num, loadItems } from '../api';
 import ItemModal, { traderSellOffers, useLazyNeeds } from '../components/ItemModal';
 import RefEmpty from '../components/RefEmpty';
 import ResetFilters from '../components/ResetFilters';
+import MoreButton from '../components/MoreButton';
 import PageHeader from '../components/PageHeader';
 
 
@@ -116,7 +117,7 @@ export default function Market() {
           );
         })}
       </div>
-      {rows.length > limit && <button className="more" onClick={() => setLimit(limit + 60)}>Показать ещё</button>}
+      <MoreButton shown={Math.min(limit, rows.length)} total={rows.length} step={60} onMore={() => setLimit(limit + 60)} />
       {lazy.loader}
       {open && <ItemModal item={open} allItems={data?.items} needs={lazy.needs} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </section>

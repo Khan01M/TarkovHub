@@ -5,6 +5,7 @@ import type { Item } from '../api';
 import ItemModal, { rowImage, buyPrice, useLazyNeeds } from '../components/ItemModal';
 import RefEmpty from '../components/RefEmpty';
 import ResetFilters from '../components/ResetFilters';
+import MoreButton from '../components/MoreButton';
 import { useSession, useStored, K } from '../storage';
 import { oneOf } from '../viewState';
 import PageHeader from '../components/PageHeader';
@@ -147,9 +148,7 @@ function Guns() {
           );
         })}
       </div>
-      {shown < guns.length && (
-        <button className="more" onClick={() => setLim({ key: limitKey, n: limit + GUN_STEP })}>Показать ещё · осталось {guns.length - shown}</button>
-      )}
+      <MoreButton shown={shown} total={guns.length} step={GUN_STEP} onMore={() => setLim({ key: limitKey, n: limit + GUN_STEP })} />
       {lazy.loader}
       {open && <ItemModal item={open} allItems={data?.items} needs={lazy.needs} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </>

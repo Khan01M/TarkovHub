@@ -50,4 +50,6 @@ details.tm-more[open] > summary { display: flex; }
 .tm-pcard { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
 .tm-pcard-in { flex: 0 0 auto; display: inline-grid; place-items: center; width: 40px; min-height: 40px; cursor: pointer; }
 .tm-pcard-body { min-width: 0; overflow-wrap: anywhere; }
-.tm-pcard.tm-out > :not(.tm-pcard-in) { opacity: .55; }
+/* Вне группы: карточка «утоплена» (фон --panel вместо --panel2), текст --dim-text, аватар полупрозрачный — без opacity на тексте */
+.tm-pcard.tm-out { background: var(--panel); border-style: dashed; color: var(--dim-text); }
+.tm-pcard.tm-out > :not(.tm-pcard-in, .tm-pcard-body) { opacity: .5; }

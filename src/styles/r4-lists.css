@@ -27,6 +27,6 @@
   .wp-mini { grid-area: mini; display: block; min-width: 0; font-size: 12px; line-height: 1.4; color: var(--muted); overflow: hidden; }
   .wp-mini > span { white-space: nowrap; }
   .wp-mini b { color: var(--text); font-weight: 600; }
-  .wp-cal { font-size: 11px; }
+  .wp-cal { font-size: 12px; }
   .glist { gap: 6px; }
 }
