@@ -11,6 +11,7 @@ import ItemModal, { useLazyNeeds } from '../components/ItemModal';
 import type { Item } from '../api';
 import { plural } from '../components/PageHeader';
 import { doneQuestCount, topLootPerSlot } from '../viewState';
+import { heroCta } from '../homeHero';
 
 type Section = { href: string; title: string; text: string; icon: IconName };
 const GROUPS: { title: string; text: string; items: Section[] }[] = [
@@ -46,8 +47,8 @@ const START_KEY = 'nav:startHidden';
 const login = () => { signIn().catch((e) => console.warn('signIn:', e)); };
 
 export default function Home() {
-  const { data } = useData(loadItems);
-  // Строка «До Терминала» — только по отметкам прогресса, без загрузки данных tarkov.dev
+  const { data, loading } = useData(loadItems);
+  // Чип «Терминал X/Y» — только по отметкам прогресса, без загрузки данных tarkov.dev
   const progress = useProgress(getGameMode());
   // Показываем, только когда прогресс точно загружен: иначе у вошедшего игрока сначала мелькнут локальные отметки
   const who = progress.source === 'account' ? 'a:' + progress.auth.userId : 'local';
@@ -65,32 +66,46 @@ export default function Home() {
   const [hideStart, setHideStart] = useState(() => { try { return localStorage.getItem(START_KEY) === '1'; } catch { return false; } });
   const toggleStart = (v: boolean) => { setHideStart(v); try { if (v) localStorage.setItem(START_KEY, '1'); else localStorage.removeItem(START_KEY); } catch { /* ignore */ } };
   // Вернувшийся игрок — есть выполненные квесты. Решаем только по загруженному прогрессу.
-  // Строка в hero («С чего начать?», затем статус) есть сразу — её высота зарезервирована, страница не прыгает.
+  // Ряд кнопок hero есть сразу (кнопка входа/«Обзора», «С чего начать?»), ряд чипов держит место до решения — страница не прыгает.
   // Сам блок раскрывается автоматически только без аккаунта (решение мгновенное); у вошедшего — по ссылке.
   const doneN = useMemo(() => (ready ? doneQuestCount(progress.done) : 0), [ready, progress.done]);
   const returning = ready && doneN > 0;
   const [showStart, setShowStart] = useState(false); // «С чего начать?» нажата в этот заход
   const decided = ready || !!progress.loadError; // прогресс не загрузился — ведём себя как раньше (по «Скрыть»)
   const startOpen = showStart || (decided && !returning && !hideStart && progress.source !== 'account');
-  const heroRow = returning || !startOpen;
   const openStart = () => { if (hideStart) toggleStart(false); setShowStart(true); };
   const closeStart = () => { toggleStart(true); setShowStart(false); };
 
+  const cta = heroCta(progress.auth);
+  // Ряд чипов: пока прогресс не решён, его место держим пустым (у вошедшего чипы появятся после загрузки — без прыжка кнопок)
+  const chips = returning || !!term || desktop;
+  const termTitle = term ? `До Терминала: ${term.done} из ${term.total}${term.next ? `, дальше: ${term.next.label}` : ' — всё готово'}` : '';
+
   return (
     <section>
-      <div className="hero">
+      <div className="hero r5-hero">
         <h1>Справочник по Таркову на русском</h1>
-        <p>Квесты с трекером прогресса для вас и друзей, карты с выходами, боссы, оружие и цены барахолки. Данные обновляются автоматически.
-          {desktop ? ' Связь с игрой включена: позиция в рейде появится на карте после скриншота.' : ''}</p>
-        {heroRow && (
-          <div className="r3-hero-row">
+        <p className="r5-hero-lead">Квесты с трекером, карты, боссы и цены — для вас и друзей.</p>
+        <div className="r5-hero-actions">
+          {cta === 'login' && <button type="button" className="btn r5-cta" onClick={login}>Войти через Discord</button>}
+          {cta === 'overview' && <a className="btn r5-cta" href="#/overview">Открыть Обзор →</a>}
+          {cta === 'wait' && <span className="r5-cta r5-cta-wait" aria-hidden="true" />}
+          {!startOpen && <button type="button" className="linkbtn r5-start-link" onClick={openStart}>С чего начать?</button>}
+        </div>
+        {(chips || !decided) && (
+          <div className="r5-chips">
             {returning && (
-              <span className="r3-status">
-                <b>{getGameMode() === 'pve' ? 'PvE' : 'PvP'}</b> · выполнено {doneN} {plural(doneN, ['квест', 'квеста', 'квестов'])}
-                {' '}<a className="link" href="#/overview">Обзор →</a>
-              </span>
+              <a className="r5-chip" href="#/quests">
+                <b>{getGameMode() === 'pve' ? 'PvE' : 'PvP'}</b> · выполнено {doneN}
+                <span className="nav-sr"> {plural(doneN, ['квест', 'квеста', 'квестов'])}</span>
+              </a>
             )}
-            {!startOpen && <button className="linkbtn small" onClick={openStart}>С чего начать?</button>}
+            {term && (
+              <a className="r5-chip" href="#/terminal" title={termTitle} aria-label={termTitle}>
+                Терминал <b>{term.done}/{term.total}</b>
+              </a>
+            )}
+            {desktop && <span className="r5-chip r5-chip-info" title="Позиция в рейде появится на карте после скриншота">Связь с игрой</span>}
           </div>
         )}
       </div>
@@ -104,30 +119,29 @@ export default function Home() {
                 <span className="big-icon"><Icon name={s.icon} size={22} /></span>
                 <span className="section-body">
                   <span className="title">{s.title}</span>
-                  <span className="muted small">{s.text}</span>
-                  {s.href === '#/terminal' && term && <span className="small tm-home">До Терминала: {term.done} из {term.total}{term.next ? <>, дальше: {term.next.label}</> : ' — всё готово'}</span>}
+                  <span className="muted small r5-sec-text">{s.text}</span>
                 </span>
               </a>
             ))}
           </div>
         </div>
       ))}
-      {top.length > 0 && (
+      {/* Лента в конце страницы: под ней только подвал, а высота зарезервирована заглушками — кнопки разделов не сдвигаются */}
+      {(loading || top.length > 0) && (
         <div className="nav-group">
-          <h2>Дорогой лут сейчас <span className="muted small nav-group-sub">по цене за клетку рюкзака: что выгоднее всего нести из рейда</span></h2>
-          <div className="list nav-loot">
-            {top.map((i) => (
-              <button type="button" key={i.id} className="row card r3-loot" onClick={() => setOpen(i)}>
-                <span className="row-main">
-                  <Img src={i.iconLink} alt="" size={36} />
-                  <span className="grow title">{i.name}</span>
-                  <span className="r3-loot-price">
-                    <span className="price">{rub(i.perSlot)}</span>
-                    {i.slots > 1 && <span className="muted small">{rub(i.avg24hPrice)} · {i.slots} кл.</span>}
-                  </span>
-                </span>
-              </button>
-            ))}
+          <h2>Дорогой лут сейчас <span className="muted small nav-group-sub">цена за клетку рюкзака: что выгоднее нести из рейда</span></h2>
+          <div className="r5-loot" aria-busy={loading && !top.length}>
+            {top.length > 0
+              ? top.map((i) => (
+                <button type="button" key={i.id} className="card r5-loot-card" onClick={() => setOpen(i)}>
+                  <Img src={i.iconLink} alt="" size={48} letter={i.name} />
+                  <span className="r5-loot-name">{i.name}</span>
+                  <span className="price">{rub(i.perSlot)}</span>
+                  <span className="muted small">{i.slots > 1 ? `за клетку · ${i.slots} кл.` : 'за 1 клетку'}</span>
+                </button>
+              ))
+              : Array.from({ length: 6 }, (_, k) => <span key={k} className="skeleton r5-loot-card" />)}
+            {top.length > 0 && <a className="card r5-loot-card r5-loot-more" href="#/market">Вся барахолка →</a>}
           </div>
         </div>
       )}
@@ -142,9 +156,8 @@ function StartSteps({ onHide }: { onHide: () => void }) {
   const a = useAuth();
   const mode = getGameMode() === 'pve' ? 'PvE' : 'PvP';
   const signedIn = a.status === 'allowed';
-  const canSignIn = a.status === 'signedOut' || (a.status === 'error' && !a.userId);
   return (
-    <div className="card nav-start">
+    <div className="card nav-start r5-start">
       <div className="ov-head">
         <h2 className="nav-start-title">С чего начать</h2>
         <button className="linkbtn small" onClick={onHide}>Скрыть</button>
@@ -167,9 +180,8 @@ function StartSteps({ onHide }: { onHide: () => void }) {
             <><b>Не удалось проверить доступ.</b><span className="muted"> Проверьте интернет и обновите страницу. Пока отметки хранятся только на этом устройстве.</span></>
           ) : (
             <>
-              <b>Войдите через Discord</b> — отметки сохранятся в аккаунте, а друзья по команде увидят, какие квесты у вас уже сделаны.
+              <b>Войдите через Discord</b> (кнопка выше) — отметки сохранятся в аккаунте, а друзья по команде увидят, какие квесты у вас уже сделаны.
               <span className="muted"> Без входа всё работает, но отметки остаются только на этом устройстве.</span>
-              {canSignIn && <><br /><button className="btn small" onClick={login}>Войти через Discord</button></>}
             </>
           )}
         </li>
