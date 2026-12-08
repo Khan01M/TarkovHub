@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { GUIDES } from '../guides';
-import type { Guide } from '../guides';
+import type { Guide, Block } from '../guides';
 import { Search, norm, safeUrl } from '../ui';
 import RefEmpty from '../components/RefEmpty';
 import ResetFilters from '../components/ResetFilters';
@@ -31,17 +31,15 @@ export default function Guides() {
   useEffect(() => { if (id) window.scrollTo(0, 0); }, [id]);
   // Ушли из раздела прямо из гайда — сохранённая прокрутка списка больше не нужна
   useEffect(() => () => { takeScroll(SCROLL_ID); }, []);
+  // Гайды о сюжете переехали в раздел «Сюжет»
+  useEffect(() => { if (id === 'story' || id === 'story-branches') location.replace('#/story'); }, [id]);
   const g = GUIDES.find((x) => x.id === id);
   return g ? <GuideView g={g} /> : <GuideList />;
 }
 
-function GuideView({ g }: { g: Guide }) {
-  const more = sameTag(GUIDES, g, 3);
-  return (
-    <article className="guide">
-      <PageHeader route="guides" back={{ href: '#/guides', label: 'Все гайды' }} title={g.title}
-        meta={[<b className="accent">{g.tag}</b>, g.date ? `Обновлено: ${guideDate(g.date)}` : null]} />
-      {g.blocks.map((b, i) =>
+/** Блоки гайда — общий вид для гайдов и раздела «Сюжет» */
+export function GuideBlocks({ blocks }: { blocks: Block[] }) {
+  return <>{blocks.map((b, i) =>
         b.h ? <h3 key={i}>{b.h}</h3> :
         b.p ? <p key={i}>{b.p}</p> :
         b.list ? <ul key={i}>{b.list.map((l, j) => <li key={j}>{l}</li>)}</ul> :
@@ -70,7 +68,16 @@ function GuideView({ g }: { g: Guide }) {
           <ul key={i} className="guide-links">
             {b.links.map(([t, u], j) => safeUrl(u) ? <li key={j}><a className="link" href={safeUrl(u)} target="_blank" rel="noreferrer">{t} ↗</a></li> : null)}
           </ul>
-        ) : null)}
+        ) : null)}</>;
+}
+
+function GuideView({ g }: { g: Guide }) {
+  const more = sameTag(GUIDES, g, 3);
+  return (
+    <article className="guide">
+      <PageHeader route="guides" back={{ href: '#/guides', label: 'Все гайды' }} title={g.title}
+        meta={[<b className="accent">{g.tag}</b>, g.date ? `Обновлено: ${guideDate(g.date)}` : null]} />
+      <GuideBlocks blocks={g.blocks} />
       <nav className="r3-guide-foot" aria-label="Другие гайды">
         {more.length > 0 && (
           <>

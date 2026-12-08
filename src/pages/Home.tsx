@@ -21,6 +21,7 @@ const GROUPS: { title: string; text: string; items: Section[] }[] = [
       { href: '#/overview', title: 'Обзор', text: 'Текущие задания: на какую карту идти и что взять с собой', icon: 'overview' },
       { href: '#/quests', title: 'Квесты', text: 'Все задания торговцев. Здесь отмечаете выполненное', icon: 'quests' },
       { href: '#/hideout', title: 'Убежище', text: 'Что нужно для улучшений — какие предметы не продавать', icon: 'hideout' },
+      { href: '#/story', title: 'Сюжет', text: 'Все 10 глав: как начать, что делать, развилки и концовки', icon: 'story' },
       { href: '#/terminal', title: 'Терминал', text: 'Финал сюжета: пропуск, переход с Берега, готовность команды', icon: 'terminal' },
     ],
   },

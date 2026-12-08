@@ -11,6 +11,7 @@ const PATHS = {
   bosses: <><path d="M12 3.5a7.5 7.5 0 0 0-7.5 7.5c0 2.5 1.2 4.2 3 5.2v3.3h9v-3.3c1.8-1 3-2.7 3-5.2A7.5 7.5 0 0 0 12 3.5Z" /><circle cx="9" cy="11" r="1.6" /><circle cx="15" cy="11" r="1.6" /><path d="M10.5 19.5V17.5M13.5 19.5V17.5" /></>,
   terminal: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8.5 21h7M12 17v4" /><path d="m7 8.5 2.5 2-2.5 2" /><path d="M11.5 12.5H15" /></>,
   promo: <><path d="M4 7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7Z" /><path d="M14.5 6v2M14.5 11v2M14.5 16v2" /></>,
+  story: <><path d="M6 3.5h10.5A1.5 1.5 0 0 1 18 5v15.5H7.5A1.5 1.5 0 0 1 6 19V3.5Z" /><path d="M6 19a1.5 1.5 0 0 1 1.5-1.5H18" /><path d="M10 3.5V11l2-1.5 2 1.5V3.5" /></>,
   guides: <><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z" /><path d="M12 6.5v13" /></>,
   more: <><circle cx="5.5" cy="12" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="18.5" cy="12" r="1.5" fill="currentColor" /></>,
 };
