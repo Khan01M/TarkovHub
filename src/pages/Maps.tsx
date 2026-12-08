@@ -7,6 +7,7 @@ import { Img } from '../ui';
 import { rub } from '../api';
 import { desktop, parseScreenshotName, Pos } from '../position';
 import MapView, { hasMapImage, type MapMark } from '../components/MapView';
+import { loadLoot, LootPoint } from '../loot';
 import { loadTerminalTransits } from '../terminal';
 import { PinMark, QuestPin } from '../components/Pin';
 import { ObjIcon } from '../icons';
@@ -127,7 +128,42 @@ export default function Maps() {
   const [track, setTrack] = useState<Pos[]>([]);
   const [manual, setManual] = useState('');
   const [hint, setHint] = useState('');
-  const [show, setShow] = useState({ pmc: true, scav: true, shared: true, spawns: false, quests: true });
+  const [show, setShow] = useState({ pmc: true, scav: true, shared: true, spawns: false, quests: true, loot: false });
+  // Дорогой лут: точки возможного спавна (не текущий рейд). Порог цены и контейнеры
+  const [lootMin, setLootMin] = useState(() => { try { return Number(localStorage.getItem('lootMin')) || 300_000; } catch { return 300_000; } });
+  const setMin = (v: number) => { setLootMin(v); setSelLoot(null); try { localStorage.setItem('lootMin', String(v)); } catch { /* ignore */ } };
+  const [lootBoxes, setLootBoxes] = useState(false);
+  const [lootAll, setLootAll] = useState<Record<string, LootPoint[]> | null>(null);
+  const [lootErr, setLootErr] = useState('');
+  const [selLoot, setSelLoot] = useState<number | null>(null);
+  useEffect(() => {
+    if (!show.loot || lootAll) return;
+    let alive = true;
+    setLootErr('');
+    loadLoot().then((d) => { if (alive) setLootAll(d); }).catch((e) => { if (alive) setLootErr(String(e?.message || e)); });
+    return () => { alive = false; };
+  }, [show.loot, lootAll]);
+  useEffect(() => setSelLoot(null), [map?.id, lootBoxes]);
+  const loot = useMemo(() => {
+    if (!show.loot || !lootAll || !map) return [];
+    return (lootAll[map.normalizedName] || []).filter((p) => (p.kind === 'container' ? lootBoxes : p.value >= lootMin));
+  }, [show.loot, lootAll, map, lootMin, lootBoxes]);
+  const sl = selLoot != null ? loot[selLoot] : undefined;
+  const lootBox = sl ? (
+    <div className="map-sel loot-sel">
+      {sl.kind === 'container' ? (
+        <><b>{sl.label}</b> <span className="muted small">· контейнер, в котором часто бывает ценное</span></>
+      ) : (
+        <>
+          <div><b>Здесь может появиться</b> <span className="muted small">· вариантов: {sl.variants}, показаны самые дорогие</span></div>
+          <ul className="loot-items">
+            {sl.items.map((it) => <li key={it.id}>{it.icon && <img src={it.icon} alt="" width={28} height={28} loading="lazy" />}<span className="grow">{it.name}</span><b>{rub(it.price)}</b></li>)}
+          </ul>
+        </>
+      )}
+      <button className="linkbtn small" onClick={() => setSelLoot(null)}>Закрыть</button>
+    </div>
+  ) : null;
 
   const pick = (n: string) => { setSel(n); try { localStorage.setItem('map', n); } catch { /* ignore */ } setTrack([]); };
 
@@ -175,11 +211,32 @@ export default function Maps() {
                   title="Точки заданий: что найти, отметить или заложить" onClick={() => setShow((s) => ({ ...s, quests: !s.quests }))}>
                   <i className="q-pin" />Квесты <b>{mapQuests.length}</b>
                 </button>
+                {hasMapImage(map.normalizedName) && (
+                  <button type="button" className={show.loot ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show.loot}
+                    title="Где может появиться дорогой лут (по данным tarkov.dev). Это не текущий рейд" onClick={() => setShow((s) => ({ ...s, loot: !s.loot }))}>
+                    <i className="loot-key" />Дорогой лут{show.loot && lootAll ? <b>{loot.length}</b> : null}
+                  </button>
+                )}
                 {(desktop || track.length > 0) && <span className="r3-layer-static small" title="Последняя отмеченная позиция"><i className="me" /> Вы</span>}
                 {marks.length > 0 && <a className="r3-layer-static small link" href="#/terminal" title="Зона, откуда можно перейти на карту «Терминал»"><i className="tm-mark" /> Терминал</a>}
               </div>
+              {show.loot && hasMapImage(map.normalizedName) && (
+                <div className="loot-ctl small" role="group" aria-label="Дорогой лут">
+                  <span className="muted">Дороже:</span>
+                  {[100_000, 300_000, 1_000_000].map((v) => (
+                    <button key={v} type="button" className={lootMin === v ? 'chip on' : 'chip'} aria-pressed={lootMin === v} onClick={() => setMin(v)}>{v >= 1e6 ? '1 млн' : v / 1000 + ' тыс.'}</button>
+                  ))}
+                  <button type="button" className={lootBoxes ? 'chip on' : 'chip'} aria-pressed={lootBoxes} onClick={() => setLootBoxes(!lootBoxes)} title="Сейфы, оружейные ящики, ящики техснабжения, медукладки, системные блоки">
+                    <i className="loot-key box" />Сейфы и ящики
+                  </button>
+                  {!lootAll && !lootErr && <span className="muted"><span className="spinner" /> Загружаю точки…</span>}
+                  {lootErr && <span className="bad">Не удалось загрузить: {lootErr}</span>}
+                  <span className="muted loot-note">Где лут <b>может</b> появиться по данным tarkov.dev — не то, что лежит в вашем рейде. Высоту (этажи) точки не учитывают.</span>
+                </div>
+              )}
               {hasMapImage(map.normalizedName)
-                ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} below={selBox} onFsChange={setMapFs} />
+                ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} below={<>{selBox}{lootBox}</>} onFsChange={setMapFs}
+                    loot={loot} selLoot={selLoot} onLoot={setSelLoot} />
                 : <>
                     <MapCanvas map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} />
                     {selBox}

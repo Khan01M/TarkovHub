@@ -19,7 +19,8 @@ const SCROLL_ID = 'guides';
 
 // Текст для поиска: только то, что видит читатель (без имён полей и адресов ссылок)
 const searchText = (g: Guide) => norm([g.title, g.summary, ...g.blocks.flatMap((b) =>
-  [b.h, b.p, b.tip, b.warn, ...(b.list || []), ...(b.links || []).map(([t]) => t)])].filter(Boolean).join(' '));
+  [b.h, b.p, b.tip, b.warn, ...(b.list || []), ...(b.links || []).map(([t]) => t),
+    b.choice?.q, ...(b.choice?.options || []).flatMap((o) => [o.a, o.to, o.note]), b.spoiler?.title, ...(b.spoiler?.list || [])])].filter(Boolean).join(' '));
 const SEARCH = new Map(GUIDES.map((g) => [g.id, searchText(g)]));
 
 export default function Guides() {
@@ -46,6 +47,25 @@ function GuideView({ g }: { g: Guide }) {
         b.list ? <ul key={i}>{b.list.map((l, j) => <li key={j}>{l}</li>)}</ul> :
         b.tip ? <div key={i} className="tip">💡 {b.tip}</div> :
         b.warn ? <div key={i} className="tip warn">⚠️ {b.warn}</div> :
+        b.choice ? (
+          <div key={i} className="g-choice">
+            <div className="g-choice-q">{b.choice.q}</div>
+            <div className="g-choice-opts">
+              {b.choice.options.map((o, j) => (
+                <div key={j} className="g-choice-opt">
+                  <div><b>{o.a}</b> <span className="g-choice-to">→ {o.to}</span></div>
+                  {o.note && <div className="muted small">{o.note}</div>}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) :
+        b.spoiler ? (
+          <details key={i} className="g-spoiler">
+            <summary>{b.spoiler.title}</summary>
+            <ul>{b.spoiler.list.map((l, j) => <li key={j}>{l}</li>)}</ul>
+          </details>
+        ) :
         b.links ? (
           <ul key={i} className="guide-links">
             {b.links.map(([t, u], j) => safeUrl(u) ? <li key={j}><a className="link" href={safeUrl(u)} target="_blank" rel="noreferrer">{t} ↗</a></li> : null)}

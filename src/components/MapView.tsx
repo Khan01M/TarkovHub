@@ -4,6 +4,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Pos } from '../position';
 import { PinMark, QuestPin } from './Pin';
+import type { LootPoint } from '../loot';
+import { lootTier } from '../loot';
 import { useModalHistory } from '../modalHistory';
 
 type MapImage = {
@@ -127,7 +129,7 @@ function FsClose({ onClose }: { onClose: () => void }) {
 /** Особая точка на карте (например, переход на Терминал): ромб с подписью и, если есть, контур зоны */
 export type MapMark = { x: number; z: number; label: string; outline?: [number, number][] };
 
-export default function MapView({ map, track, show, quests = [], selected, onSelect, focus, marks = [], below, onFsChange }: {
+export default function MapView({ map, track, show, quests = [], selected, onSelect, focus, marks = [], below, onFsChange, loot = [], selLoot = null, onLoot }: {
   map: any; track: Pos[]; show: Record<string, boolean>; quests?: QuestPin[];
   selected?: string | null; onSelect?: (id: string | null) => void; focus?: { n: number; pts: [number, number][] } | null;
   marks?: MapMark[];
@@ -135,6 +137,8 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
   below?: ReactNode;
   /** Вход в полноэкранный режим и выход из него (странице — чтобы не прокручивать себя под картой) */
   onFsChange?: (fs: boolean) => void;
+  /** Точки возможного дорогого лута; selLoot — индекс выбранной */
+  loot?: LootPoint[]; selLoot?: number | null; onLoot?: (i: number | null) => void;
 }) {
   const cfg = IMAGES[ALIAS[map.normalizedName] || map.normalizedName];
   const [floor, setFloor] = useState('');
@@ -249,6 +253,15 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
         onClick={() => { if (!dragged.current && selected) onSelect?.(null); }}>
         <rect x={rect.x - rect.w} y={rect.y - rect.h} width={rect.w * 3} height={rect.h * 3} className="map-sea" />
         {url && <image href={url} x={rect.x} y={rect.y} width={rect.w} height={rect.h} preserveAspectRatio="none" />}
+        {loot.map((p, i) => {
+          const [x, y] = project(p.x, p.z);
+          const on = selLoot === i;
+          const r = (on ? 7 : 4.5) * u;
+          const pick = (e: { stopPropagation(): void }) => { e.stopPropagation(); if (!dragged.current) onLoot?.(on ? null : i); };
+          return p.kind === 'container'
+            ? <rect key={'l' + i} x={x - r} y={y - r} width={r * 2} height={r * 2} rx={1.5 * u} className={'loot-box' + (on ? ' on' : '')} strokeWidth={1.5 * u} onClick={pick}><title>{p.label}</title></rect>
+            : <circle key={'l' + i} cx={x} cy={y} r={r} className={'loot-pt ' + lootTier(p.value) + (on ? ' on' : '')} strokeWidth={1.5 * u} onClick={pick}><title>{p.items[0]?.name}</title></circle>;
+        })}
         {spawns.map((s: any, i: number) => { const [x, y] = project(s.position.x, s.position.z); return <circle key={'s' + i} cx={x} cy={y} r={3 * u} fill="#bbb" opacity={0.75} />; })}
         {extracts.map((e: any, i: number) => {
           const [x, y] = project(e.position.x, e.position.z);
