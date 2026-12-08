@@ -846,3 +846,26 @@ a.section-card:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .loot-sel .loot-items { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; }
 .loot-sel .loot-items li { display: flex; align-items: center; gap: 8px; }
 .loot-sel .loot-items img { border-radius: 4px; background: var(--sunken); }
+
+/* Раздел «Сюжет» */
+.st-sum { display: flex; flex-direction: column; gap: 8px; }
+.st-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.st-bar > span { display: block; height: 100%; background: var(--ok); transition: width .2s; }
+.st-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 18px; }
+.st-ch { padding: 0; }
+.st-ch.cur { border-color: var(--accent); }
+.st-head { display: flex; align-items: stretch; }
+.st-check { display: flex; align-items: center; padding: 0 4px 0 12px; cursor: pointer; }
+.st-check input { width: 22px; height: 22px; accent-color: var(--ok); }
+.st-title { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 12px 12px 12px 6px; cursor: pointer; min-height: 48px; }
+.st-num { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
+.st-ch.done .st-num { background: var(--ok); color: #fff; border-color: var(--ok); }
+.st-ch.done b { color: var(--muted); }
+.st-title > span:nth-child(2) { flex: 1; }
+.st-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.st-arrow { color: var(--muted); }
+.st-body { padding: 0 14px 12px 50px; }
+.st-body ol { margin: 6px 0 10px; padding-left: 20px; }
+.st-body li { margin: 3px 0; }
+.st-endings { margin-bottom: 8px; }
+@media (max-width: 560px) { .st-body { padding-left: 14px; } }
