@@ -14,6 +14,7 @@ import Terminal from './pages/Terminal';
 import Story from './pages/Story';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastHost, toast, clearToast, hasUndoToast } from './components/Toast';
+import LogWatchApplier from './components/LogWatchApplier';
 import { useAuth, signIn, signOut } from './auth';
 import { useSaveState } from './progress';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
@@ -81,6 +82,8 @@ export default function App() {
         </div>
       </header>
       <ToastHost />
+      {/* Слежение за папкой Logs: новые события применяются, пока открыт сайт, на любой странице */}
+      <LogWatchApplier siteMode={mode} />
       <main className="content" key={current.id + mode}>
         <ErrorBoundary key={current.id + mode}>
           <Page />

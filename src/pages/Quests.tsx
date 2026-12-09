@@ -5,6 +5,7 @@ import { useProgress, useTeam, Teammate, readLegacy, archiveLegacy, addLocal, re
 import { signIn } from '../auth';
 import { forFaction, playerLevel, playerLL, availabilityFor, storedLevel, levelChanges, llChanges } from '../questAvail';
 import { parseLogs, marksFromLogs, LogResult, saveRaids } from '../logimport';
+import { closeReview, disconnectWatch, logChanges, pauseWatch, pickFolder, resumeWatch, useLogWatch, watchSupported } from '../logwatch';
 import { isTaken, parsePicked, takenByAll, togglePicked } from '../together';
 import { holdId, NO_HELD, syncHeld } from '../questsView';
 import { desktop } from '../position';
@@ -428,13 +429,18 @@ export default function Quests() {
 
 type Progress = ReturnType<typeof useProgress>;
 
-/** Импорт выполненных квестов из папки Logs игры */
+/** Импорт выполненных квестов из папки Logs игры. В Chrome/Edge на ПК — слежение за папкой (logwatch.ts),
+ *  иначе — разовый выбор папки через <input webkitdirectory>. */
 function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[]; mode: GameMode }) {
-  const [res, setRes] = useState<LogResult[] | null>(null);
-  const [busy, setBusy] = useState(false);
+  const w = useLogWatch();
+  const watch = w.status !== 'unsupported' && watchSupported();
+  const [localRes, setLocalRes] = useState<LogResult[] | null>(null);
+  const [localBusy, setLocalBusy] = useState(false);
+  const res = watch ? w.review : localRes;
+  const busy = watch ? w.busy || localBusy : localBusy;
+  const setBusy = setLocalBusy;
   const [msg, setMsg] = useState<string | null>(null);
   const names = useMemo(() => Object.fromEntries(tasks.map((t) => [t.id, t.name])), [tasks]);
-  const { auth, source } = progress;
   const date = (s: number) => new Date(s * 1000).toLocaleDateString('ru-RU');
   // Блок открыт только на ПК и пока на этом устройстве импорта ещё не было; на телефоне свёрнут.
   // Решаем один раз — не схлопывается под пальцем.
@@ -449,24 +455,22 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
-    setBusy(true); setMsg(null); setRes(null);
+    setBusy(true); setMsg(null); setLocalRes(null);
     try {
       const r = await parseLogs(files);
       if (!r.length) setMsg('В выбранной папке не нашлось сообщений о квестах. Выберите саму папку Logs в папке Escape from Tarkov (пути — в «Где папка Logs» ниже кнопки).');
-      setRes(r);
+      setLocalRes(r);
     } catch (err: any) { setMsg('Не удалось прочитать логи: ' + (err?.message || err)); } finally { setBusy(false); }
   };
+  const choose = () => { setMsg(null); pickFolder(); };
+  const closeRes = (m: GameMode) => (watch ? closeReview(m) : setLocalRes(null));
 
   // Применяем всё, что есть в логах, к текущему режиму: выполненные (+ предыдущие по цепочкам),
   // взятые сейчас («a:»), проваленные («f:»), а историю рейдов — на это устройство
   const apply = async (r: LogResult, ids: string[]) => {
     setBusy(true); setMsg(null);
     try {
-      const ch: Record<string, boolean> = {};
-      for (const id of ids) ch[id] = true;
-      for (const id of r.finished) { ch['a:' + id] = false; ch['f:' + id] = false; }
-      for (const id of r.started) if (names[id] && !ch[id]) { ch['a:' + id] = true; ch['f:' + id] = false; }
-      for (const id of r.failed) if (names[id]) { ch['f:' + id] = true; ch['a:' + id] = false; }
+      const ch = logChanges(r, ids, (id) => !!names[id]);
       // История рейдов — только на это устройство, от связи не зависит
       const raids = r.raids.length ? saveRaids(r.mode, r.raids) : 0;
       // В аккаунте — пакетная запись; «Готово» пишем только после ответа сервера
@@ -474,12 +478,118 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
       try { localStorage.setItem('logImported', '1'); } catch { /* ignore */ }
       setMsg(`${notAccepted ? 'Сохранено не всё' : 'Готово'} (${r.mode === 'pve' ? 'PvE' : 'PvP'}): выполнено ${ids.length}, взято ${r.started.filter((id) => names[id]).length}, провалено ${r.failed.filter((id) => names[id]).length}` +
         (raids ? `, рейдов в истории: ${raids} (см. Обзор)` : '') + '.' +
-        (notAccepted ? ` Сервер не принял отметок: ${notAccepted} — подробности в панели прогресса.` : ''));
-      setRes(null);
+        (notAccepted ? ` Сервер не принял отметок: ${notAccepted} — подробности в панели прогресса.` : '') +
+        (watch ? ' Дальше новые квесты из логов отметятся сами, пока сайт открыт.' : ''));
+      closeRes(r.mode);
     } catch (err: any) {
       setMsg('Не удалось сохранить в аккаунт: ' + (err?.message || err) + '. Отметки остались на экране и на этом устройстве — нажмите «Повторить» в панели прогресса, когда появится связь.');
     } finally { setBusy(false); }
   };
+
+  const help = (
+    <details className="pg-logs-help">
+      <summary>Где папка Logs и что импортируется</summary>
+      <div className="small">
+        <div>Нажмите кнопку и выберите папку <b>Logs</b> целиком:</div>
+        <ul className="pg-paths">
+          <li>лаунчер BSG: <code>…\Battlestate Games\Escape from Tarkov\Logs</code></li>
+          <li>Steam: <code>…\steamapps\common\Escape from Tarkov\build\Logs</code></li>
+        </ul>
+        <div><b>Импортируется:</b> выполненные квесты (и предыдущие по цепочкам), взятые и проваленные, история рейдов. Сначала покажем список — сохранится только после «Применить».</div>
+        {watch && <div><b>Слежение:</b> пока сайт открыт и вкладка видна, примерно раз в минуту смотрим, не появилось ли в логах нового, и сразу отмечаем — с кнопкой «Отменить». Браузер помнит папку; после его перезапуска нажмите «Продолжить следить».</div>}
+        <div><b>Не импортируется:</b> уровень ЧВК, лояльность, убежище и главы сюжета — игра не пишет их в логи. Уровень задайте ниже, убежище — на вкладке <a className="link" href="#/hideout">«Убежище»</a>, главы — в «Где я сейчас» на вкладке <a className="link" href="#/terminal">«Терминал»</a>.</div>
+        <div className="muted">В логах только то, что было за их даты, — более ранние квесты отметьте вручную.</div>
+      </div>
+    </details>
+  );
+
+  const review = res?.map((r) => {
+    const m = marksFromLogs(r, tasks);
+    const fresh = [...m.fromLog, ...m.inferred].filter((id) => !(r.mode === mode && progress.done[id]));
+    return (
+      <div key={r.mode} className="alert info">
+        <b>{r.mode === 'pve' ? 'PvE' : 'PvP'}</b>: логи с {date(r.from)} по {date(r.to)}, игровых сессий: {r.sessions}.
+        Выполнено по логам: <b>{m.fromLog.length}</b>, взято сейчас: {r.started.filter((id) => names[id]).length}{r.failed.length > 0 && <>, провалено: {r.failed.filter((id) => names[id]).length}</>}, рейдов: {r.raids.length}
+        {m.inferred.length > 0 && <>, предыдущих квестов по цепочкам: <b>{m.inferred.length}</b></>}.
+        {m.unknown > 0 && <span className="muted"> Ивентовых и сюжетных сообщений без квеста в справочнике: {m.unknown}.</span>}
+        <details>
+          <summary>Что будет отмечено ({fresh.length})</summary>
+          <ul className="plain small">
+            {m.fromLog.map((id) => <li key={id}>✓ {names[id]}</li>)}
+            {m.inferred.map((id) => <li key={id} className="muted">↳ {names[id]} (нужен для следующих)</li>)}
+          </ul>
+          {r.started.length > 0 && <div className="small muted">Взяты, но не выполнены: {r.started.map((id) => names[id]).filter(Boolean).join(', ')}</div>}
+        </details>
+        <div className="muted small">Будет обновлено: выполненные квесты (с предыдущими по цепочкам), взятые и проваленные квесты, история рейдов. В логах есть только то, что было за эти даты — более ранние квесты отметьте вручную. Уровень ЧВК, лояльность и убежище игра в логи не пишет — их задайте сами.</div>
+        <div>
+          {r.mode !== mode ? (
+            <span className="small"><b>Переключите режим на {r.mode === 'pve' ? 'PvE' : 'PvP'}</b> вверху страницы и {watch ? 'примените там — итог останется здесь.' : 'выберите папку ещё раз.'}</span>
+          ) : (
+            <button className="btn small" disabled={busy || !progress.canEdit} onClick={() => apply(r, fresh)}>Применить к {r.mode === 'pve' ? 'PvE' : 'PvP'}</button>
+          )}
+          <button className="btn ghost small" disabled={busy} onClick={() => closeRes(r.mode)}>Отмена</button>
+        </div>
+      </div>
+    );
+  });
+
+  if (watch) {
+    const time = w.checkedAt ? new Date(w.checkedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
+    const folder = w.folder ? <> «{w.folder}»</> : null;
+    const on = w.status === 'watching' || w.status === 'paused';
+    return (
+      <div className="log-import lw" role="group" aria-label="Импорт из логов игры">
+        {w.status === 'init' && <div className="lw-row"><span className="lw-text muted">Логи: проверяю папку…</span></div>}
+        {w.status === 'off' && (
+          <div className="lw-row">
+            <button className="btn lw-btn" onClick={choose}>Следить за папкой Logs</button>
+            <span className="lw-text muted">Укажите папку игры один раз — дальше сайт сам отметит квесты по логам, пока открыт. Файлы никуда не отправляются.</span>
+          </div>
+        )}
+        {on && (
+          <div className="lw-row">
+            <span className={`lw-dot${w.status === 'paused' ? ' paused' : ''}`} aria-hidden />
+            <span className="lw-text">
+              Логи: {w.status === 'paused' ? 'пауза' : busy ? 'читаю…' : 'слежу за папкой'}{folder}
+              {time && <span className="muted"> · проверено {time}</span>}
+            </span>
+            <span className="lw-acts">
+              {w.status === 'paused'
+                ? <button className="btn ghost lw-btn" onClick={() => resumeWatch()}>Продолжить</button>
+                : <button className="btn ghost lw-btn" onClick={pauseWatch}>Пауза</button>}
+              <button className="btn ghost lw-btn" disabled={busy} onClick={choose}>Сменить папку</button>
+              <button className="btn ghost lw-btn" onClick={() => disconnectWatch()}>Отключить</button>
+            </span>
+          </div>
+        )}
+        {w.status === 'prompt' && (
+          <div className="lw-row">
+            <span className="lw-dot paused" aria-hidden />
+            <span className="lw-text">Логи: браузер просит снова разрешить чтение папки{folder}.</span>
+            <span className="lw-acts">
+              <button className="btn lw-btn" onClick={() => resumeWatch()}>Продолжить следить</button>
+              <button className="btn ghost lw-btn" onClick={() => disconnectWatch()}>Отключить</button>
+            </span>
+          </div>
+        )}
+        {w.status === 'lost' && (
+          <div className="lw-row">
+            <span className="lw-dot off" aria-hidden />
+            <span className="lw-text">Логи: нет доступа к папке{folder} — выберите её заново.</span>
+            <span className="lw-acts">
+              <button className="btn lw-btn" onClick={choose}>Выбрать папку</button>
+              <button className="btn ghost lw-btn" onClick={() => disconnectWatch()}>Отключить</button>
+            </span>
+          </div>
+        )}
+        {w.error && <div className="alert">{w.error}</div>}
+        {w.empty && <div className="alert info">В выбранной папке пока нет логов с квестами или рейдами. Если это не папка Logs игры — нажмите «Сменить папку» (пути — в «Где папка Logs»). Если папка верная — новое подхвачу, когда сыграете.</div>}
+        {(w.status === 'off' || w.status === 'lost') && help}
+        {msg && <div className="alert info">{msg}</div>}
+        {review}
+      </div>
+    );
+  }
 
   return (
     <details className="log-import" open={startOpen || undefined}>
@@ -489,49 +599,10 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
         <input type="file" multiple hidden disabled={busy} onChange={pick} {...({ webkitdirectory: '', directory: '' } as any)} />
       </label>
       <span className="muted small"> Отметит выполненные квесты по логам игры. Логи лежат на компьютере с игрой, файлы никуда не отправляются.</span>
-      <details className="pg-logs-help">
-        <summary>Где папка Logs и что импортируется</summary>
-        <div className="small">
-          <div>Нажмите кнопку и выберите папку <b>Logs</b> целиком:</div>
-          <ul className="pg-paths">
-            <li>лаунчер BSG: <code>…\Battlestate Games\Escape from Tarkov\Logs</code></li>
-            <li>Steam: <code>…\steamapps\common\Escape from Tarkov\build\Logs</code></li>
-          </ul>
-          <div><b>Импортируется:</b> выполненные квесты (и предыдущие по цепочкам), взятые и проваленные, история рейдов. Сначала покажем список — сохранится только после «Применить».</div>
-          <div><b>Не импортируется:</b> уровень ЧВК, лояльность, убежище и главы сюжета — игра не пишет их в логи. Уровень задайте ниже, убежище — на вкладке <a className="link" href="#/hideout">«Убежище»</a>, главы — в «Где я сейчас» на вкладке <a className="link" href="#/terminal">«Терминал»</a>.</div>
-          <div className="muted">В логах только то, что было за их даты, — более ранние квесты отметьте вручную.</div>
-        </div>
-      </details>
+      {w.status === 'unsupported' && <div className="muted lw-hint">Автослежение работает в Chrome и Edge на ПК.</div>}
+      {help}
       {msg && <div className="alert info">{msg}</div>}
-      {res?.map((r) => {
-        const m = marksFromLogs(r, tasks);
-        const fresh = [...m.fromLog, ...m.inferred].filter((id) => !(r.mode === mode && progress.done[id]));
-        return (
-          <div key={r.mode} className="alert info">
-            <b>{r.mode === 'pve' ? 'PvE' : 'PvP'}</b>: логи с {date(r.from)} по {date(r.to)}, игровых сессий: {r.sessions}.
-            Выполнено по логам: <b>{m.fromLog.length}</b>, взято сейчас: {r.started.filter((id) => names[id]).length}{r.failed.length > 0 && <>, провалено: {r.failed.filter((id) => names[id]).length}</>}, рейдов: {r.raids.length}
-            {m.inferred.length > 0 && <>, предыдущих квестов по цепочкам: <b>{m.inferred.length}</b></>}.
-            {m.unknown > 0 && <span className="muted"> Ивентовых и сюжетных сообщений без квеста в справочнике: {m.unknown}.</span>}
-            <details>
-              <summary>Что будет отмечено ({fresh.length})</summary>
-              <ul className="plain small">
-                {m.fromLog.map((id) => <li key={id}>✓ {names[id]}</li>)}
-                {m.inferred.map((id) => <li key={id} className="muted">↳ {names[id]} (нужен для следующих)</li>)}
-              </ul>
-              {r.started.length > 0 && <div className="small muted">Взяты, но не выполнены: {r.started.map((id) => names[id]).filter(Boolean).join(', ')}</div>}
-            </details>
-            <div className="muted small">Будет обновлено: выполненные квесты (с предыдущими по цепочкам), взятые и проваленные квесты, история рейдов. В логах есть только то, что было за эти даты — более ранние квесты отметьте вручную. Уровень ЧВК, лояльность и убежище игра в логи не пишет — их задайте сами.</div>
-            <div>
-              {r.mode !== mode ? (
-                <span className="small"><b>Переключите режим на {r.mode === 'pve' ? 'PvE' : 'PvP'}</b> вверху страницы и выберите папку ещё раз.</span>
-              ) : (
-                <button className="btn small" disabled={busy || !progress.canEdit} onClick={() => apply(r, fresh)}>Применить к {r.mode === 'pve' ? 'PvE' : 'PvP'}</button>
-              )}
-              <button className="btn ghost small" disabled={busy} onClick={() => setRes(null)}>Отмена</button>
-            </div>
-          </div>
-        );
-      })}
+      {review}
     </details>
   );
 }

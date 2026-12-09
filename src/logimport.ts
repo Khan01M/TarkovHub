@@ -4,7 +4,8 @@
 import type { GameMode, Task } from './api';
 
 export type Raid = { id: string; t: number; map: string };
-export type LogResult = { mode: GameMode; finished: string[]; started: string[]; failed: string[]; raids: Raid[]; sessions: number; from: number; to: number };
+/** at — время (dt, сек) последнего события по каждому квесту из finished/started/failed */
+export type LogResult = { mode: GameMode; finished: string[]; started: string[]; failed: string[]; raids: Raid[]; sessions: number; from: number; to: number; at?: Record<string, number> };
 
 // Начало рейда в application-логе: время строки, локация и короткий id рейда
 const RAID = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\.\d+\|[^\n]*TRACE-NetworkGameCreate profileStatus:[^\n]*?Location: ([\w-]+)[^\n]*?shortId: (\w+)/gm;
@@ -38,13 +39,14 @@ export function saveRaids(mode: GameMode, add: Raid[]) {
 
 const EVENT = /"type":\s*(1[0-2]),\s*"dt":\s*(\d+),[\s\S]*?"templateId":\s*"([0-9a-f]{24}) /g;
 
-export async function parseLogs(files: File[]): Promise<LogResult[]> {
+/** pathOf — путь файла относительно выбранной папки (у File из File System Access API нет webkitRelativePath) */
+export async function parseLogs(files: File[], pathOf?: (f: File) => string): Promise<LogResult[]> {
   // Файлы одной игровой сессии лежат в одной папке log_<дата>_<версия>
   const byDir: Record<string, File[]> = {};
   for (const f of files) {
     const name = f.name.toLowerCase();
     if (!name.includes('push-notifications') && !name.includes('application')) continue;
-    const path = (f as any).webkitRelativePath || f.name;
+    const path = pathOf?.(f) || (f as any).webkitRelativePath || f.name;
     const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : name.replace(/ (application|push-notifications).*$/, '');
     (byDir[dir] ||= []).push(f);
   }
@@ -78,9 +80,10 @@ export async function parseLogs(files: File[]): Promise<LogResult[]> {
     if (!list.length && !rs.length) continue;
     const times = [...list.map((e) => e.dt), ...rs.map((r) => Math.floor(r.t / 1000))];
     const last: Record<string, number> = {};
-    for (const e of list) last[e.id] = e.type;
+    const at: Record<string, number> = {};
+    for (const e of list) { last[e.id] = e.type; at[e.id] = e.dt; }
     const pick = (t: number) => Object.keys(last).filter((id) => last[id] === t);
-    out.push({ mode, finished: pick(12), started: pick(10), failed: pick(11), raids: rs, sessions: sessions[mode], from: Math.min(...times), to: Math.max(...times) });
+    out.push({ mode, finished: pick(12), started: pick(10), failed: pick(11), raids: rs, sessions: sessions[mode], from: Math.min(...times), to: Math.max(...times), at });
   }
   return out;
 }
