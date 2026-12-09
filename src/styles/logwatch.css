@@ -1,0 +1,21 @@
+/* «Квесты»: слежение за папкой Logs (logwatch.ts) — строка состояния и кнопки */
+.lw { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius, 10px); }
+.lw-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.lw-text { flex: 1 1 240px; min-width: 0; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+.lw-text.muted, .lw-text .muted { color: var(--dim-text); }
+.lw-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Касание не меньше 40 px, шрифт не меньше 12 px */
+.lw-btn { min-height: 40px; padding: 8px 14px; margin: 0; font-size: 13px; }
+.lw-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--st-done); box-shadow: 0 0 0 3px var(--st-done-bg); }
+.lw-dot.paused { background: var(--st-warn); box-shadow: 0 0 0 3px var(--st-warn-bg); }
+.lw-dot.off { background: var(--st-bad); box-shadow: 0 0 0 3px var(--st-bad-bg); }
+.lw > .alert, .lw > .pg-logs-help { margin: 0; }
+.lw-hint { font-size: 12px; margin-top: 6px; color: var(--dim-text); }
+@media (max-width: 520px) {
+  .lw-acts { width: 100%; }
+  .lw-acts .lw-btn { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lw-dot:not(.paused):not(.off) { animation: lw-pulse 2.4s ease-in-out infinite; }
+}
+@keyframes lw-pulse { 50% { box-shadow: 0 0 0 5px var(--st-done-bg); } }

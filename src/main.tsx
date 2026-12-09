@@ -15,6 +15,7 @@ import './styles/r4-lists.css';
 import './styles/r5-home.css';
 import './styles/r5-a11y.css';
 import './styles/r5-pages.css';
+import './styles/logwatch.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

@@ -395,6 +395,11 @@ export function queueSnapshot(mode: GameMode, userId: string) {
   return { pending: { ...q.pending }, error: q.error, running: q.running, tried: new Set(q.tried), rejected: new Set(q.rejected), rejectError: q.rejectError };
 }
 
+// Экземпляры useProgress одного режима и входа видят правки друг друга (страница и фоновое
+// применение логов в App): иначе отстающий экземпляр без входа перезаписал бы чужие отметки целиком.
+type Peer = { mode: GameMode; account: string | null; sync: (prev: MarkDiff) => void };
+const peers = new Set<Peer>();
+
 export function useProgress(mode: GameMode) {
   const auth = useAuth();
   const account = auth.status === 'allowed' && auth.userId ? auth.userId : null;
@@ -471,11 +476,29 @@ export function useProgress(mode: GameMode) {
   const accountRef = useRef(account);
   accountRef.current = account;
 
+  const self = useRef<Peer | null>(null);
+  useEffect(() => {
+    const p: Peer = {
+      mode, account,
+      sync: (prev) => {
+        const m = { ...doneRef.current };
+        for (const [id, was] of prev) { if (was) delete m[id]; else m[id] = true; }
+        apply(m);
+      },
+    };
+    self.current = p;
+    peers.add(p);
+    return () => { peers.delete(p); if (self.current === p) self.current = null; };
+  }, [mode, account]);
+
   /** Записать изменения как есть (без побочных отметок); см. commitMarks */
   const commit = useCallback((all: Changes, undoOf?: Set<string>) => {
     if (!canEditRef.current) return { saved: quietReject('прогресс из аккаунта не загружен — отметки пока нельзя менять'), prev: [] as MarkDiff, queued: new Set<string>() };
     const r = commitMarks(mode, account, doneRef.current, all, undoOf);
-    if (r.prev.length) apply(r.next);
+    if (r.prev.length) {
+      apply(r.next);
+      for (const p of peers) if (p !== self.current && p.mode === mode && p.account === account) p.sync(r.prev);
+    }
     return r;
   }, [mode, account]);
 
