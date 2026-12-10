@@ -12,6 +12,7 @@ import type { Item } from '../api';
 import { plural } from '../components/PageHeader';
 import { doneQuestCount, topLootPerSlot } from '../viewState';
 import { heroCta } from '../homeHero';
+import StoryNow from '../components/StoryNow';
 import HeroRadar from '../components/HeroRadar';
 import { useCountUp } from '../components/useCountUp';
 
@@ -113,6 +114,7 @@ export default function Home() {
           </div>
         )}
       </div>
+      <StoryNow where="home" />
       {startOpen && <StartSteps onHide={closeStart} />}
       {GROUPS.map((g) => (
         <div key={g.title} className="nav-group">

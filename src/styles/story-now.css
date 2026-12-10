@@ -1,0 +1,9 @@
+/* Карточка «Сюжет сейчас» (components/StoryNow.tsx) — Главная и «Обзор». Остальное — общие card/btn/chip/badge. */
+.sn { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; border-left: 3px solid var(--accent); }
+.sn-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.sn-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
+.sn-title { font-size: 15px; }
+.sn-next { line-height: 1.4; }
+.sn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.sn-more { text-decoration: none; }
+.sn-done { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px; border-left-color: var(--st-done, var(--accent)); }

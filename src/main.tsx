@@ -24,6 +24,7 @@ import './styles/r5-a11y.css';
 import './styles/r5-pages.css';
 import './styles/logwatch.css';
 import './styles/friends-done.css';
+import './styles/story-now.css';
 // Круг 6, «полевой планшет»: вид и движение — последними, поверх всего
 import './styles/r6-look.css';
 import './styles/r6-motion.css';
