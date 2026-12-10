@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Tarkov Hub — знак «Компас»</title>
+  <rect width="64" height="64" rx="13" fill="#1a1d15"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="11.5" fill="none" stroke="#2e3324" stroke-width="1.5"/>
+  <circle cx="32" cy="37" r="16" fill="none" stroke="#c4b86a" stroke-width="4"/>
+  <path d="M21.5 37h5M37.5 37h5M32 48.5v-5" stroke="#c4b86a" stroke-width="3"/>
+  <path d="M32 4l12 16l-12-4.5l-12 4.5z" fill="#e0b45a"/>
+  <circle cx="32" cy="37" r="4" fill="#d9573b"/>
+</svg>
