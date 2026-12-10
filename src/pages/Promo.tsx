@@ -200,11 +200,11 @@ export default function Promo() {
   };
 
   return (
-    <section className="ref-page">
+    <section className="ref-page r6s-promo">
       <PageHeader route="promo" sub="Бесплатное снаряжение от Battlestate Games."
         meta={[<>Обновлено <b>{dateRu(data.updated)}</b></>, live ? null : 'Без сети: сохранённая копия']} />
 
-      <details className="card howto" open={howtoOpen}>
+      <details className="card howto r6s-howto" open={howtoOpen}>
         <summary><b>Как активировать</b></summary>
         <ol>
           <li>Нажмите «Копировать» у нужного кода.</li>
@@ -252,12 +252,14 @@ export default function Promo() {
           {(scope === 'mine' || hideUsed) && <button className="btn ghost small" onClick={() => { setScope('all'); setHideUsed(false); }}>Показать все коды</button>}
         </div>
       )}
-      <div className="cards">
-        {codes.map((c) => (
-          <div key={c.code} className={`card promo ${used.isUsed(c.code) ? 'used' : ''}`}>
+      <div className="cards r6s-tickets">
+        {codes.map((c, i) => (
+          <div key={c.code} className={`card promo ${used.isUsed(c.code) ? 'used' : ''}${copied === c.code ? ' r6s-copied' : ''}`} style={{ ['--i' as string]: Math.min(i, 11) }}>
             <div className="promo-top">
               <code className="promo-code">{c.code}</code>
-              <button className="btn small" onClick={() => copy(c.code)}>{copied === c.code ? 'Скопировано ✓' : 'Копировать'}</button>
+              <button className="btn small r6s-copy" onClick={() => copy(c.code)}>
+                <span key={copied === c.code ? 'y' : 'n'}>{copied === c.code ? 'Скопировано ✓' : 'Копировать'}</span>
+              </button>
             </div>
             <div className="r5-promo-bottom">
               <div className="r5-promo-info">
@@ -265,6 +267,7 @@ export default function Promo() {
                   <span className={`badge ${(STATUS[c.status] ?? STATUS.check).cls}`}>{(STATUS[c.status] ?? STATUS.check).label}</span>
                   <span className="tag">{MODE[c.mode] ?? MODE.unknown}</span>
                   {c.event && <span className="badge ll">{c.event}</span>}
+                  {used.isUsed(c.code) && <span className="r6-stamp r6s-stamp r6s-used" aria-hidden="true">активирован</span>}
                 </div>
                 <div className="small">{c.rewards}</div>
                 {c.noteText && <div className="muted small">{c.noteText}</div>}
