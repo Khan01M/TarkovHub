@@ -12,6 +12,8 @@ import type { Item } from '../api';
 import { plural } from '../components/PageHeader';
 import { doneQuestCount, topLootPerSlot } from '../viewState';
 import { heroCta } from '../homeHero';
+import HeroRadar from '../components/HeroRadar';
+import { useCountUp } from '../components/useCountUp';
 
 type Section = { href: string; title: string; text: string; icon: IconName };
 const GROUPS: { title: string; text: string; items: Section[] }[] = [
@@ -84,7 +86,8 @@ export default function Home() {
 
   return (
     <section>
-      <div className="hero r5-hero">
+      <div className="hero r5-hero r6-hero">
+        <HeroRadar />
         <h1>Справочник по Таркову на русском</h1>
         <p className="r5-hero-lead">Квесты с трекером, карты, боссы и цены — для вас и друзей.</p>
         <div className="r5-hero-actions">
@@ -97,13 +100,13 @@ export default function Home() {
           <div className="r5-chips">
             {returning && (
               <a className="r5-chip" href="#/quests">
-                <b>{getGameMode() === 'pve' ? 'PvE' : 'PvP'}</b> · выполнено {doneN}
+                <b>{getGameMode() === 'pve' ? 'PvE' : 'PvP'}</b> · выполнено <Count value={doneN} />
                 <span className="nav-sr"> {plural(doneN, ['квест', 'квеста', 'квестов'])}</span>
               </a>
             )}
             {term && (
               <a className="r5-chip" href="#/terminal" title={termTitle} aria-label={termTitle}>
-                Терминал <b>{term.done}/{term.total}</b>
+                Терминал <b><Count value={term.done} />/{term.total}</b>
               </a>
             )}
             {desktop && <span className="r5-chip r5-chip-info" title="Позиция в рейде появится на карте после скриншота">Связь с игрой</span>}
@@ -150,6 +153,12 @@ export default function Home() {
       {open && <ItemModal item={open} allItems={data?.items} needs={lazy.needs} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </section>
   );
+}
+
+/** Число набегает от 0 (useCountUp); скринридер получает сразу итог, а не каждый кадр */
+function Count({ value }: { value: number }) {
+  const shown = useCountUp(value);
+  return <><span className="r6-num" aria-hidden="true">{shown}</span><span className="nav-sr">{value}</span></>;
 }
 
 /** Первые шаги для новичка: режим, вход, отметки, план на рейд */

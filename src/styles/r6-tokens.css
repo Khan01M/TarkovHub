@@ -1,0 +1,85 @@
+/* Круг 6: общие токены и утилиты «полевого планшета». Подключается в main.tsx сразу после styles.css —
+   их видят все последующие файлы. ИМЕНА — КОНТРАКТ для параллельных веток, не переименовывать:
+   --font-head, --dur-1/2/3, --ease-out, --ease-in-out, --bracket, --bracket-size, --tape-a, --tape-b, --grain;
+   .r6-bracket, .r6-tape, .r6-reveal, .r6-num, .r6-stamp; @keyframes r6-in, r6-fill, r6-pulse, r6-draw.
+   Значения считаются от переменных темы ([data-theme] в styles.css), поэтому одинаково работают во всех пяти темах. */
+
+:root {
+  /* Узкий шрифт заголовков, навигации и цифр (Oswald, локально из @fontsource — CSP font-src 'self') */
+  --font-head: 'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif;
+  /* Длительности и кривые */
+  --dur-1: 120ms;   /* отклик: нажатие, смена цвета */
+  --dur-2: 220ms;   /* переключение: чипы, вкладки, раскрытие */
+  --dur-3: 420ms;   /* вход: страница, карточки */
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --stagger: 35ms;  /* шаг лесенки появления */
+  /* Угловые скобки рамок */
+  --bracket: color-mix(in srgb, var(--accent) 60%, var(--line));
+  --bracket-size: 10px;   /* длина плеча */
+  --bracket-w: 2px;       /* толщина */
+  /* Сигнальная лента: полоса (--tape-a) и промежуток (--tape-b). Янтарь — статус «внимание» темы */
+  --tape-a: var(--st-warn);
+  --tape-b: var(--sunken);
+  /* Зерно фона: шум feTurbulence в data:-SVG (img-src data: разрешён), белые крапинки ~4–5 % */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 -.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.38'/%3E%3C/svg%3E");
+  /* Форма: углы почти прямые */
+  --radius: 4px;
+  --radius-s: 3px;
+}
+
+/* ===== Ключевые кадры ===== */
+/* Вход: снизу и из прозрачности */
+@keyframes r6-in { from { opacity: 0; transform: translateY(8px); } }
+/* Заполнение полосы: на элемент с transform-origin слева */
+@keyframes r6-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* Пульс-«пинг»: расходящийся круг (на псевдоэлементе поверх точки) */
+@keyframes r6-pulse { 0% { opacity: .55; transform: scale(1); } 80%, 100% { opacity: 0; transform: scale(2.6); } }
+/* Прорисовка линии SVG: stroke-dasharray и --dash = длина пути (по умолчанию 1000) */
+@keyframes r6-draw { from { stroke-dashoffset: var(--dash, 1000); } to { stroke-dashoffset: 0; } }
+
+/* ===== Утилиты ===== */
+/* Угловые скобки на любом блоке: ::before — верхняя пара, ::after — нижняя. Элементу нужен свой ::before/::after свободным */
+.r6-bracket { position: relative; }
+.r6-bracket::before, .r6-bracket::after {
+  content: ''; position: absolute; left: -1px; right: -1px; height: var(--bracket-size); pointer-events: none;
+  --k: var(--bracket); --l: var(--bracket-size); --w: var(--bracket-w); }
+.r6-bracket::before { top: -1px;
+  background:
+    linear-gradient(var(--k), var(--k)) left top / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--k), var(--k)) left top / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--k), var(--k)) right top / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--k), var(--k)) right top / var(--w) var(--l) no-repeat; }
+.r6-bracket::after { bottom: -1px;
+  background:
+    linear-gradient(var(--k), var(--k)) left bottom / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--k), var(--k)) left bottom / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--k), var(--k)) right bottom / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--k), var(--k)) right bottom / var(--w) var(--l) no-repeat; }
+
+/* Полоса сигнальной ленты: сам элемент — лента (по умолчанию 8 px в высоту на всю ширину) */
+.r6-tape { display: block; height: 8px; border-radius: 1px;
+  background: repeating-linear-gradient(-45deg, var(--tape-a) 0 6px, var(--tape-b) 6px 12px); }
+
+/* Цифры: узкий шрифт, моноширинные цифры */
+.r6-num { font-family: var(--font-head); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+
+/* Штамп-метка: рамка в цвет текста, капс, лёгкий наклон. Цвет — через color (по умолчанию акцент) */
+.r6-stamp { display: inline-block; padding: 1px 8px; border: 2px solid currentColor; border-radius: var(--radius-s);
+  color: var(--accent); font-family: var(--font-head); font-weight: 600; font-size: 13px; line-height: 1.4;
+  text-transform: uppercase; letter-spacing: .08em; transform: rotate(-2deg); white-space: nowrap; }
+
+/* Появление: дети блока — лесенкой (первые 12, шаг --stagger; свой порядок — переменной --i у ребёнка).
+   Блок без детей-элементов появляется сам. */
+@media (prefers-reduced-motion: no-preference) {
+  .r6-reveal > *, .r6-reveal:not(:has(> *)) {
+    animation: r6-in var(--dur-3) var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * var(--stagger) + 40ms); }
+  .r6-reveal > :nth-child(2) { --i: 1; }  .r6-reveal > :nth-child(3) { --i: 2; }  .r6-reveal > :nth-child(4) { --i: 3; }
+  .r6-reveal > :nth-child(5) { --i: 4; }  .r6-reveal > :nth-child(6) { --i: 5; }  .r6-reveal > :nth-child(7) { --i: 6; }
+  .r6-reveal > :nth-child(8) { --i: 7; }  .r6-reveal > :nth-child(9) { --i: 8; }  .r6-reveal > :nth-child(10) { --i: 9; }
+  .r6-reveal > :nth-child(11) { --i: 10; } .r6-reveal > :nth-child(n+12) { --i: 11; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .r6-reveal, .r6-reveal > * { animation: none !important; }
+}

@@ -1,0 +1,90 @@
+/* Круг 6: движение. Подключается последним. Анимируем только transform и opacity (исключение — раскрытие details:
+   высота через interpolate-size, только где он есть). Длительности и кривые — токены r6-tokens.css.
+   Всё, что движется само, объявлено под prefers-reduced-motion: no-preference — при «уменьшить движение» его нет вовсе
+   (глобальное правило styles.css укорачивает анимации, но задержки лесенки оставило бы — элементы мигали бы). */
+
+/* ===== Отклик на действие (переходы; при reduce их гасит глобальное правило styles.css) ===== */
+/* Карточки-ссылки и карточки-кнопки: подъём при наведении. Строки длинных списков не прыгают — у них только скобки */
+:is(a, button).card { transition: background-color var(--dur-1), border-color var(--dur-1), color var(--dur-1),
+  box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+.card::before { transition: opacity var(--dur-2) var(--ease-out); }
+@media (hover: hover) {
+  :is(a, button).card:not(.row, .grow-row, .quest, .need, .mk-row, .wp-row):hover { transform: translateY(-2px); box-shadow: var(--sh-2); }
+}
+:is(a, button).card:not(.row, .grow-row, .quest, .need, .mk-row, .wp-row):active { transform: translateY(0) scale(.99); transition-duration: var(--dur-1); }
+
+/* Кнопки «вдавливаются» */
+.btn, .more, .chip, .seg button, .mode button, .hd-levels button, .ll-pick button, .have button, .theme-btn {
+  transition: background-color var(--dur-1), color var(--dur-1), border-color var(--dur-1), box-shadow var(--dur-1),
+    opacity var(--dur-2), transform var(--dur-1) var(--ease-out); }
+.btn:not(:disabled):active, .more:active, .seg button:active, .mode button:active, .theme-btn:active,
+.hd-levels button:not(:disabled):active, .ll-pick button:active, .have button:not(:disabled):active {
+  transform: translateY(1px) scale(.97); }
+.chip:active { transform: scale(.96); }
+
+/* Вкладки: полоса подчёркивания выезжает из центра */
+.tabs button { transition: color var(--dur-2); }
+.tabs button::after { transition: transform var(--dur-2) var(--ease-out); }
+
+/* Тост: выезжает, а не только проявляется */
+.nav-toast { transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+.nav-toast:not(.on) { transform: translate(-50%, -8px); }
+@media (max-width: 860px) { .nav-toast:not(.on) { transform: translateY(8px); } }
+
+/* ===== Само собой (только без «уменьшить движение») ===== */
+@keyframes r6-shimmer { to { transform: translateX(100%); } }
+@keyframes r6-spin { to { transform: rotate(360deg); } }
+@keyframes r6-blip { 0% { opacity: 1; transform: scale(1.5); } 8% { opacity: .95; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1); } }
+@keyframes r6-fade { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Вход страницы: main.content перемонтируется по ключу маршрута. fill backwards — после конца transform не остаётся
+     (иначе main стал бы контейнером для position: fixed — окна и полноэкранная карта съехали бы) */
+  main.content { animation: r6-in var(--dur-3) var(--ease-out) backwards; }
+
+  /* Лесенка: первые 12 элементов списков и сеток */
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot) > :nth-child(-n+12) {
+    animation: r6-in var(--dur-3) var(--ease-out) backwards;
+    animation-delay: calc(var(--r6-i, 0) * var(--stagger) + 80ms); }
+  /* Строки таблиц — только прозрачностью (transform у tr ломает липкую первую колонку в части браузеров) */
+  .table tbody > tr:nth-child(-n+12) { animation: r6-fade var(--dur-3) var(--ease-out) backwards;
+    animation-delay: calc(var(--r6-i, 0) * var(--stagger) + 80ms); }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(2) { --r6-i: 1; }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(3) { --r6-i: 2; }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(4) { --r6-i: 3; }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(5) { --r6-i: 4; }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(6) { --r6-i: 5; }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(7) { --r6-i: 6; }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(8) { --r6-i: 7; }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(9) { --r6-i: 8; }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(10) { --r6-i: 9; }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(11) { --r6-i: 10; }
+  :is(.cards, .list, .glist, .hd-grid, .tm-passes, .st-list, .gs-list, .cur-list, .r5-loot, .table tbody) > :nth-child(12) { --r6-i: 11; }
+
+  /* Скелетоны: вместо пульса прозрачностью — блик проходит слева направо (transform, на композиторе) */
+  .skeleton { position: relative; overflow: hidden; animation: none; }
+  .skeleton::after { content: ''; position: absolute; inset: 0; pointer-events: none; transform: translateX(-100%);
+    background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--text) 8%, transparent) 50%, transparent 80%);
+    animation: r6-shimmer 1.6s var(--ease-in-out) infinite; }
+
+  /* Радар на Главной: развёртка — вращение целого <svg> (HTML-бокс, композитор), отметки вспыхивают, когда луч
+     проходит их угол: задержка = угол / 360 × период − период (отрицательная — без паузы на старте) */
+  .r6-radar { --sweep: 10s; }
+  .r6-radar-sweep { transform-origin: 50% 50%; animation: r6-spin var(--sweep) linear infinite; }
+  .r6-blip { opacity: 0; animation: r6-blip var(--sweep) linear infinite; }
+  .r6-blip-1 { animation-delay: calc(var(--sweep) * -0.9167); }  /* 30° */
+  .r6-blip-2 { animation-delay: calc(var(--sweep) * -0.5972); }  /* 145° */
+  .r6-blip-3 { animation-delay: calc(var(--sweep) * -0.2778); }  /* 260° */
+}
+
+/* Раскрытие details: высота от 0 до auto — только где есть interpolate-size и ::details-content (Chrome/Edge 131+).
+   Без них — открывается сразу, как раньше. overflow: clip с запасом 6 px — кольцо фокуса у краёв не обрезается */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root { interpolate-size: allow-keywords; }
+    details::details-content { block-size: 0; opacity: 0; overflow: clip; overflow-clip-margin: 6px;
+      transition: block-size var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out),
+        content-visibility var(--dur-2) allow-discrete; }
+    details[open]::details-content { block-size: auto; opacity: 1; }
+  }
+}
