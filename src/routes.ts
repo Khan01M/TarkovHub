@@ -2,7 +2,7 @@
 // брали отсюда без циклов импорта (страницы сами импортируют PageHeader).
 import type { IconName } from './icons';
 
-export type RouteId = 'home' | 'overview' | 'quests' | 'maps' | 'market' | 'weapons' | 'bosses' | 'hideout' | 'story' | 'terminal' | 'promo' | 'guides';
+export type RouteId = 'home' | 'overview' | 'quests' | 'maps' | 'market' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'story' | 'terminal' | 'promo' | 'guides';
 export type GroupId = 'progress' | 'raid' | 'useful';
 
 /** Группы разделов — как на Главной */
@@ -23,6 +23,7 @@ export const ROUTES: Route[] = [
   { id: 'weapons', label: 'Оружие', icon: 'weapons', hint: 'Стволы и пробитие патронов', group: 'raid', top: true },
   { id: 'bosses', label: 'Боссы', icon: 'bosses', hint: 'Где появляются и с какой охраной', group: 'raid', top: true },
   { id: 'hideout', label: 'Убежище', icon: 'hideout', hint: 'Что нужно для улучшений', group: 'progress', top: true },
+  { id: 'needs', label: 'Нужные предметы', short: 'Нужное', icon: 'keep', hint: 'Что не продавать: для квестов и убежища', group: 'progress' },
   { id: 'story', label: 'Сюжет', icon: 'story', hint: 'Все главы: прохождение, отметки, концовки', group: 'progress', top: true },
   { id: 'terminal', label: 'Терминал', icon: 'terminal', hint: 'Финал сюжета: готовность команды', group: 'progress' },
   { id: 'promo', label: 'Промокоды', icon: 'promo', hint: 'Рабочие коды на снаряжение', group: 'useful' },
