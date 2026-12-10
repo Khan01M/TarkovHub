@@ -29,6 +29,7 @@ import './styles/trader-timers.css';
 // Круг 6, «полевой планшет»: вид и движение — последними, поверх всего
 import './styles/r6-look.css';
 import './styles/r6-motion.css';
+import './styles/r6-page-quests.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

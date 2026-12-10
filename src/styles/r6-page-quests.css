@@ -1,0 +1,266 @@
+/* Круг 6, группа quests: «Квесты» (#/quests) и «Обзор» (#/overview) в стиле «полевой планшет».
+   Только CSS, подключается в main.tsx последним. Цвета — токены тем, токены основы r6 — с запасными значениями.
+   «Квесты» — журнал заданий: шкала прогресса с рисками, полоса статуса у карточки, штамп «выполнен».
+   «Обзор» — брифинг: планшет с сеткой, главная цель с пульсирующей точкой, полосы карт растут от нуля.
+   Анимации: только transform/opacity, всё выключается в prefers-reduced-motion. */
+
+/* ============================== Квесты ============================== */
+.qs {
+  --q6-head: var(--font-head, 'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif);
+  --q6-rail: transparent;
+}
+
+/* --- Как пользоваться: шаги — настоящая последовательность, номера в рамках --- */
+.qs .q-howto > summary { font-family: var(--q6-head); font-size: 15px; letter-spacing: .02em; color: var(--text); min-height: 40px; display: flex; align-items: center; margin: 0; }
+.qs .q-howto ol { list-style: none; counter-reset: q6-step; padding-left: 0; display: grid; gap: 8px; }
+.qs .q-howto ol > li { counter-increment: q6-step; position: relative; padding-left: 36px; min-height: 24px; line-height: 1.5; }
+.qs .q-howto ol > li::before {
+  content: counter(q6-step); position: absolute; left: 0; top: 0; width: 24px; height: 24px; display: grid; place-items: center;
+  font: 600 13px/1 var(--q6-head); font-variant-numeric: tabular-nums; color: var(--accent);
+  border: 1px solid var(--bracket, color-mix(in srgb, var(--accent) 60%, var(--line))); border-radius: var(--radius-s, 3px);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+
+/* --- Шкала прогресса: толстая линейка с рисками через 10 %, счёт узким шрифтом --- */
+.qs > .progress { gap: 14px; padding: 10px 14px; background: var(--sunken); border: 1px solid var(--line); border-radius: var(--radius); }
+.qs > .progress .bar { position: relative; height: 10px; border-radius: 2px; background: var(--panel2); }
+.qs > .progress .bar::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), color-mix(in srgb, var(--sunken) 70%, transparent) calc(10% - 1px) 10%);
+}
+/* Выполненное — цветом «выполнено» во всех темах: в «Тельняшке» общее правило красит .bar i в --accent2 (красный), и прогресс читался как ошибка */
+.qs > .progress .bar i { background-color: var(--st-done); transform-origin: left center; animation: q6-fill var(--dur-3, 420ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)) 160ms backwards; }
+.qs > .progress > .small { font: 500 14px/1.3 var(--q6-head); font-variant-numeric: tabular-nums; letter-spacing: .02em; color: var(--text); white-space: nowrap; }
+
+/* --- Открытые / все: переключатель с цифрами --- */
+.qs > .seg.scope { border-radius: var(--radius); border-color: var(--line-strong); }
+.qs > .seg.scope button { min-height: 44px; padding: 8px 16px; font-family: var(--q6-head); font-size: 15px; letter-spacing: .02em; }
+.qs > .seg.scope button b, .qs .chip b, .qs .team-chip b { font-family: var(--q6-head); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Подсказка в поиске: браузерный серый #757575 давал 3,5–4:1 */
+.qs .q-toolbar .search::placeholder { color: var(--muted); opacity: 1; }
+
+/* --- Сводка «ур. N · фракция» --- */
+.qs > .q-me > summary { font-family: var(--q6-head); font-size: 15px; letter-spacing: .02em; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* --- Заголовок группы ЛЛ: табличка с косым срезом и счёт «сделано / всего» --- */
+.qs .ll-head { gap: 12px; border-bottom-color: var(--line-strong); }
+.qs .ll-num {
+  font: 600 17px/1 var(--q6-head); letter-spacing: .03em; padding: 6px 16px 6px 10px; border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.qs .ll-head > .small:last-child { font: 500 15px/1 var(--q6-head); font-variant-numeric: tabular-nums; color: var(--text); }
+
+/* --- Карточка квеста: полоса статуса слева --- */
+.qs .quest { position: relative; box-shadow: inset 3px 0 0 var(--q6-rail); }
+.qs .quest:has(.title .badge.open) { --q6-rail: var(--st-taken); }
+.qs .quest:has(.title .badge.lock) { --q6-rail: color-mix(in srgb, var(--st-locked) 45%, transparent); }
+.qs .quest.done { --q6-rail: var(--st-done); }
+.qs .quest.q-held { --q6-rail: var(--line-strong); }
+.qs .quest:has(.title .badge.lock):not(.done) .title { color: var(--dim-text); }
+.qs .quest .title { line-height: 1.35; }
+.qs .quest .row-main > .grow > .muted.small { margin-top: 2px; }
+@media (hover: hover) { .qs .quest:hover { border-color: var(--line-strong); } }
+.qs .quest .q-check:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Штамп «выполнен»: подпись для глаз, для экранного диктора пустая (галочка уже говорит «Выполнен») */
+.qs .quest.done .row-main { padding-right: 84px; }
+.qs .quest.done::after {
+  content: 'выполнен'; content: 'выполнен' / ''; position: absolute; right: 12px; top: 12px; pointer-events: none;
+  font: 600 12px/1 var(--q6-head); letter-spacing: .08em; text-transform: uppercase; color: var(--st-done);
+  padding: 4px 6px; border: 2px solid currentColor; border-radius: 2px; transform: rotate(-4deg);
+  animation: q6-stamp var(--dur-2, 220ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)) backwards;
+}
+
+/* Раскрытая карточка: детали выезжают — это ответ на нажатие */
+.qs .quest .details { border-top-style: solid; border-top-color: var(--line); animation: q6-open var(--dur-2, 220ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)); }
+
+/* «Что мешает»: сигнальная лента слева */
+.qs .q-why { position: relative; padding-left: 20px; overflow: hidden; }
+.qs .q-why::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px;
+  background: repeating-linear-gradient(-45deg, var(--tape-a, var(--st-warn)) 0 5px, var(--tape-b, var(--sunken)) 5px 10px);
+}
+.qs .q-why > b { color: var(--text); }
+/* Пункты «Что мешает»: --st-locked на своём фоне в «Металле» давал 4,99:1 — подмешиваем текст, выходит выше 5:1 во всех темах */
+.qs .q-why li { color: color-mix(in srgb, var(--st-locked) 70%, var(--text)); }
+
+/* Пустой список — рамка с угловыми скобками вместо пунктира */
+.qs .q-empty { position: relative; border-style: solid; }
+.qs .q-empty::before, .qs .q-empty::after {
+  content: ''; position: absolute; width: var(--bracket-size, 10px); height: var(--bracket-size, 10px); pointer-events: none;
+  border: 0 solid var(--bracket, color-mix(in srgb, var(--accent) 60%, var(--line)));
+}
+.qs .q-empty::before { left: -1px; top: -1px; border-left-width: 2px; border-top-width: 2px; }
+.qs .q-empty::after { right: -1px; bottom: -1px; border-right-width: 2px; border-bottom-width: 2px; }
+
+/* ============================== Обзор ============================== */
+/* У страницы нет своего класса: узнаём её по шапке рейда (.ov-raidhead), которая есть только здесь */
+.content > section:has(> .ov-raidhead) {
+  --q6-head: var(--font-head, 'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif);
+  --q6-grid: color-mix(in srgb, var(--line) 60%, transparent);
+}
+.content > section:has(> .ov-raidhead) .card h3,
+.content > section:has(> .ov-raidhead) .ov-fold-title,
+.content > section:has(> .ov-raidhead) details.ov-allmaps > summary > b {
+  font-family: var(--q6-head); font-weight: 600; font-size: 18px; letter-spacing: .02em; line-height: 1.25;
+}
+
+/* --- Брифинг: планшет с координатной сеткой, главное действие крупно --- */
+.content > section:has(> .ov-raidhead) > .ov-raidhead {
+  gap: 14px; padding: 16px 18px;
+  background-color: var(--hero);
+  background-image: linear-gradient(var(--q6-grid) 1px, transparent 1px), linear-gradient(90deg, var(--q6-grid) 1px, transparent 1px);
+  background-size: 28px 28px; background-position: -1px -1px;
+}
+.content > section:has(> .ov-raidhead) .ov-raidhead-label {
+  font: 600 16px/1 var(--q6-head); letter-spacing: .03em; text-transform: none; color: var(--text); margin-right: 6px;
+}
+.content > section:has(> .ov-raidhead) .ov-mapchip {
+  position: relative; min-height: 44px; padding: 8px 14px; border-radius: var(--radius); background: var(--panel);
+  border-color: var(--line-strong); font: 500 17px/1 var(--q6-head); letter-spacing: .02em;
+}
+.content > section:has(> .ov-raidhead) .ov-mapchip b {
+  font: 600 14px/20px var(--q6-head); font-variant-numeric: tabular-nums; min-width: 24px; text-align: center; border-radius: 2px; padding: 0 6px;
+}
+/* Первая карта — главная цель: акцентная рамка и точка-маяк */
+.content > section:has(> .ov-raidhead) .ov-raidhead-label + .ov-mapchip {
+  padding-left: 28px; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+.content > section:has(> .ov-raidhead) .ov-raidhead-label + .ov-mapchip::before,
+.content > section:has(> .ov-raidhead) .ov-raidhead-label + .ov-mapchip::after {
+  content: ''; position: absolute; left: 12px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--accent2);
+}
+.content > section:has(> .ov-raidhead) .ov-raidhead-label + .ov-mapchip::after {
+  opacity: 0; animation: q6-ping 2.4s var(--ease-out, cubic-bezier(.2,.7,.2,1)) 900ms 4;
+}
+@media (hover: hover) { .content > section:has(> .ov-raidhead) .ov-mapchip:hover { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); } }
+.content > section:has(> .ov-raidhead) .ov-mapchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.content > section:has(> .ov-raidhead) .ov-raidhead-go.btn.small {
+  min-height: 44px; padding: 0 18px; font: 600 16px/1 var(--q6-head); letter-spacing: .03em; border-radius: var(--radius);
+}
+/* Подсказка в поле уровня: браузерный серый #757575 давал 3,5–4:1, --muted на --panel — выше 5:1 во всех темах */
+.content > section:has(> .ov-raidhead) .level-input::placeholder { color: var(--muted); opacity: 1; }
+/* «Мой уровень» на светлом --hero: --muted давал 4,89:1 («Олива») — подмешиваем текст */
+.content > section:has(> .ov-raidhead) .ov-level { color: color-mix(in srgb, var(--muted) 60%, var(--text)); }
+.content > section:has(> .ov-raidhead) .ov-level .level-input { min-height: 44px; font-family: var(--q6-head); font-size: 16px; font-variant-numeric: tabular-nums; }
+
+/* Итог в свёрнутом заголовке «Оружейника» — обычным шрифтом, узкий только у названия */
+.content > section:has(> .ov-raidhead) .ov-fold-sum { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 400; letter-spacing: 0; }
+/* Карты и Кочевники рядом: каждая карточка своей высоты, без пустого низа */
+.content > section:has(> .ov-raidhead) > .ov-grid { align-items: start; }
+
+/* --- Что взять в рейд: список-накладная --- */
+.content > section:has(> .ov-raidhead) .raid-total {
+  background: var(--sunken); border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 10px 12px;
+}
+.content > section:has(> .ov-raidhead) .raid-total h4 { color: var(--accent); margin-bottom: 6px; }
+.content > section:has(> .ov-raidhead) .raid-total .raid-item + .raid-item { border-top: 1px solid var(--line); }
+.content > section:has(> .ov-raidhead) .raid-item { padding: 6px 0; }
+.content > section:has(> .ov-raidhead) .raid-item > .muted.small:last-child,
+.content > section:has(> .ov-raidhead) .price,
+.content > section:has(> .ov-raidhead) .gs-total b {
+  font-family: var(--q6-head); font-size: 15px; font-variant-numeric: tabular-nums; letter-spacing: .02em; white-space: nowrap;
+}
+.content > section:has(> .ov-raidhead) .raid-task { border-radius: var(--radius); padding: 0 12px; }
+.content > section:has(> .ov-raidhead) .raid-task > summary,
+.content > section:has(> .ov-raidhead) .raid-q { min-height: 44px; display: flex; align-items: center; gap: 6px; margin: 0; }
+.content > section:has(> .ov-raidhead) .raid-task[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+/* summary во flex теряет штатный треугольник — рисуем свой, он поворачивается при раскрытии */
+.content > section:has(> .ov-raidhead) .raid-task > summary,
+.content > section:has(> .ov-raidhead) .ov-block > details > summary { list-style: none; }
+.content > section:has(> .ov-raidhead) .raid-task > summary::-webkit-details-marker,
+.content > section:has(> .ov-raidhead) .ov-block > details > summary::-webkit-details-marker { display: none; }
+.content > section:has(> .ov-raidhead) .raid-task > summary::before,
+.content > section:has(> .ov-raidhead) .ov-block > details > summary::before {
+  content: '▸'; flex: none; width: 12px; color: var(--accent); transition: transform var(--dur-2, 220ms) var(--ease-out, cubic-bezier(.2,.7,.2,1));
+}
+.content > section:has(> .ov-raidhead) .raid-task[open] > summary::before,
+.content > section:has(> .ov-raidhead) .ov-block > details[open] > summary::before { transform: rotate(90deg); }
+.content > section:has(> .ov-raidhead) .raid-task > summary:focus-visible,
+.content > section:has(> .ov-raidhead) .ov-block > details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.content > section:has(> .ov-raidhead) > .ov-note .link { margin-top: 0; }
+@media (hover: hover) { .content > section:has(> .ov-raidhead) .raid-task:hover { border-color: var(--line-strong); } }
+
+/* --- Все карты по заданиям: номер места, полоса растёт от нуля лесенкой --- */
+.content > section:has(> .ov-raidhead) .prio-row { min-height: 40px; padding: 4px 0; border-top: 1px solid var(--line); }
+.content > section:has(> .ov-raidhead) .prio-n,
+.content > section:has(> .ov-raidhead) .prio-row > b {
+  font-family: var(--q6-head); font-variant-numeric: tabular-nums; font-size: 15px;
+}
+.content > section:has(> .ov-raidhead) .prio-n { width: 22px; color: var(--muted); }
+.content > section:has(> .ov-raidhead) .prio-row > b { min-width: 22px; text-align: right; }
+.content > section:has(> .ov-raidhead) .prio-bar { height: 8px; border-radius: 1px; background: var(--sunken); }
+.content > section:has(> .ov-raidhead) .prio-bar i {
+  transform-origin: left center; background-image: none;
+  animation: q6-fill var(--dur-3, 420ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)) backwards; animation-delay: 420ms;
+}
+.content > section:has(> .ov-raidhead) .prio-row:nth-of-type(1) .prio-bar i { animation-delay: 120ms; }
+.content > section:has(> .ov-raidhead) .prio-row:nth-of-type(2) .prio-bar i { animation-delay: 150ms; }
+.content > section:has(> .ov-raidhead) .prio-row:nth-of-type(3) .prio-bar i { animation-delay: 180ms; }
+.content > section:has(> .ov-raidhead) .prio-row:nth-of-type(4) .prio-bar i { animation-delay: 210ms; }
+.content > section:has(> .ov-raidhead) .prio-row:nth-of-type(5) .prio-bar i { animation-delay: 240ms; }
+.content > section:has(> .ov-raidhead) .prio-row:nth-of-type(6) .prio-bar i { animation-delay: 270ms; }
+.content > section:has(> .ov-raidhead) .prio-row:nth-of-type(7) .prio-bar i { animation-delay: 300ms; }
+.content > section:has(> .ov-raidhead) .prio-row:nth-of-type(8) .prio-bar i { animation-delay: 330ms; }
+.content > section:has(> .ov-raidhead) .prio-row:nth-of-type(9) .prio-bar i { animation-delay: 360ms; }
+@media (hover: hover) { .content > section:has(> .ov-raidhead) .prio-row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); } }
+.content > section:has(> .ov-raidhead) .prio-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* --- Кочевники: последнее место крупно, с точкой «здесь видели» --- */
+.content > section:has(> .ov-raidhead) .goon-now {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 10px 12px; margin: 8px 0;
+  background: var(--sunken); border: 1px solid var(--line); border-left: 3px solid var(--accent2); border-radius: var(--radius);
+  font: 400 16px/1.3 var(--q6-head); letter-spacing: .02em;
+}
+.content > section:has(> .ov-raidhead) .goon-now b { font-size: 20px; font-weight: 600; }
+.content > section:has(> .ov-raidhead) .goon-list li { padding: 2px 0; }
+
+/* --- Мои рейды, Оружейник, Текущие задания --- */
+.content > section:has(> .ov-raidhead) .raid-hist .kv { border-bottom: 1px dashed var(--line); padding: 5px 0; }
+.content > section:has(> .ov-raidhead) .raid-hist .kv .small { font-family: var(--q6-head); font-size: 14px; font-variant-numeric: tabular-nums; }
+.content > section:has(> .ov-raidhead) .gs-card { border-radius: var(--radius); }
+.content > section:has(> .ov-raidhead) .gs-title { min-height: 44px; font-family: var(--q6-head); font-size: 16px; font-weight: 500; letter-spacing: .02em; }
+.content > section:has(> .ov-raidhead) .gs-body { animation: q6-open var(--dur-2, 220ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)); }
+.content > section:has(> .ov-raidhead) .ov-block > details > summary { min-height: 40px; display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text); font-size: 14px; }
+.content > section:has(> .ov-raidhead) .cur-task { border-radius: var(--radius); box-shadow: inset 2px 0 0 var(--bracket, color-mix(in srgb, var(--accent) 60%, var(--line))); padding: 10px 12px; }
+.content > section:has(> .ov-raidhead) .cur-task .title { font-size: 14px; }
+
+/* Вход страницы: блоки брифинга встают по очереди (шапку страницы не трогаем — её ведёт основа) */
+.content > section:has(> .ov-raidhead) > :not(.page-head) { animation: q6-in var(--dur-3, 420ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)) backwards; animation-delay: 380ms; }
+.content > section:has(> .ov-raidhead) > :nth-child(2) { animation-delay: 40ms; }
+.content > section:has(> .ov-raidhead) > :nth-child(3) { animation-delay: 90ms; }
+.content > section:has(> .ov-raidhead) > :nth-child(4) { animation-delay: 140ms; }
+.content > section:has(> .ov-raidhead) > :nth-child(5) { animation-delay: 190ms; }
+.content > section:has(> .ov-raidhead) > :nth-child(6) { animation-delay: 240ms; }
+.content > section:has(> .ov-raidhead) > :nth-child(7) { animation-delay: 290ms; }
+.content > section:has(> .ov-raidhead) > :nth-child(8) { animation-delay: 330ms; }
+
+@media (max-width: 640px) {
+  .qs > .progress { padding: 10px 12px; gap: 10px; }
+  .qs > .progress > .small { font-size: 13px; }
+  .qs > .seg.scope { width: 100%; }
+  .qs > .seg.scope button { flex: 1 1 0; padding: 8px 10px; }
+  .qs .quest.done .row-main { padding-right: 0; }
+  .qs .quest.done::after { top: auto; bottom: 10px; right: 10px; }
+  .qs .quest.done .row-main > .grow > .muted.small { padding-right: 88px; }
+  .content > section:has(> .ov-raidhead) > .ov-raidhead { padding: 14px 12px; }
+  .content > section:has(> .ov-raidhead) .ov-raidhead-label { flex: 1 0 100%; }
+  .content > section:has(> .ov-raidhead) .ov-raidhead-go.btn.small { flex: 1 1 auto; }
+  .content > section:has(> .ov-raidhead) .ov-level { margin-left: 0; }
+  .content > section:has(> .ov-raidhead) .prio-bar { width: 30%; }
+}
+
+@keyframes q6-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes q6-fill { from { transform: scaleX(0); } }
+@keyframes q6-open { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes q6-stamp { from { opacity: 0; transform: rotate(-4deg) scale(1.35); } }
+@keyframes q6-ping { 0% { opacity: .6; transform: scale(1); } 100% { opacity: 0; transform: scale(3); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .qs > .progress .bar i, .qs .quest .details, .qs .quest.done::after,
+  .content > section:has(> .ov-raidhead) > *,
+  .content > section:has(> .ov-raidhead) .prio-bar i,
+  .content > section:has(> .ov-raidhead) .ov-raidhead-label + .ov-mapchip::after,
+  .content > section:has(> .ov-raidhead) .gs-body { animation: none !important; }
+}
