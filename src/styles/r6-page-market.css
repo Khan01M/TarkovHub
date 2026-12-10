@@ -1,0 +1,185 @@
+/* ===== Круг 6, «полевой планшет»: Барахолка (#/market) и Оружие (#/weapons) =====
+   Только свои классы (mk-*, wp-*) и страница-хозяин; глобальные .card/.btn/.chip не трогаем.
+   Токены основы (--font-head, --dur-*, --ease-*, --bracket*, --tape-*) — всегда с запасным значением.
+   У .card основа рисует скобки через ::before — на строках (.mk-row, .wp-row) псевдоэлементы не занимаем.
+   Анимации: только transform/opacity, все выключаются в prefers-reduced-motion в конце файла. */
+
+.mk-tools, .mk-list, .wp-page {
+  --pt-head: var(--font-head, "Oswald", "Arial Narrow", "Roboto Condensed", sans-serif);
+  --pt-bracket: var(--bracket, color-mix(in srgb, var(--accent) 60%, var(--line)));
+  --pt-arm: var(--bracket-size, 10px);
+  --pt-step: var(--stagger, 35ms);
+  --pt-ease: var(--ease-out, cubic-bezier(.2, .7, .2, 1));
+}
+
+/* Заголовок: узкий шрифт, цифры в пилюле — табличные */
+.ref-page:has(> .mk-tools) .page-head-title, .wp-page .page-head-title {
+  font-family: var(--font-head, "Oswald", "Arial Narrow", "Roboto Condensed", sans-serif); font-weight: 600; letter-spacing: .3px; }
+.ref-page:has(> .mk-tools) .page-head-pill b { font-variant-numeric: tabular-nums; }
+
+/* ---------- Барахолка: поиск — главное действие, в рамке со скобками ---------- */
+.mk-tools { position: relative; padding: 10px; margin: 0 0 12px; border: 1px solid var(--line); border-radius: var(--radius-s, 3px);
+  background: color-mix(in srgb, var(--panel) 70%, var(--bg)); }
+.mk-tools::before { content: ""; position: absolute; inset: -1px; pointer-events: none;
+  background:
+    linear-gradient(var(--pt-bracket), var(--pt-bracket)) top left / var(--pt-arm) 2px,
+    linear-gradient(var(--pt-bracket), var(--pt-bracket)) top left / 2px var(--pt-arm),
+    linear-gradient(var(--pt-bracket), var(--pt-bracket)) top right / var(--pt-arm) 2px,
+    linear-gradient(var(--pt-bracket), var(--pt-bracket)) top right / 2px var(--pt-arm),
+    linear-gradient(var(--pt-bracket), var(--pt-bracket)) bottom left / var(--pt-arm) 2px,
+    linear-gradient(var(--pt-bracket), var(--pt-bracket)) bottom left / 2px var(--pt-arm),
+    linear-gradient(var(--pt-bracket), var(--pt-bracket)) bottom right / var(--pt-arm) 2px,
+    linear-gradient(var(--pt-bracket), var(--pt-bracket)) bottom right / 2px var(--pt-arm);
+  background-repeat: no-repeat; }
+.mk-tools .search { min-height: 46px; font-size: 16px; padding-left: 40px; border-color: var(--line-strong); background-color: var(--sunken);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%239aa197' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7.5' cy='7.5' r='5.5'/%3E%3Cpath d='M12 12l4.5 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: 13px 50%; }
+.mk-tools select { min-height: 46px; background-color: var(--sunken); border-color: var(--line-strong); }
+
+/* Категории: чипы с табличной высотой, активный — плашка */
+.mk-cats { margin-bottom: 8px; }
+.mk-cats .chip { border-radius: var(--radius-s, 3px); }
+
+/* «Что значат цены»: зона нажатия 40 px (раскрытие анимирует основа) */
+.mk-legend summary, .wp-page .ref-legend summary { min-height: 40px; display: inline-flex; align-items: center; cursor: pointer; }
+.mk-legend summary:focus-visible, .wp-page .ref-legend summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Барахолка: строка-ведомость ---------- */
+.mk-list { gap: 4px; }
+.mk-list .mk-row { border-radius: var(--radius-s, 3px); }
+@media (hover: hover) {
+  .mk-list .mk-row:hover { box-shadow: inset 3px 0 0 var(--accent); }
+  .mk-list .mk-row:hover .mk-name { color: var(--accent); }
+}
+.mk-list .mk-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: inset 3px 0 0 var(--accent); }
+.mk-list .mk-img .thumb, .mk-list .mk-img .img-ph { border-radius: 2px; box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Цена — крупно, узким шрифтом, табличные цифры: столбец читается сверху вниз */
+.mk-list .mk-price { font-family: var(--pt-head); font-size: 19px; font-weight: 600; letter-spacing: .2px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.mk-list .ref-num, .mk-list .mk-trader b { font-variant-numeric: tabular-nums; }
+
+/* Изменение за 48 ч — бирка с прямыми углами, стрелка смотрит по направлению цены */
+.mk-list .mk-delta { border-radius: 2px; font-variant-numeric: tabular-nums; padding: 0 7px; box-shadow: inset 0 0 0 1px currentColor; }
+
+/* Торговцу продать не дешевле — штамп-рамка: вывод «неси торговцу» виден сразу */
+.mk-list .mk-trader.ref-better { justify-self: end; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--st-done, var(--ok)) 60%, transparent);
+  border-radius: 2px; color: var(--st-done, var(--ok)); line-height: 20px; }
+.mk-list .mk-trader.ref-better b { color: inherit; }
+
+/* Нельзя на барахолке — сигнальная лента снизу */
+.mk-list .ref-noflea { position: relative; padding-bottom: 4px; color: var(--st-warn, #e0b45a); font-weight: 600;
+  background: repeating-linear-gradient(-45deg, var(--tape-a, var(--st-warn, #e0b45a)) 0 5px, var(--tape-b, var(--sunken)) 5px 10px) left bottom / 100% 3px no-repeat; }
+
+@media (min-width: 861px) {
+  /* Цена отделена тонкой линией слева: колонка «барахолка» против колонки «торговец» */
+  .mk-list .mk-row { grid-template-columns: 48px minmax(0, 1fr) 140px 80px 190px 170px; }
+  .mk-list .mk-pcell { padding-left: 12px; border-left: 1px solid var(--line); }
+}
+@media (max-width: 640px) {
+  .mk-tools { padding: 8px; }
+  .mk-tools .search { min-width: 0; flex-basis: 100%; }
+  .mk-tools select { flex: 1 1 auto; }
+  .mk-list .mk-price { font-size: 18px; }
+}
+
+/* ---------- Оружие: вкладки-переключатель с бегущей планкой ---------- */
+.wp-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0; max-width: 360px; margin: 4px 0 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-s, 3px); background: color-mix(in srgb, var(--panel) 70%, var(--bg)); }
+.wp-tabs button { position: relative; z-index: 1; min-height: 42px; border: 0; margin: 0; font-family: var(--pt-head); font-size: 15px; font-weight: 600;
+  letter-spacing: .4px; transition: color var(--dur-2, 220ms); }
+.wp-tabs button.on { color: var(--on-accent); }
+.wp-tabs button::after { display: none; }
+.wp-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.wp-tabs::after { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 2px; background: var(--accent);
+  transition: transform var(--dur-2, 220ms) var(--pt-ease); }
+.wp-tabs[data-tab="ammo"]::after { transform: translateX(calc(100% - 3px)); }
+@media (hover: hover) { .wp-tabs button:not(.on):hover { color: var(--text); } }
+
+.wp-page .toolbar { margin-bottom: 8px; }
+.wp-page .toolbar .search { min-height: 44px; font-size: 16px; padding-left: 40px; background-color: var(--sunken);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%239aa197' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7.5' cy='7.5' r='5.5'/%3E%3Cpath d='M12 12l4.5 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: 13px 50%; }
+@media (min-width: 641px) { .wp-list .gprice .wp-buy { display: block; } }
+.wp-page .toolbar select { min-height: 44px; }
+
+/* ---------- Оружие: строка-карточка с приборами ---------- */
+.wp-list .wp-row { border-radius: var(--radius-s, 3px); }
+@media (hover: hover) { .wp-list .wp-row:hover { box-shadow: inset 3px 0 0 var(--accent); } }
+.wp-list .wp-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wp-list .gimg { border-radius: 2px; background: radial-gradient(ellipse at 50% 60%, var(--panel2), var(--sunken) 80%); }
+.wp-list .title { font-family: var(--pt-head); font-weight: 500; font-size: 16px; letter-spacing: .2px; }
+.wp-list .tag { border-radius: 2px; font-variant-numeric: tabular-nums; }
+.wp-list .gprice { font-family: var(--pt-head); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--link, var(--accent)); }
+.wp-list .gprice .ref-cap { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 12px; font-weight: 400; color: var(--muted); }
+
+/* Приборы: цифра узким шрифтом, подпись, шкала «лучше — длиннее» */
+.wp-list .wp-stats { gap: 4px; }
+.wp-list .wp-stat { min-width: 76px; padding: 5px 10px 7px; border-radius: 2px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); }
+.wp-list .wp-stat b { font-family: var(--pt-head); font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wp-list .wp-stat b small { font-family: var(--pt-head); font-size: 13px; }
+.wp-gauge { display: block; width: 100%; height: 3px; margin-top: 4px; background: color-mix(in srgb, var(--line) 80%, transparent); overflow: hidden; }
+.wp-gauge > i { display: block; height: 100%; width: calc(var(--v, 0) * 100%); background: var(--accent); transform-origin: left center;
+}
+
+/* ---------- Патроны: правило в рамке, шкала классов, пробитие с полоской ---------- */
+.wp-lead { position: relative; max-width: 760px; padding: 10px 14px 10px 16px; color: var(--text); border: 1px solid var(--line);
+  border-left: 3px solid var(--accent); border-radius: 2px; background: color-mix(in srgb, var(--panel) 70%, var(--bg)); }
+.wp-page .ref-pen-legend { margin: 0 0 12px; gap: 4px; }
+.wp-page .ref-pen-legend .pen { min-width: 32px; border-radius: 2px; font-family: var(--pt-head); font-variant-numeric: tabular-nums; }
+.wp-ammo td { font-variant-numeric: tabular-nums; }
+.wp-ammo .pen { border-radius: 2px; font-family: var(--pt-head); font-variant-numeric: tabular-nums; }
+.wp-ammo .wp-gauge { display: inline-block; vertical-align: middle; width: 44px; margin: 0 0 0 8px; }
+/* Полоска пробития — цвета класса брони, как бейдж рядом (цвета .pen из styles.css) */
+.wp-ammo .pen0 + .wp-gauge > i { background: #585858; } .wp-ammo .pen1 + .wp-gauge > i { background: #b0503e; }
+.wp-ammo .pen2 + .wp-gauge > i { background: #c9763c; } .wp-ammo .pen3 + .wp-gauge > i { background: #cfa63e; }
+.wp-ammo .pen4 + .wp-gauge > i { background: #9cbf4a; } .wp-ammo .pen5 + .wp-gauge > i { background: #5fbf6a; }
+.wp-ammo .pen6 + .wp-gauge > i { background: #4fb3b8; }
+.wp-ammo tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (max-width: 640px) {
+  .wp-tabs { max-width: none; }
+  .wp-page .toolbar .search { flex-basis: 100%; min-width: 0; }
+  .wp-page .toolbar select { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .wp-list .title { font-size: 15px; }
+  .wp-list .gprice { font-size: 15px; }
+  .wp-ammo .wp-gauge { display: none; }
+  /* Длинное имя патрона переносится, а не раздувает липкую первую колонку на пол-экрана */
+  .wp-ammo td:first-child { white-space: normal; }
+  .wp-ammo td:first-child .cell-item { width: 132px; line-height: 1.25; overflow-wrap: anywhere; }
+}
+
+/* ---------- Движение страницы ----------
+   Лесенку строк, вход страницы и раскрытие details делает основа (r6-motion.css); здесь — своё, по смыслу.
+   Задержка привязана к лесенке основы: --r6-i × --stagger + 80 ms, плюс своя пауза, чтобы деталь сыграла после строки.
+   key у списков (категория|сортировка, калибр|сортировка) перемонтирует строки — всё проигрывается заново на действие. */
+@keyframes pt-rise { from { opacity: 0; transform: translateY(5px); } }
+@keyframes pt-sink { from { opacity: 0; transform: translateY(-5px); } }
+@keyframes pt-stamp { 0% { opacity: 0; transform: scale(1.35) rotate(-4deg); } 60% { opacity: 1; transform: scale(.97) rotate(0); } }
+@keyframes pt-fill { from { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Считается на самой строке: там основа задаёт её номер --r6-i */
+  .mk-list > *, .wp-list > *, .wp-ammo tbody > tr { --pt-after: calc(var(--r6-i, 0) * var(--stagger, 35ms) + 80ms); }
+  /* 1. Изменение за 48 ч: бирка всплывает вверх, если цена росла, и опускается, если падала */
+  .mk-list .mk-delta.up { animation: pt-rise var(--dur-3, 420ms) var(--pt-ease) backwards; animation-delay: calc(var(--pt-after) + 180ms); }
+  .mk-list .mk-delta.down { animation: pt-sink var(--dur-3, 420ms) var(--pt-ease) backwards; animation-delay: calc(var(--pt-after) + 180ms); }
+  /* 2. «Торговцу выгоднее» ставится штампом */
+  .mk-list .mk-trader.ref-better { animation: pt-stamp var(--dur-3, 420ms) var(--pt-ease) backwards; animation-delay: calc(var(--pt-after) + 260ms); }
+  /* 3. Шкалы стволов и пробития растут от нуля */
+  .wp-gauge > i { animation: pt-fill 700ms var(--pt-ease) backwards; animation-delay: calc(var(--pt-after) + 200ms); }
+  .wp-list .wp-stat:nth-child(2) .wp-gauge > i { animation-delay: calc(var(--pt-after) + 260ms); }
+  .wp-list .wp-stat:nth-child(3) .wp-gauge > i { animation-delay: calc(var(--pt-after) + 320ms); }
+  /* 4. Переключатель «Оружие / Патроны» — планка переезжает (transition на transform выше) */
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-tabs::after, .wp-tabs button { transition: none; }
+}
+
+/* ---------- Волна 3: контраст во всех пяти темах (замер скриптом, порог 5:1) ----------
+   Цены: в «Тельняшке» и «Металле» акцент почти белый — цены красим --link, как .price в r3-misc.css (в остальных темах --link нет).
+   Бирка падения и «торговцы»: --st-bad на --st-bad-bg давал 4.7–4.9:1 при 12 px — светлее на пятую часть.
+   Бейджи пробития (.pen* захардкожены в styles.css, во всех темах): pen1 — тёмный текст на красном 3.65:1 → белый (5.7:1),
+   pen0 — #eee на #6b6b6b 4.59:1 → фон #585858 (6.1:1). Только на своих страницах, цвет классов не меняется. */
+.mk-list .mk-delta.down { color: color-mix(in srgb, var(--st-bad, var(--bad)) 80%, var(--text)); }
+.wp-page .pen1 { color: #fff; }
+.wp-page .pen0 { background: #585858; color: #eee; }

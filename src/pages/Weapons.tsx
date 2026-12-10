@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useData, State, Search, norm, Img } from '../ui';
 import { rub, num, loadItems } from '../api';
 import type { Item } from '../api';
@@ -49,9 +50,9 @@ const AMMO = { q: K.weapons.q + ':ammo', cal: K.weapons.cal + ':ammo', sort: K.w
 export default function Weapons() {
   const [tab, setTab] = useSession(K.weapons.tab, 'guns', TAB_C);
   return (
-    <section className="ref-page">
+    <section className="ref-page wp-page">
       <PageHeader route="weapons" title="Оружие и патроны" sub="Характеристики стволов и какой патрон пробьёт броню противника." />
-      <div className="tabs">
+      <div className="tabs wp-tabs" data-tab={tab}>
         <button className={tab === 'guns' ? 'on' : ''} onClick={() => setTab('guns')}>Оружие</button>
         <button className={tab === 'ammo' ? 'on' : ''} onClick={() => setTab('ammo')}>Патроны</button>
       </div>
@@ -89,6 +90,14 @@ function Guns() {
   const [lim, setLim] = useState({ key: limitKey, n: GUN_STEP });
   const limit = lim.key === limitKey ? lim.n : GUN_STEP;
   const shown = gunsVisible(guns.length, { phone, filtered: !!(q || cal), limit });
+  // Шкалы под цифрами: место ствола среди всех стволов (не только найденных), длиннее — лучше
+  const range = useMemo(() => {
+    const all = (data?.items || []).filter((g: any) => g.gun?.caliber).map((g: any) => g.gun);
+    const max = (f: (p: any) => number) => Math.max(1, ...all.map((p: any) => f(p) || 0));
+    const rvs = all.map((p: any) => p.recoilVertical || 0).filter((v: number) => v > 0);
+    return { rvMin: rvs.length ? Math.min(...rvs) : 0, rvMax: max((p) => p.recoilVertical), ergo: max((p) => p.ergonomics), rate: max((p) => p.fireRate) };
+  }, [data]);
+  const recoilFill = (rv: number) => (rv ? 1 - (rv - range.rvMin) / Math.max(1, range.rvMax - range.rvMin) * 0.92 : 0);
 
   return (
     <>
@@ -111,6 +120,7 @@ function Guns() {
           <li><b>Отдача 42/246</b> — вертикальная / горизонтальная. Меньше — легче попасть очередью.</li>
           <li><b>Эрго</b> (эргономика) — насколько быстро целиться и как долго можно держать прицел. Больше — лучше.</li>
           <li><b>Выстр./мин</b> — скорострельность.</li>
+          <li><b>Полоска под цифрой</b> — место среди всех стволов: чем длиннее, тем лучше (у отдачи длиннее — значит, отдача меньше).</li>
           <li><b>Цена</b> — дешевле всего купить: на барахолке или у торговца. Цифры — для базовой сборки; обвес их меняет.</li>
         </ul>
       </details>
@@ -121,7 +131,7 @@ function Guns() {
         <RefEmpty text="Такого оружия не нашлось" hint="Попробуйте часть названия (например, «АК» или «M4») и «Все калибры»."
           onReset={() => { setQ(''); setCal(''); }} />
       )}
-      <div className="glist">
+      <div className="glist wp-list" key={`${cal}|${sort}`}>
         {guns.slice(0, shown).map((g: any) => {
           const p = g.gun;
           const price = buyPrice(g);
@@ -135,9 +145,9 @@ function Guns() {
                 </div>
               </div>
               <div className="wp-stats">
-                <span className="wp-stat" title="Отдача: вертикальная / горизонтальная. Меньше — лучше"><b>{num(p.recoilVertical)}<small>/{num(p.recoilHorizontal)}</small></b><span>отдача</span></span>
-                <span className="wp-stat" title="Эргономика: больше — лучше"><b>{num(p.ergonomics)}</b><span>эрго</span></span>
-                <span className="wp-stat" title="Скорострельность, выстрелов в минуту"><b>{num(p.fireRate)}</b><span>выстр./мин</span></span>
+                <span className="wp-stat" title="Отдача: вертикальная / горизонтальная. Меньше — лучше"><b>{num(p.recoilVertical)}<small>/{num(p.recoilHorizontal)}</small></b><span>отдача</span><Gauge v={recoilFill(p.recoilVertical)} /></span>
+                <span className="wp-stat" title="Эргономика: больше — лучше"><b>{num(p.ergonomics)}</b><span>эрго</span><Gauge v={(p.ergonomics || 0) / range.ergo} /></span>
+                <span className="wp-stat" title="Скорострельность, выстрелов в минуту"><b>{num(p.fireRate)}</b><span>выстр./мин</span><Gauge v={(p.fireRate || 0) / range.rate} /></span>
               </div>
               <div className="wp-mini">
                 <span>отдача <b>{num(p.recoilVertical)}/{num(p.recoilHorizontal)}</b></span> · <span>эрго <b>{num(p.ergonomics)}</b></span> · <span><b>{num(p.fireRate)}</b>/мин</span>
@@ -153,6 +163,12 @@ function Guns() {
       {open && <ItemModal item={open} allItems={data?.items} needs={lazy.needs} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </>
   );
+}
+
+// Шкала под цифрой (0…1): только вид, растёт от нуля при появлении строки
+function Gauge({ v }: { v: number }) {
+  const f = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
+  return <i className="wp-gauge" aria-hidden="true"><i style={{ '--v': f.toFixed(3) } as CSSProperties} /></i>;
 }
 
 // Сборка целиком на прозрачном фоне; не загрузилась — иконка предмета; нет и её — заглушка с буквой
@@ -186,7 +202,7 @@ function Ammo() {
 
   return (
     <>
-      <p className="lead">Главное в патроне — пробитие: оно решает, пробьёт ли пуля бронежилет и шлем. Ориентир: пробитие ≥ 10 × класс брони противника.</p>
+      <p className="lead wp-lead">Главное в патроне — пробитие: оно решает, пробьёт ли пуля бронежилет и шлем. Ориентир: пробитие ≥ 10 × класс брони противника.</p>
       <PenLegend />
       <div className="toolbar">
         <Search value={q} onChange={setQ} placeholder="M995, BS, ПС…" />
@@ -218,13 +234,13 @@ function Ammo() {
       {data && list.length > 0 && (q || cal) && <ResetFilters onClick={() => { setQ(''); setCal(''); }} />}
       {data && list.length > 0 && (
         <div className="table-wrap">
-          <table className="table first-sticky">
+          <table className="table first-sticky wp-ammo" key={`${cal}|${sort}`}>
             <thead><tr><th>Патрон</th><th title="Цвет — класс брони, который патрон пробивает с хорошим шансом">Пробитие</th><th>Урон</th><th>Урон броне</th><th>Цена</th><th className={cal ? 'narrow-hide' : undefined}>Калибр</th><th>Скорость</th></tr></thead>
             <tbody>
               {list.map((a: any) => (
                 <tr key={a.item.id} className="click" onClick={() => setOpen(a.item)}>
                   <td><div className="cell-item"><Img src={a.item.iconLink} alt="" letter={a.item.shortName || a.item.name} size={28} />{a.item.shortName || a.item.name}</div></td>
-                  <td><span className={`pen pen${penClass(a.penetrationPower)}`} title={penClass(a.penetrationPower) ? `С хорошим шансом пробивает броню до ${penClass(a.penetrationPower)} класса; чем больше запас, тем надёжнее` : 'Против брони слабый'}>{a.penetrationPower}</span></td>
+                  <td><span className={`pen pen${penClass(a.penetrationPower)}`} title={penClass(a.penetrationPower) ? `С хорошим шансом пробивает броню до ${penClass(a.penetrationPower)} класса; чем больше запас, тем надёжнее` : 'Против брони слабый'}>{a.penetrationPower}</span><Gauge v={a.penetrationPower / 70} /></td>
                   <td>{a.projectileCount > 1 ? `${a.damage}×${a.projectileCount}` : a.damage}</td>
                   <td>{a.armorDamage}%</td>
                   <td>{rub(a.price)}</td>

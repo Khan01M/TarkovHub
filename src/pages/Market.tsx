@@ -68,17 +68,17 @@ export default function Market() {
         meta={[data ? <>Найдено: <b>{rows.length}</b></> : null]} />
       <TraderTimers compact />
       <ServerStatus compact />
-      <div className="toolbar">
+      <div className="toolbar mk-tools">
         <Search value={q} onChange={(v) => { setQ(v); setLimit(60); }} placeholder="Например: Слоны, GPU, LEDX, ключ…" />
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" title="Сортировка">
           {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
-      <div className="chips">
+      <div className="chips mk-cats">
         {CATS.map(([v, l]) => <button key={v} className={cat === v ? 'chip on' : 'chip'} onClick={() => { setCat(v); setLimit(60); }}>{l}</button>)}
       </div>
       {filtered && !(data && rows.length === 0) && <ResetFilters onClick={reset} />}
-      <details className="ref-legend">
+      <details className="ref-legend mk-legend">
         <summary>Что значат цены</summary>
         <ul>
           <li><b className="accent">Крупная цена</b> — средняя на барахолке за последние 24 часа. ▲▼ — как она изменилась за 48 часов.</li>
@@ -93,7 +93,8 @@ export default function Market() {
         <RefEmpty text={q ? `По запросу «${q}» ничего нет` : 'В этой категории ничего нет'}
           hint="Попробуйте часть названия или короткое имя (GPU, LEDX, «Слоны») и категорию «Все»." onReset={reset} />
       )}
-      <div className="list">
+      {/* key: смена категории или сортировки заново проигрывает лесенку строк */}
+      <div className="list mk-list" key={`${cat}|${sort}`}>
         {rows.slice(0, limit).map((it: any) => {
           const noFlea = it.types?.includes('noFlea');
           const traderBetter = !!it.best && it.best.priceRUB >= it.flea;

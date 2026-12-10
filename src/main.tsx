@@ -30,6 +30,8 @@ import './styles/trader-timers.css';
 import './styles/r6-look.css';
 import './styles/r6-motion.css';
 import './styles/r6-page-quests.css';
+import './styles/r6-page-market.css';
+import './styles/r6-modal.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());
