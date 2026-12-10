@@ -6,6 +6,7 @@ import Weapons from './pages/Weapons';
 import Bosses from './pages/Bosses';
 import Maps from './pages/Maps';
 import Quests from './pages/Quests';
+import Raid from './pages/Raid';
 import Guides from './pages/Guides';
 import Promo from './pages/Promo';
 import Overview from './pages/Overview';
@@ -24,7 +25,7 @@ import { ROUTES, Route, RouteId } from './routes';
 
 // Компоненты страниц; подписи, иконки и группы разделов — в routes.ts
 const PAGES: Record<RouteId, () => JSX.Element> = {
-  home: Home, overview: Overview, quests: Quests, maps: Maps, market: Market, weapons: Weapons,
+  home: Home, overview: Overview, quests: Quests, raid: Raid, maps: Maps, market: Market, weapons: Weapons,
   bosses: Bosses, hideout: Hideout, needs: Needs, story: Story, terminal: Terminal, promo: Promo, guides: Guides,
 };
 const MODE_NAME: Record<GameMode, string> = { regular: 'PvP', pve: 'PvE' };

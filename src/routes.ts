@@ -2,7 +2,7 @@
 // брали отсюда без циклов импорта (страницы сами импортируют PageHeader).
 import type { IconName } from './icons';
 
-export type RouteId = 'home' | 'overview' | 'quests' | 'maps' | 'market' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'story' | 'terminal' | 'promo' | 'guides';
+export type RouteId = 'home' | 'overview' | 'quests' | 'raid' | 'maps' | 'market' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'story' | 'terminal' | 'promo' | 'guides';
 export type GroupId = 'progress' | 'raid' | 'useful';
 
 /** Группы разделов — как на Главной */
@@ -18,6 +18,7 @@ export const ROUTES: Route[] = [
   { id: 'home', label: 'Главная', icon: 'home', hint: 'С чего начать и все разделы', top: true, tab: true },
   { id: 'overview', label: 'Обзор', icon: 'overview', hint: 'Мои текущие задания и что взять в рейд', group: 'progress', top: true, tab: true },
   { id: 'quests', label: 'Квесты', icon: 'quests', hint: 'Задания торговцев, отметки выполненного', group: 'progress', top: true, tab: true },
+  { id: 'raid', label: 'Рейд', icon: 'raid', hint: 'План на карту: квесты, команда, сюжет, боссы, выходы', group: 'raid' },
   { id: 'maps', label: 'Карты', icon: 'maps', hint: 'Выходы, спавны, точки заданий', group: 'raid', top: true, tab: true },
   { id: 'market', label: 'Барахолка', short: 'Цены', icon: 'market', hint: 'Цены и кому выгоднее продать', group: 'raid', top: true, tab: true },
   { id: 'weapons', label: 'Оружие', icon: 'weapons', hint: 'Стволы и пробитие патронов', group: 'raid', top: true },
