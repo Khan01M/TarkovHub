@@ -8,6 +8,7 @@ import { loadQuestData, useOpenTaskIds, QuestData, QuestTask, Gunsmith } from '.
 import { signIn } from '../auth';
 import PageHeader from '../components/PageHeader';
 import TeamPlan from '../components/TeamPlan';
+import RaidStats from '../components/RaidStats';
 import TraderTimers from '../components/TraderTimers';
 import ServerStatus from '../components/ServerStatus';
 import StoryNow from '../components/StoryNow';
@@ -87,7 +88,7 @@ export default function Overview() {
             {data.goonReports.length > 0 && <GoonTracker data={data} />}
           </div>
           {!data.goonReports.length && <GoonTracker data={data} />}
-          <RaidHistory mode={mode} />
+          <RaidStats mode={mode} />
           {openIds && (
             <>
               <Gunsmiths data={data} current={current} />

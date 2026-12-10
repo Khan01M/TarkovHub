@@ -1,0 +1,66 @@
+/* «Обзор» → «Статистика рейдов» (components/RaidStats.tsx). Токены темы и основы r6; шрифт ≥ 12 px.
+   Анимации: цифры набегают (useCountUp), плитки встают лесенкой (.r6-reveal), полосы растут (r6-fill) —
+   всё только под prefers-reduced-motion: no-preference. */
+
+.rs h4 { margin: 0 0 8px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.rs-sec { min-width: 0; margin-top: 14px; }
+
+/* Плитки с главными цифрами: 4 в ряд на ПК, 2×2 на телефоне */
+.rs-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.rs-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--sunken, var(--panel2));
+  border: 1px solid var(--line); border-radius: var(--radius, 4px); min-width: 0; }
+.rs-tile b { font-size: 26px; line-height: 1.1; color: var(--text); white-space: nowrap; }
+.rs-tile span { font-size: 13px; color: var(--muted); }
+
+.rs-facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 13px; }
+.rs-facts b { color: var(--text); }
+
+.rs-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 24px; }
+
+/* Дни: столбики снизу вверх */
+.rs-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; height: 132px; }
+.rs-day { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; min-width: 0; }
+.rs-day-n { font-size: 13px; min-height: 16px; color: var(--text); }
+.rs-day-col { flex: 1; width: 100%; max-width: 34px; display: flex; align-items: flex-end;
+  background: color-mix(in srgb, var(--line) 40%, transparent); border-radius: 1px; }
+.rs-day-col i { display: block; width: 100%; background: var(--accent); border-radius: 1px; transform-origin: bottom; }
+.rs-day-l { font-size: 12px; color: var(--muted); text-transform: capitalize; }
+.rs-day.zero .rs-day-l { opacity: .7; }
+
+/* Карты: название · число · полоса · среднее время */
+.rs-maps, .rs-last { list-style: none; margin: 0; padding: 0; }
+.rs-maps li { display: grid; grid-template-columns: minmax(84px, 9em) 2.2em minmax(0, 1fr) 5.5em; align-items: center; gap: 8px;
+  min-height: 28px; font-size: 14px; }
+.rs-map-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-map-n { text-align: right; color: var(--text); }
+.rs-bar { height: 8px; background: color-mix(in srgb, var(--line) 40%, transparent); border-radius: 1px; overflow: hidden; }
+.rs-bar i { display: block; height: 100%; background: var(--accent); border-radius: 1px; transform-origin: left; }
+.rs-map-avg { font-size: 12px; text-align: right; white-space: nowrap; }
+
+.rs-last li { display: grid; grid-template-columns: minmax(0, 1fr) auto 5.5em; gap: 10px; align-items: center;
+  min-height: 30px; font-size: 14px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.rs-last li:last-child { border-bottom: 0; }
+.rs-last li > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-last li > :last-child { text-align: right; }
+.rs-last .muted { font-size: 13px; }
+
+/* Честная строка: чего в логах нет */
+.rs-note { margin: 14px 0 6px; padding: 8px 12px; font-size: 13px; border-left: 3px solid var(--st-warn);
+  background: var(--st-warn-bg); border-radius: var(--radius-s, 3px); color: var(--text); }
+.rs-note b { color: var(--st-warn); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rs-bar i { animation: r6-fill 700ms var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 45ms + 150ms); }
+  .rs-day-col i { animation: rs-grow 700ms var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 45ms + 100ms); }
+}
+@keyframes rs-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+@media (max-width: 860px) {
+  .rs-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .rs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rs-tile b { font-size: 22px; }
+  .rs-maps li { grid-template-columns: minmax(72px, 7.5em) 2em minmax(0, 1fr) 4.8em; gap: 6px; }
+  .rs-last li { grid-template-columns: minmax(0, 1fr) auto 4.8em; gap: 8px; }
+}
