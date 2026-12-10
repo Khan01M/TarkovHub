@@ -7,7 +7,7 @@ import {
 
 const task = (id: string, extra: Partial<Task> = {}): Task => ({
   id, name: 'Квест ' + id, minPlayerLevel: 1, kappaRequired: false, trader: 'Прапор', map: null,
-  objectives: [], requires: [], reqs: [], loyalty: 1, traderReqs: [], ...extra,
+  objectives: [], requires: [], reqs: [], loyalty: 1, traderReqs: [], maps: [], ...extra,
 });
 const marks = (...keys: string[]) => Object.fromEntries(keys.map((k) => [k, true]));
 const open = (tasks: Task[], done: Record<string, boolean>, faction = '') => [...openTaskIds(tasks, done, faction)].sort();

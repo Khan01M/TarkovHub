@@ -359,7 +359,10 @@ export const loadMaps = () => load<{ maps: MapInfo[]; bosses: Boss[] }>('maps', 
 export type TaskObjective = { id: string; description: string; optional: boolean; give?: { items: string[]; count: number; fir: boolean } };
 export type Task = {
   id: string; name: string; minPlayerLevel: number; kappaRequired: boolean; experience?: number; wikiLink?: string;
-  trader: string; map: string | null; objectives: TaskObjective[]; requires: string[];
+  trader: string; map: string | null;
+  /** Все локации квеста по-русски: основная карта и карты из целей, без дублей ([] — любая карта) */
+  maps: string[];
+  objectives: TaskObjective[]; requires: string[];
   /** Предыдущие квесты: id и нужный статус (complete — выполнен, active — взят, failed — провален) */
   reqs: { id: string; status: string[] }[];
   /** С 1.1.0 квесты открываются пачками: счётчик ветки торговца (id) и нужное значение */
@@ -375,6 +378,34 @@ export type Task = {
   /** Прочие требования к торговцам: «Лыжник ЛЛ2», «репутация у Лыжника ≥ 0,2» */
   traderReqs: string[];
 };
+
+// Варианты одной локации в целях квестов — в фильтре по картам это одна карта:
+// ночной Завод -> Завод, Эпицентр 21+ -> Эпицентр, Лаборатория (Dark) -> Лаборатория
+// (квест «на Заводе» обычно перечисляет оба id; Dark-лаба на 12.2026 встречается только вместе с обычной).
+// «Ground Zero Обучение» (Sandbox_start, ground-zero-tutorial) — стартовый Эпицентр для новичков: та же локация,
+// в 8 квестах из 11 он без обычного Эпицентра, поэтому не прячем, а сводим к Эпицентру.
+const SAME_MAP: Record<string, string> = {
+  '59fc81d786f774390775787e': '55f2d3fd4bdc2d5f408b4567',
+  '65b8d6f5cdde2479cb2a3125': '653e6760052c01c1c805532f',
+  '68236e8153654e8c1200798a': '653e6760052c01c1c805532f',
+  '6a294a5b5eb5f9a1700417b7': '5b0fc42d86f7744a585f9105',
+};
+
+/** Русские названия всех локаций квеста: t.map и objectives[].maps (в данных — массивы id строками,
+ *  на всякий случай принимаем и объекты { id }). Без перевода — пропускаем, одинаковые названия сливаем. */
+export function taskMapNames(t: any, mapsRu: Record<string, string>): string[] {
+  const out: string[] = [];
+  const add = (m: any) => {
+    const raw = typeof m === 'string' ? m : m?.id;
+    if (!raw) return;
+    const id = SAME_MAP[raw] || raw;
+    const name = mapsRu[`${id} Name`];
+    if (name && !out.includes(name)) out.push(name);
+  };
+  add(t?.map);
+  for (const o of t?.objectives || []) for (const m of o?.maps || []) add(m);
+  return out;
+}
 
 export const loadTasks = () => load<{ tasks: Task[]; traders: TraderInfo[] }>('tasks', async () => {
   const mode = getGameMode();
@@ -396,6 +427,7 @@ export const loadTasks = () => load<{ tasks: Task[]; traders: TraderInfo[] }>('t
     id: t.id, name: tr(ru, t.name), minPlayerLevel: t.minPlayerLevel || 1, kappaRequired: !!t.kappaRequired,
     experience: t.experience, wikiLink: t.wikiLink, trader: traders[t.trader] || '',
     map: t.map ? (mapsRu[`${t.map} Name`] ?? null) : null,
+    maps: taskMapNames(t, mapsRu),
     objectives: (t.objectives || []).map((o: any): TaskObjective => ({
       id: o.id, description: tr(ru, o.description), optional: !!o.optional,
       give: o.type === 'giveItem' && (o.items || []).length && o.count > 0

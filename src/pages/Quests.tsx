@@ -13,7 +13,7 @@ import type { Task } from '../api';
 import PageHeader from '../components/PageHeader';
 import RefEmpty from '../components/RefEmpty';
 import { useStored, useSession, flag, K } from '../storage';
-import { activeFilters } from '../questFilters';
+import { activeFilters, allMaps, ANY_MAP, countByMap, doneByFriends, friendsDoneText, mapChips, onMap, questMaps, validMap } from '../questFilters';
 import { toast } from '../components/Toast';
 
 const fmt = (n: number) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(n);
@@ -29,6 +29,7 @@ export default function Quests() {
   const [mapF, setMapF] = useSession(K.quests.map, '');
   const [kappa, setKappa] = useSession(K.quests.kappa, false, flag);
   const [hideDone, setHideDone] = useSession(K.quests.hideDone, false, flag);
+  const [friendsF, setFriendsF] = useSession(K.quests.friendsDone, false, flag);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [howtoSeen, setHowtoSeen] = useStored(K.quests.howtoSeen, false, flag);
   const [open, setOpen] = useState<string | null>(null);
@@ -56,7 +57,8 @@ export default function Quests() {
     viewed!.done.forEach((id) => { o[id] = true; });
     return o;
   }, [readOnly, viewed, myDone]);
-  const others = team.team.filter((t) => t.userId !== (readOnly ? viewed!.userId : a.userId));
+  const othersOf = readOnly ? viewed!.userId : a.userId;
+  const others = useMemo(() => team.team.filter((t) => t.userId !== othersOf), [team.team, othersOf]);
 
   // Уровень ЧВК и лояльность: свои — из настроек (или по выполненным квестам), у товарища — только по его квестам
 
@@ -101,18 +103,31 @@ export default function Quests() {
   const together = useMemo(() => takenByAll(taskIds, myMarks, pickedMates.map((m) => m.done)), [taskIds, myMarks, pickedMates]);
   const togetherCount = (m: Teammate) => takenByAll(taskIds, myMarks, [m.done]).size;
   const pickedNames = pickedMates.map((m) => m.name).join(', ');
+  // «Выполнили друзья»: не выполнено у того, чей прогресс на экране, но выполнено у кого-то ещё из команды.
+  // Без команды (не вошли, никого нет) фильтра нет вовсе, даже если флаг остался в sessionStorage.
+  const hasFriends = others.length > 0;
+  const friendsOn = friendsF && hasFriends;
+  const byFriends = useMemo(() => doneByFriends(taskIds, done, others), [taskIds, done, others]);
   // Торговцы в игровом порядке, только те, у кого есть квесты
   const traderInfo = useMemo(() => (data?.traders || []).filter((t) => tasks.some((x) => x.trader === t.name)), [data, tasks]);
   const traders = traderInfo.map((t) => t.name);
-  const maps = useMemo(() => Array.from(new Set(tasks.map((t) => t.map).filter(Boolean))).sort() as string[], [tasks]);
+  // Все локации квестов (основная карта и карты из целей); сохранённая карта, которой больше нет, — это «Все»
+  const maps = useMemo(() => allMaps(tasks), [tasks]);
+  const activeMap = validMap(mapF, maps);
 
   // В режиме «по лояльности» всегда выбран один торговец
   // В режиме «по лояльности» всегда выбран один торговец; в «открытых» можно выбрать и «все»
   const byLoyalty = !onlyOpen && view === 'loyalty';
   const activeTrader = byLoyalty ? (traders.includes(trader) ? trader : traders[0] || '') : (traders.includes(trader) ? trader : '');
-  const openCount = (tr: string) => tasks.filter((t) => (!tr || t.trader === tr) && avail[t.id]?.state === 'open').length;
+  const isOpen = (t: Task) => avail[t.id]?.state === 'open';
+  // Счётчики согласованы: у торговцев — с учётом выбранной карты, у карт — с учётом выбранного торговца
+  const openCount = (tr: string, map = activeMap) => tasks.filter((t) => (!tr || t.trader === tr) && onMap(t, map) && isOpen(t)).length;
+  const mapRow = useMemo(() => {
+    const open = tasks.filter((t) => (!activeTrader || t.trader === activeTrader) && avail[t.id]?.state === 'open');
+    return { all: open.length, chips: mapChips(countByMap(open), maps, activeMap) };
+  }, [tasks, activeTrader, avail, maps, activeMap]);
 
-  const active = activeFilters({ q, map: mapF, kappa, hideDone, trader: activeTrader, together: togetherOn, onlyOpen, byLoyalty });
+  const active = activeFilters({ q, map: activeMap, kappa, hideDone, trader: activeTrader, together: togetherOn, onlyOpen, byLoyalty, friendsDone: friendsOn });
   const panelActive = active.filter((f) => f.panel);
   const anyFilter = active.length > 0;
   const listTrader = !byLoyalty && !onlyOpen; // торговец выбирается в блоке «Фильтры»
@@ -121,13 +136,14 @@ export default function Quests() {
     if (id === 'map') setMapF('');
     if (id === 'kappa') setKappa(false);
     if (id === 'hideDone') setHideDone(false);
+    if (id === 'friendsDone') setFriendsF(false);
   };
   // «По лояльности» торговец — вкладка, а не фильтр: его не сбрасываем
-  const resetFilters = () => { if (!byLoyalty) setTrader(''); setMapF(''); setKappa(false); setHideDone(false); setQ(''); setTogetherRaw(''); };
+  const resetFilters = () => { if (!byLoyalty) setTrader(''); setMapF(''); setKappa(false); setHideDone(false); setFriendsF(false); setQ(''); setTogetherRaw(''); };
 
   // Только что отмеченный квест не исчезает из-под пальца: держим его в списке (приглушённым),
   // пока не сменились фильтры или вы не ушли со страницы
-  const filterKey = [scope, view, activeTrader, mapF, kappa, hideDone, q, togetherRaw, viewing, faction].join('|');
+  const filterKey = [scope, view, activeTrader, activeMap, kappa, hideDone, friendsOn, q, togetherRaw, viewing, faction].join('|');
   const [heldState, setHeld] = useState(NO_HELD);
   // Фильтры сменились — сбрасываем сразу (сброс состояния во время отрисовки, как советует React)
   const synced = syncHeld(heldState, filterKey);
@@ -136,15 +152,21 @@ export default function Quests() {
   const hold = (id: string) => setHeld((h) => holdId(h, filterKey, id, !!avail[id]?.active));
   const activeNow = (id: string) => (held.has(id) ? !!held.get(id) : !!avail[id]?.active);
 
-  const list = useMemo(() => {
+  // Всё, кроме «Выполнили друзья», — от этого списка считается число на его чипе
+  const baseList = useMemo(() => {
     const nq = norm(q);
     return tasks
-      .filter((t) => (!activeTrader || t.trader === activeTrader) && (!mapF || t.map === mapF) && (!kappa || t.kappaRequired) && (!hideDone || !done[t.id] || held.has(t.id)))
+      .filter((t) => (!activeTrader || t.trader === activeTrader) && onMap(t, activeMap) && (!kappa || t.kappaRequired) && (!hideDone || !done[t.id] || held.has(t.id)))
       .filter((t) => !onlyOpen || avail[t.id]?.state === 'open' || held.has(t.id))
       .filter((t) => !togetherOn || together.has(t.id) || held.has(t.id))
-      .filter((t) => !nq || norm(t.name).includes(nq) || t.objectives.some((o) => norm(o.description).includes(nq)))
-      .sort((a, b) => (onlyOpen ? Number(activeNow(b.id)) - Number(activeNow(a.id)) : 0) || a.loyalty - b.loyalty || a.minPlayerLevel - b.minPlayerLevel || a.name.localeCompare(b.name, 'ru'));
-  }, [tasks, q, activeTrader, mapF, kappa, hideDone, done, onlyOpen, avail, togetherOn, together, held]);
+      .filter((t) => !nq || norm(t.name).includes(nq) || t.objectives.some((o) => norm(o.description).includes(nq)));
+  }, [tasks, q, activeTrader, activeMap, kappa, hideDone, done, onlyOpen, avail, togetherOn, together, held]);
+  const friendsCount = useMemo(() => baseList.filter((t) => byFriends.has(t.id)).length, [baseList, byFriends]);
+  const list = useMemo(() => baseList
+    .filter((t) => !friendsOn || byFriends.has(t.id) || held.has(t.id))
+    .sort((a, b) => (onlyOpen ? Number(activeNow(b.id)) - Number(activeNow(a.id)) : 0) || a.loyalty - b.loyalty || a.minPlayerLevel - b.minPlayerLevel || a.name.localeCompare(b.name, 'ru')),
+  // activeNow читает held и avail — они в зависимостях
+  [baseList, friendsOn, byFriends, held, onlyOpen, avail]);
 
   const groups = useMemo(() => {
     if (!byLoyalty) return [];
@@ -177,12 +199,13 @@ export default function Quests() {
 
   const card = (t: (typeof tasks)[number]) => {
     const takers = others.filter((o) => isTaken(o.done, t.id));
+    const finishers = others.filter((o) => o.done.has(t.id));
     const ak = 'a:' + t.id;
     // «Взят в игре» — только у открытого или уже взятого: «a:» открывает квест в обход замков.
     // Только что переключённый не прячем — снятую по ошибке галочку можно вернуть.
     const canTake = !readOnly && !done[t.id] && (avail[t.id]?.state === 'open' || !!done[ak] || held.has(t.id));
     // Оставлен в списке после отметки, хотя под фильтр уже не подходит — приглушаем
-    const dim = held.has(t.id) && ((hideDone && !!done[t.id]) || (onlyOpen && avail[t.id]?.state !== 'open') || (togetherOn && !together.has(t.id)));
+    const dim = held.has(t.id) && ((hideDone && !!done[t.id]) || (onlyOpen && avail[t.id]?.state !== 'open') || (togetherOn && !together.has(t.id)) || (friendsOn && !byFriends.has(t.id)));
     const st = avail[t.id];
     // Справка по цепочке у открытых и выполненных — одной строкой; у закрытых всё это — в «Что мешает»
     const info = [
@@ -207,13 +230,14 @@ export default function Quests() {
             {avail[t.id]?.active && <span className="badge open">взят</span>}
             {!onlyOpen && avail[t.id]?.state === 'open' && !avail[t.id]?.active && <span className="badge open">открыт</span>}
             {!onlyOpen && avail[t.id]?.state === 'locked' && <span className="badge lock" title={avail[t.id].why.join('; ')}>🔒 закрыт</span>}
+            {/* Кто из команды уже выполнил — плашкой в шапке, цветом «выполнено»; полный список имён — в раскрытой карточке */}
+            {finishers.length > 0 && (
+              <span className="fd-pill" title={`Уже выполнил(и): ${finishers.map((o) => o.name).join(', ')}`}>
+                <span className="fd-faces" aria-hidden="true">{finishers.slice(0, 3).map((o) => <Avatar key={o.userId} p={o} small />)}</span>
+                <span className="fd-text"><span aria-hidden="true">✓ </span>{friendsDoneText(finishers.map((o) => o.name))}</span>
+              </span>
+            )}
           </div>
-          {others.some((o) => o.done.has(t.id)) && (
-            <div className="also">
-              {others.filter((o) => o.done.has(t.id)).map((o) => <Avatar key={o.userId} p={o} small />)}
-              <span className="muted small">{others.filter((o) => o.done.has(t.id)).map((o) => o.name).join(', ')} {readOnly ? '' : 'уже выполнил(и)'}</span>
-            </div>
-          )}
           {takers.length > 0 && (
             <div className="also">
               {takers.map((o) => <Avatar key={o.userId} p={o} small />)}
@@ -222,7 +246,7 @@ export default function Quests() {
           )}
           <div className="muted small">
             {!done[t.id] && objDone(t) > 0 && t.objectives.length > 1 && <span className="obj-count">целей {objDone(t)}/{t.objectives.length} · </span>}
-            {byLoyalty ? '' : `${t.trader} · `}{t.map || 'любая карта'} · ур. {t.minPlayerLevel}
+            {byLoyalty ? '' : `${t.trader} · `}{t.map || questMaps(t).join(', ') || 'любая карта'} · ур. {t.minPlayerLevel}
           </div>
         </div>
       </div>
@@ -232,6 +256,12 @@ export default function Quests() {
             <div className="q-acts">
               {t.map && <MapLink name={t.map} task={t.id} />}
               {wiki && <a className="btn ghost small q-act" href={wiki} target="_blank" rel="noreferrer">Wiki ↗</a>}
+            </div>
+          )}
+          {finishers.length > 1 && (
+            <div className="also fd-all">
+              {finishers.map((o) => <Avatar key={o.userId} p={o} small />)}
+              <span className="small">Уже выполнили: {finishers.map((o) => o.name).join(', ')}</span>
             </div>
           )}
           {st?.state === 'locked' && (
@@ -306,7 +336,7 @@ export default function Quests() {
         <div className="progress"><div className="bar"><i style={{ width: `${(doneCount / tasks.length) * 100}%` }} /></div><span className="small">{readOnly ? `${viewed!.name}, ` : ''}{modeLabel}: выполнено {doneCount} из {tasks.length}</span></div>
       )}
       <div className="seg scope">
-        <button className={onlyOpen ? 'on' : ''} onClick={() => setScope('open')}>Открытые сейчас <b>{openCount('')}</b></button>
+        <button className={onlyOpen ? 'on' : ''} onClick={() => setScope('open')}>Открытые сейчас <b>{openCount('', '')}</b></button>
         <button className={!onlyOpen ? 'on' : ''} onClick={() => setScope('all')}>Все квесты <b>{tasks.length}</b></button>
       </div>
       {onlyOpen ? (
@@ -338,6 +368,13 @@ export default function Quests() {
             <button className={!activeTrader ? 'chip on' : 'chip'} onClick={() => setTrader('')}>Все <b>{openCount('')}</b></button>
             {traders.map((t) => <button key={t} className={t === activeTrader ? 'chip on' : 'chip'} onClick={() => setTrader(t)}>{t} <b>{openCount(t)}</b></button>)}
           </div>
+          {/* Второй ряд — локации: квест считается на каждой карте, где у него есть цели */}
+          {maps.length > 0 && (
+            <div className="chips q-maps" role="group" aria-label="Карта">
+              <button className={!activeMap ? 'chip on' : 'chip'} aria-pressed={!activeMap} onClick={() => setMapF('')}>Все карты <b>{mapRow.all}</b></button>
+              {mapRow.chips.map((c) => <button key={c.value} className={c.value === activeMap ? 'chip on' : 'chip'} aria-pressed={c.value === activeMap} onClick={() => setMapF(c.value)}>{c.label} <b>{c.count}</b></button>)}
+            </div>
+          )}
         </>
       ) : (
         <>
@@ -363,10 +400,18 @@ export default function Quests() {
         {listTrader && (
           <select value={activeTrader} onChange={(e) => setTrader(e.target.value)} aria-label="Торговец"><option value="">Все торговцы</option>{traders.map((t) => <option key={t}>{t}</option>)}</select>
         )}
-        <select value={mapF} onChange={(e) => setMapF(e.target.value)} aria-label="Карта"><option value="">Все карты</option>{maps.map((m) => <option key={m}>{m}</option>)}</select>
+        {!onlyOpen && (
+          <select value={activeMap} onChange={(e) => setMapF(e.target.value)} aria-label="Карта"><option value="">Все карты</option>{maps.map((m) => <option key={m}>{m}</option>)}<option value={ANY_MAP}>Любая карта</option></select>
+        )}
         <div className="chips pg-wrap">
           <button className={kappa ? 'chip on' : 'chip'} aria-pressed={kappa} onClick={() => setKappa(!kappa)} title="«Каппа» — самый большой защищённый контейнер, его дают за квест «Коллекционер». Цель на поздний вайп.">Нужны для Каппы</button>
           {!onlyOpen && <button className={hideDone ? 'chip on' : 'chip'} aria-pressed={hideDone} onClick={() => setHideDone(!hideDone)}>Скрыть выполненные</button>}
+          {hasFriends && (
+            <button className={friendsOn ? 'chip fd-chip on' : 'chip fd-chip'} aria-pressed={friendsOn} onClick={() => setFriendsF(!friendsF)}
+              title={readOnly ? `Не выполнены у игрока ${viewed!.name}, но выполнены у кого-то из команды` : 'Не выполнены у вас, но выполнены у кого-то из команды — можно спросить, как делал'}>
+              <span aria-hidden="true">✓ </span>Выполнили друзья <b>{friendsCount}</b>
+            </button>
+          )}
         </div>
       </div>
       {/* При пустом списке сброс — только в q-empty, чтобы не было двух одинаковых кнопок */}

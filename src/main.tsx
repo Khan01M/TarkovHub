@@ -16,6 +16,7 @@ import './styles/r5-home.css';
 import './styles/r5-a11y.css';
 import './styles/r5-pages.css';
 import './styles/logwatch.css';
+import './styles/friends-done.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

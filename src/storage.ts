@@ -81,7 +81,7 @@ export function useSession<T = string>(key: string, init: T, c: Codec<T> = str a
 
 /** Реестр ключей: против опечаток и коллизий с done:, data:v8:, map* и т.п. */
 export const K = {
-  quests: { q: 's:quests:q', map: 's:quests:map', kappa: 's:quests:kappa', hideDone: 's:quests:hideDone', howtoSeen: 'ui:quests:howtoSeen' },
+  quests: { q: 's:quests:q', map: 's:quests:map', kappa: 's:quests:kappa', hideDone: 's:quests:hideDone', friendsDone: 's:quests:friendsDone', howtoSeen: 'ui:quests:howtoSeen' },
   market: { q: 's:market:q', cat: 's:market:cat', limit: 's:market:limit', sort: 'ui:market:sort' },
   weapons: { q: 's:weapons:q', tab: 's:weapons:tab', cal: 's:weapons:cal', sort: 'ui:weapons:sort' },
   hideout: { q: 's:hideout:q', firOnly: 's:hideout:firOnly', hideGot: 's:hideout:hideGot' },
