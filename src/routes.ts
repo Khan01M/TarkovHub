@@ -2,7 +2,7 @@
 // брали отсюда без циклов импорта (страницы сами импортируют PageHeader).
 import type { IconName } from './icons';
 
-export type RouteId = 'home' | 'overview' | 'quests' | 'raid' | 'maps' | 'market' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'story' | 'terminal' | 'promo' | 'guides';
+export type RouteId = 'home' | 'overview' | 'quests' | 'raid' | 'maps' | 'market' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'story' | 'terminal' | 'promo' | 'guides' | 'news';
 export type GroupId = 'progress' | 'raid' | 'useful';
 
 /** Группы разделов — как на Главной */
@@ -29,6 +29,7 @@ export const ROUTES: Route[] = [
   { id: 'terminal', label: 'Терминал', icon: 'terminal', hint: 'Финал сюжета: готовность команды', group: 'progress' },
   { id: 'promo', label: 'Промокоды', icon: 'promo', hint: 'Рабочие коды на снаряжение', group: 'useful' },
   { id: 'guides', label: 'Гайды', icon: 'guides', hint: 'Механики, заработок, лечение', group: 'useful' },
+  { id: 'news', label: 'Новости', icon: 'news', hint: 'Ивенты, патчи и анонсы', group: 'useful' },
 ];
 
 export const routeById = (id: string): Route => ROUTES.find((r) => r.id === id) || ROUTES[0];

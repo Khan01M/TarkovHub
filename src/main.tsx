@@ -27,6 +27,7 @@ import './styles/friends-done.css';
 import './styles/story-now.css';
 import './styles/trader-timers.css';
 import './styles/raid-stats.css';
+import './styles/news.css';
 // Круг 6, «полевой планшет»: вид и движение — последними, поверх всего
 import './styles/r6-look.css';
 import './styles/r6-motion.css';
