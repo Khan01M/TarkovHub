@@ -6,46 +6,27 @@ import { useAuth, signIn } from '../auth';
 import { hasTerminalProgress, personalSteps, summarize } from '../terminal';
 import { desktop } from '../position';
 import { Icon, IconName } from '../icons';
-import { GROUPS as G } from '../routes';
+import { GROUPS as G, ROUTES, GroupId } from '../routes';
 import ItemModal, { useLazyNeeds } from '../components/ItemModal';
 import type { Item } from '../api';
 import { plural } from '../components/PageHeader';
 import { doneQuestCount, topLootPerSlot } from '../viewState';
 import { heroCta } from '../homeHero';
-import StoryNow from '../components/StoryNow';
-import NewsEvents from '../components/NewsEvents';
 import HeroRadar from '../components/HeroRadar';
 import { useCountUp } from '../components/useCountUp';
+import StoryNow from '../components/StoryNow';
+import NewsEvents from '../components/NewsEvents';
+import QuickActions from '../components/QuickActions';
 
 type Section = { href: string; title: string; text: string; icon: IconName };
-const GROUPS: { title: string; text: string; items: Section[] }[] = [
-  {
-    ...G.progress,
-    items: [
-      { href: '#/overview', title: 'Обзор', text: 'Текущие задания: на какую карту идти и что взять с собой', icon: 'overview' },
-      { href: '#/quests', title: 'Квесты', text: 'Все задания торговцев. Здесь отмечаете выполненное', icon: 'quests' },
-      { href: '#/hideout', title: 'Убежище', text: 'Что нужно для улучшений — какие предметы не продавать', icon: 'hideout' },
-      { href: '#/story', title: 'Сюжет', text: 'Все 10 глав: как начать, что делать, развилки и концовки', icon: 'story' },
-      { href: '#/terminal', title: 'Терминал', text: 'Финал сюжета: пропуск, переход с Берега, готовность команды', icon: 'terminal' },
-    ],
-  },
-  {
-    ...G.raid,
-    items: [
-      { href: '#/maps', title: 'Карты', text: desktop ? 'Выходы, спавны, точки заданий и ваша позиция в рейде' : 'Выходы, спавны и точки заданий', icon: 'maps' },
-      { href: '#/bosses', title: 'Боссы', text: 'Где появляются, с каким шансом и какой охраной', icon: 'bosses' },
-      { href: '#/weapons', title: 'Оружие и патроны', text: 'Какой патрон пробивает броню, отдача и эргономика стволов', icon: 'weapons' },
-      { href: '#/market', title: 'Барахолка', text: 'Сколько стоит предмет и кому его выгоднее продать', icon: 'market' },
-    ],
-  },
-  {
-    ...G.useful,
-    items: [
-      { href: '#/guides', title: 'Гайды', text: 'Механики, заработок, лечение — для новичков и не только', icon: 'guides' },
-      { href: '#/promo', title: 'Промокоды', text: 'Рабочие коды на снаряжение и как их активировать', icon: 'promo' },
-    ],
-  },
-];
+// Карточки разделов — из ROUTES (порядок и группы там же): новый раздел появляется на Главной сам
+const GROUPS: { title: string; text: string; items: Section[] }[] = (Object.keys(G) as GroupId[]).map((g) => ({
+  ...G[g],
+  items: ROUTES.filter((r) => r.group === g).map((r) => ({
+    href: `#/${r.id}`, title: r.label, icon: r.icon,
+    text: r.id === 'maps' && desktop ? 'Выходы, спавны, точки заданий и ваша позиция в рейде' : r.card || r.hint,
+  })),
+})).filter((g) => g.items.length > 0);
 
 const START_KEY = 'nav:startHidden';
 // Ответ Supabase с ошибкой signIn сам кладёт в состояние auth; исключение (например, не загрузился модуль) — только в консоль
@@ -117,6 +98,7 @@ export default function Home() {
       </div>
       <StoryNow where="home" />
       <NewsEvents />
+      <QuickActions />
       {startOpen && <StartSteps onHide={closeStart} />}
       {GROUPS.map((g) => (
         <div key={g.title} className="nav-group">

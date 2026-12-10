@@ -8,10 +8,10 @@ import { loadQuestData, useOpenTaskIds, QuestData, QuestTask, Gunsmith } from '.
 import { signIn } from '../auth';
 import PageHeader from '../components/PageHeader';
 import TeamPlan from '../components/TeamPlan';
-import RaidStats from '../components/RaidStats';
+import StoryNow from '../components/StoryNow';
 import TraderTimers from '../components/TraderTimers';
 import ServerStatus from '../components/ServerStatus';
-import StoryNow from '../components/StoryNow';
+import RaidStats from '../components/RaidStats';
 import { ObjIcon } from '../icons';
 
 
@@ -104,8 +104,10 @@ export default function Overview() {
 // ---------- Шапка рейда: куда идти и что взять ----------
 type MapRow = { id: string; name: string; tasks: number; objectives: number };
 const goMap = (id: string) => { try { localStorage.setItem('mapById', id); } catch { /* ignore */ } };
-const toRaidItems = () => document.getElementById('ov-raid')?.scrollIntoView({ block: 'start',
+const scrollToBlock = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start',
   behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+const toRaidItems = () => scrollToBlock('ov-raid');
+const toCurrent = () => scrollToBlock('ov-current');
 
 function RaidHeader({ rows, busy, levelInput }: { rows: MapRow[] | null; busy: boolean; levelInput: ReactNode }) {
   return (
@@ -122,6 +124,7 @@ function RaidHeader({ rows, busy, levelInput }: { rows: MapRow[] | null; busy: b
       </div>
       <div className="ov-raidhead-row">
         <button className="btn small ov-raidhead-go" onClick={toRaidItems} disabled={!rows}>Что взять в рейд ↓</button>
+        <button className="btn small ov-raidhead-go" onClick={toCurrent} disabled={!rows}>Задания ↓</button>
         {levelInput}
       </div>
     </div>
@@ -456,7 +459,7 @@ function CurrentList({ data, current }: { data: QuestData; current: QuestTask[] 
     return Object.entries(g).sort((a, b) => b[1].length - a[1].length);
   }, [data, current]);
   return (
-    <div className="card ov-block">
+    <div className="card ov-block" id="ov-current">
       <h3>Текущие задания ({current.length})</h3>
       <p className="muted small">Отмечать выполненными — на странице <a className="link" href="#/quests">Квесты</a>. Точки заданий — на <a className="link" href="#/maps">Картах</a> (слой «Квесты»).</p>
       {current.length === 0 && <div className="muted small">Открытых заданий сейчас нет. Проверьте уровень выше и лояльность у торговцев на странице «Квесты» — возможно, следующие задания ждут повышения.</div>}

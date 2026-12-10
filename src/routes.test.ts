@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ROUTES, GROUPS, routeById } from './routes';
+import { ROUTES, GROUPS, routeById, moreRoutes, shortName, TOP_MAX, TAB_MAX } from './routes';
 import { ICON_NAMES } from './icons';
 import { plural } from './components/PageHeader';
 
@@ -18,6 +18,44 @@ describe('ROUTES — разделы сайта', () => {
   it('неизвестный адрес ведёт на Главную', () => {
     expect(routeById('nope').id).toBe('home');
     expect(routeById('quests').label).toBe('Квесты');
+  });
+});
+
+describe('меню — правило трёх кликов', () => {
+  const top = ROUTES.filter((r) => r.top).map((r) => r.id);
+  const tab = ROUTES.filter((r) => r.tab).map((r) => r.id);
+
+  it('верхнее меню и вкладки не длиннее лимита', () => {
+    expect(top.length).toBeLessThanOrEqual(TOP_MAX);
+    expect(tab.length).toBeLessThanOrEqual(TAB_MAX);
+  });
+
+  it('порядок меню: Обзор · Рейд · Квесты · Карты · Цены · Нужное · Сюжет · Боссы', () => {
+    expect(top).toEqual(['overview', 'raid', 'quests', 'maps', 'market', 'needs', 'story', 'bosses']);
+    expect(tab).toEqual(['overview', 'raid', 'quests', 'maps', 'market']);
+  });
+
+  it('Главная не в меню: на ПК — логотип, на телефоне — первая в «Ещё»', () => {
+    expect(top).not.toContain('home');
+    expect(tab).not.toContain('home');
+    expect(moreRoutes('top').map((r) => r.id)).not.toContain('home');
+    expect(moreRoutes('tab')[0].id).toBe('home');
+  });
+
+  it('каждый раздел достижим за один клик или через «Ещё»', () => {
+    for (const r of ROUTES) {
+      if (r.id === 'home') continue; // логотип
+      expect(r.top || moreRoutes('top').includes(r)).toBe(true);
+      expect(r.tab || moreRoutes('tab').includes(r)).toBe(true);
+    }
+  });
+
+  it('один раздел — одно имя: «Цены», «Нужное», «Оружие и патроны»', () => {
+    expect(routeById('market').label).toBe('Цены');
+    expect(shortName(routeById('market'))).toBe('Цены');
+    expect(shortName(routeById('needs'))).toBe('Нужное');
+    expect(routeById('weapons').label).toBe('Оружие и патроны');
+    expect(shortName(routeById('weapons'))).toBe('Оружие');
   });
 });
 

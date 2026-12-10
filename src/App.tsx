@@ -10,19 +10,20 @@ import Raid from './pages/Raid';
 import Guides from './pages/Guides';
 import Promo from './pages/Promo';
 import Overview from './pages/Overview';
-import News from './pages/News';
 import Hideout from './pages/Hideout';
 import Needs from './pages/Needs';
 import Terminal from './pages/Terminal';
 import Story from './pages/Story';
+import News from './pages/News';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastHost, toast, clearToast, hasUndoToast } from './components/Toast';
 import LogWatchApplier from './components/LogWatchApplier';
+import GlobalSearch, { REMOUNT_EVENT } from './components/GlobalSearch';
 import { useAuth, signIn, signOut } from './auth';
 import { useSaveState } from './progress';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
 import { Icon } from './icons';
-import { ROUTES, Route, RouteId } from './routes';
+import { ROUTES, Route, RouteId, moreRoutes, shortName } from './routes';
 
 // Компоненты страниц; подписи, иконки и группы разделов — в routes.ts
 const PAGES: Record<RouteId, () => JSX.Element> = {
@@ -49,6 +50,14 @@ export default function App() {
   const modeNote = useRef(false);
   const auth = useAuth();
   const current = ROUTES.find((r) => r.id === route) || ROUTES[0];
+  // Поиск ведёт на тот же адрес (квест на «Квестах», карта на «Картах») — страницу перемонтируем, чтобы она
+  // прочитала новый выбор из хранилища
+  const [visit, setVisit] = useState(0);
+  useEffect(() => {
+    const f = () => { setVisit((n) => n + 1); window.scrollTo(0, 0); };
+    addEventListener(REMOUNT_EVENT, f);
+    return () => removeEventListener(REMOUNT_EVENT, f);
+  }, []);
   const Page = PAGES[current.id];
 
   // Сменили страницу, режим или аккаунт — прежний тост гасим: его «Отменить» относится к прежней странице.
@@ -71,10 +80,12 @@ export default function App() {
         <a href="#/home" className="brand" title="На главную"><img src="./icon.svg" alt="" width={26} height={26} /> <span className="nav-brand-text">Tarkov Hub</span></a>
         <nav className="nav" aria-label="Разделы">
           {ROUTES.filter((r) => r.top).map((r) => (
-            <a key={r.id} href={`#/${r.id}`} className={r.id === current.id ? 'active' : ''} aria-current={r.id === current.id ? 'page' : undefined}>{r.label}</a>
+            <a key={r.id} href={`#/${r.id}`} className={r.id === current.id ? 'active' : ''} aria-current={r.id === current.id ? 'page' : undefined}
+              title={r.short ? r.label : undefined}>{shortName(r)}</a>
           ))}
         </nav>
         <MoreMenu variant="top" current={current.id} />
+        <GlobalSearch key={mode} />
         <AuthButton mode={mode} />
         <ThemeButton />
         <div className="mode" role="group" aria-label="Режим игры"
@@ -87,15 +98,15 @@ export default function App() {
       <ToastHost />
       {/* Слежение за папкой Logs: новые события применяются, пока открыт сайт, на любой странице */}
       <LogWatchApplier siteMode={mode} />
-      <main className="content" key={current.id + mode}>
-        <ErrorBoundary key={current.id + mode}>
+      <main className="content" key={current.id + mode + visit}>
+        <ErrorBoundary key={current.id + mode + visit}>
           <Page />
         </ErrorBoundary>
       </main>
       <nav className="tabbar" aria-label="Разделы">
         {ROUTES.filter((r) => r.tab).map((r) => (
           <a key={r.id} href={`#/${r.id}`} className={r.id === current.id ? 'active' : ''} aria-current={r.id === current.id ? 'page' : undefined}>
-            <span className="ti"><Icon name={r.icon} size={22} /></span><span>{r.short || r.label}</span>
+            <span className="ti"><Icon name={r.icon} size={22} /></span><span>{shortName(r)}</span>
           </a>
         ))}
         <MoreMenu variant="tab" current={current.id} />
@@ -112,7 +123,7 @@ export default function App() {
 function MoreMenu({ variant, current }: { variant: 'top' | 'tab'; current: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const items = ROUTES.filter((r) => (variant === 'top' ? !r.top : !r.tab));
+  const items = moreRoutes(variant);
   const inside = items.find((r) => r.id === current);
   useEffect(() => { setOpen(false); }, [current]);
   useEffect(() => {
@@ -134,8 +145,8 @@ function MoreMenu({ variant, current }: { variant: 'top' | 'tab'; current: strin
       <button className={`nav-more-btn${inside ? ' active' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}
         aria-label={`Ещё разделы${inside ? `, открыт: ${inside.label}` : ''}`}>
         {variant === 'tab'
-          ? <><span className="ti"><Icon name="more" size={22} /></span><span>{inside ? inside.label : 'Ещё'}</span></>
-          : <>{inside ? inside.label : 'Ещё'} <span aria-hidden="true">▾</span></>}
+          ? <><span className="ti"><Icon name="more" size={22} /></span><span>{inside ? shortName(inside) : 'Ещё'}</span></>
+          : <>{inside ? shortName(inside) : 'Ещё'} <span aria-hidden="true">▾</span></>}
       </button>
       {open && (
         <>

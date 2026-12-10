@@ -1,0 +1,56 @@
+/* Навигация по правилу трёх кликов (круг 6): шапка с 8 пунктами, быстрые действия на Главной.
+   Подключается перед r6-look.css: вид «полевого планшета» (рамки, шрифт) ложится сверху. Префикс nv-. */
+
+/* ===== Шапка ПК: 8 пунктов + «Ещё» + поиск в одну строку ===== */
+/* «Ещё» больше не толкает остальное вправо — это делает кнопка поиска (search.css) */
+.topbar .nav-more-top { margin-right: 0; }
+.topbar .nav { scrollbar-width: none; }
+/* Узкий ПК: подписи плотнее, чтобы меню не уезжало под прокрутку (overflow-x у .nav прячет его молча) */
+@media (min-width: 861px) and (max-width: 1180px) {
+  .topbar { gap: 8px; }
+  .topbar .nav { gap: 0; }
+  .topbar .nav a, .topbar .nav-more-top .nav-more-btn { padding: 6px 7px; font-size: 14px; letter-spacing: .01em; }
+}
+@media (min-width: 861px) and (max-width: 980px) {
+  .topbar .nav a, .topbar .nav-more-top .nav-more-btn { padding: 6px 5px; font-size: 13.5px; letter-spacing: 0; }
+}
+
+/* Телефон: в шапке добавился значок поиска 40×40 — подпись «Tarkov Hub» уступает ему место (логотип остаётся) */
+@media (max-width: 440px) { .topbar .nav-brand-text { display: none; } }
+
+/* ===== Быстрые действия на Главной ===== */
+.nv-quick { margin: 18px 0 8px; }
+.nv-quick-h { font-size: 20px; margin: 0 0 10px; }
+.nv-quick-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.nv-quick-act { display: flex; align-items: flex-start; gap: 10px; min-height: 64px; padding: 12px; color: var(--text);
+  text-align: left; font: inherit; cursor: pointer; text-decoration: none; }
+button.nv-quick-act { width: 100%; }
+.nv-quick-ico { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: var(--radius-s);
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent); }
+.nv-quick-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nv-quick-title { font-family: var(--font-head); font-weight: 500; font-size: 16px; letter-spacing: .02em; line-height: 1.25; }
+/* Главное действие — с акцентной кромкой, чтобы глаз цеплялся первым */
+.nv-quick-main { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: inset 3px 0 0 var(--accent); }
+.nv-quick-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nv-quick-live { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 12px; margin-top: 6px; }
+.nv-quick-live > * { margin: 6px 0 0; }
+.nv-quick-live .chip { min-height: 32px; }
+/* Чипы таймеров (их ~17) — одной лентой с прокруткой, а не стеной в три-шесть строк */
+.nv-quick-live .tt-row { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; padding-bottom: 2px;
+  scrollbar-width: thin; }
+.nv-quick-live .tt-row .chip { flex: none; }
+
+@media (max-width: 1100px) {
+  .nv-quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .nv-quick { margin-top: 14px; }
+  .nv-quick-h { font-size: 19px; margin-bottom: 8px; }
+  .nv-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .nv-quick-main { grid-column: 1 / -1; }
+  .nv-quick-act { padding: 10px; gap: 8px; min-height: 56px; }
+  .nv-quick-ico { width: 32px; height: 32px; }
+  .nv-quick-title { font-size: 15px; }
+  .nv-quick-live .tt-row { scrollbar-width: none; }
+}
