@@ -9,6 +9,8 @@ import RefEmpty from '../components/RefEmpty';
 import ResetFilters from '../components/ResetFilters';
 import MoreButton from '../components/MoreButton';
 import PageHeader from '../components/PageHeader';
+import TraderTimers from '../components/TraderTimers';
+import ServerStatus from '../components/ServerStatus';
 
 
 const CATS: [string, string][] = [
@@ -64,6 +66,8 @@ export default function Market() {
     <section className="ref-page">
       <PageHeader route="market" title="Барахолка и цены" sub="Цены лута и кому выгоднее продать. Нажмите на предмет — увидите все цены."
         meta={[data ? <>Найдено: <b>{rows.length}</b></> : null]} />
+      <TraderTimers compact />
+      <ServerStatus compact />
       <div className="toolbar">
         <Search value={q} onChange={(v) => { setQ(v); setLimit(60); }} placeholder="Например: Слоны, GPU, LEDX, ключ…" />
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" title="Сортировка">

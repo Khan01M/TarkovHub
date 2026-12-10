@@ -8,6 +8,8 @@ import { loadQuestData, useOpenTaskIds, QuestData, QuestTask, Gunsmith } from '.
 import { signIn } from '../auth';
 import PageHeader from '../components/PageHeader';
 import TeamPlan from '../components/TeamPlan';
+import TraderTimers from '../components/TraderTimers';
+import ServerStatus from '../components/ServerStatus';
 import StoryNow from '../components/StoryNow';
 import { ObjIcon } from '../icons';
 
@@ -55,6 +57,8 @@ export default function Overview() {
         </label>
       } />
       <p className="muted small ov-note">Задания, открытые у торговцев по вашему уровню и квестам. Лояльность и фракция — на странице <a className="link" href="#/quests">Квесты</a>.</p>
+      <TraderTimers />
+      <ServerStatus />
       {data && <TeamPlan mode={mode} progress={progress} data={data} openIds={openIds} goMap={goMap} />}
       <StoryNow where="overview" />
       {noMarks && !progress.loading && !progress.loadError && (
