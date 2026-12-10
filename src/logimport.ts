@@ -3,12 +3,46 @@
 // (сообщения торговцев: тип 10 — квест взят, 11 — провален, 12 — выполнен).
 import type { GameMode, Task } from './api';
 
-export type Raid = { id: string; t: number; map: string };
+/** Рейд из application-лога. t — заход в рейд (мс); start — «GameStarted», end — возврат в меню
+ *  (первая перезагрузка профиля после рейда); local — PvE-рейд на своём ПК (без shortId сервера).
+ *  start/end/local необязательны: в старой истории их нет, а у оборванного лога нет конца. */
+export type Raid = { id: string; t: number; map: string; start?: number; end?: number; local?: boolean };
 /** at — время (dt, сек) последнего события по каждому квесту из finished/started/failed */
 export type LogResult = { mode: GameMode; finished: string[]; started: string[]; failed: string[]; raids: Raid[]; sessions: number; from: number; to: number; at?: Record<string, number> };
 
-// Начало рейда в application-логе: время строки, локация и короткий id рейда
-const RAID = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\.\d+\|[^\n]*TRACE-NetworkGameCreate profileStatus:[^\n]*?Location: ([\w-]+)[^\n]*?shortId: (\w+)/gm;
+// Рейд в application-логе (строки вида «2026-12-09 21:15:18.435|версия|Info|application|текст»):
+// - заход на сервер: «TRACE-NetworkGameCreate profileStatus: … Location: X … shortId: Y»;
+// - PvE-рейд на своём ПК (сервера нет, shortId тоже): «[Transit] Flag:Common, RaidId:Z, Count:0, Locations:X -> »;
+// - «GameStarted:…» — игрок в рейде; «PrepareSelectedProfileLocally» — первая после рейда, игра вернулась в меню.
+// Исход рейда (выжил/погиб) и кто убил игра в логи не пишет — см. raidStats.ts.
+const LINE_TIME = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\.\d+\|/;
+const NET_RAID = /TRACE-NetworkGameCreate profileStatus:.*?Location: ([\w-]+).*?shortId: (\w+)/;
+const LOCAL_RAID = /\[Transit\] Flag:Common, RaidId:\s*(\w+),.*?Locations:\s*([\w-]+)/;
+
+/** Рейды одного application-лога, по порядку */
+export function raidsFromApp(txt: string): Raid[] {
+  const out: Raid[] = [];
+  let open: Raid | null = null;
+  for (const line of txt.split('\n')) {
+    const tm = LINE_TIME.exec(line);
+    if (!tm) continue;
+    const net = NET_RAID.exec(line);
+    const loc = net ? null : LOCAL_RAID.exec(line);
+    if (net || loc) {
+      const t = new Date(`${tm[1]}T${tm[2]}`).getTime();
+      const r: Raid = net ? { id: net[2], t, map: net[1] } : { id: loc![1], t, map: loc![2], local: true };
+      if (out.some((x) => x.id === r.id)) continue;
+      out.push(r);
+      open = r;
+    } else if (open && line.includes('|GameStarted:')) {
+      open.start ??= new Date(`${tm[1]}T${tm[2]}`).getTime();
+    } else if (open && line.includes('PrepareSelectedProfileLocally')) {
+      open.end = new Date(`${tm[1]}T${tm[2]}`).getTime();
+      open = null;
+    }
+  }
+  return out;
+}
 
 /** Названия локаций из логов игры */
 const LOC: Record<string, string> = {
@@ -63,9 +97,7 @@ export async function parseLogs(files: File[], pathOf?: (f: File) => string): Pr
       const m = /Session mode: (\w+)/.exec(txt);
       if (m) mode = m[1].toLowerCase() === 'pve' ? 'pve' : 'regular';
     }
-    for (const txt of appText) for (const m of txt.matchAll(RAID)) {
-      raids[mode].push({ id: m[3], t: new Date(m[1].replace(' ', 'T')).getTime(), map: m[2] });
-    }
+    for (const txt of appText) raids[mode].push(...raidsFromApp(txt));
     let any = false;
     for (const f of list) if (f.name.toLowerCase().includes('push-notifications')) {
       const txt = await f.text();

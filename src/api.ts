@@ -6,7 +6,10 @@
 // /<режим>/<набор>_ru → { data: { ключ: "текст" } }.
 //
 // Здесь наборы загружаются и сразу превращаются в компактные объекты, которые нужны страницам.
-// Готовый результат кэшируется в памяти (на время работы) и в localStorage (для работы без сети).
+// Готовый результат кэшируется в памяти (на время работы) и в IndexedDB/localStorage (dataCache.ts):
+// при следующем заходе он показывается сразу, а обновление идёт в фоне.
+
+import { cachePlan, localStore, openDataStore, type DataStore } from './dataCache';
 
 const BASE = 'https://json.tarkov.dev/';
 const TTL_MS = 15 * 60 * 1000;
@@ -18,6 +21,7 @@ export function getGameMode(): GameMode {
 }
 export function setGameMode(m: GameMode) {
   try { localStorage.setItem('gameMode', m); } catch { /* ignore */ }
+  emitStatus(); // плашка «данные от …» — по режиму
 }
 
 type Dict = Record<string, string>;
@@ -114,6 +118,9 @@ const MOB_RU: Record<string, string> = {
 
 // ---------- кэш готовых результатов ----------
 // Ключи: `${CACHE_PREFIX}<набор>:<режим>`. При смене формата результата поднимаем версию в префиксе.
+// Где лежат: IndexedDB (база th-data), без неё — localStorage (см. dataCache.ts). Порядок «сначала кэш»:
+// сохранённая копия любой давности отдаётся сразу, а если ей больше TTL_MS — в фоне идёт обновление,
+// и useData (ui.tsx) перерисовывает страницу по onDataChange. Без копии — ждём сеть, как раньше.
 const CACHE_PREFIX = 'data:v8:';
 
 // Старые версии кэша (data:v2 … data:v7) никто не удаляет, а localStorage почти забит —
@@ -127,77 +134,215 @@ try {
   old.forEach((k) => localStorage.removeItem(k));
 } catch { /* ignore */ }
 
-function cacheRead(key: string): { t: number; data: any } | null {
-  try {
-    const s = localStorage.getItem(key);
-    if (!s) return null;
-    const { t, data } = JSON.parse(s);
-    return data ? { t: Number(t) || 0, data } : null;
-  } catch { return null; }
+// Хранилище открывается один раз и лениво (первый load); тесты подменяют его через setDataStore
+let storeP: Promise<DataStore> | null = null;
+const store = () => (storeP ||= openDataStore(CACHE_PREFIX));
+/** Для тестов: подменить хранилище наборов (например, memoryStore()) и сбросить кэш в памяти */
+export function setDataStore(s: DataStore | null) {
+  storeP = s ? Promise.resolve(s) : null;
+  done.clear(); refreshing.clear(); failedAt.clear(); loaders.clear(); active.clear(); stopRetry(); emitStatus();
 }
-function cacheGet(key: string, allowStale = false) {
-  const c = cacheRead(key);
-  return c && (allowStale || Date.now() - c.t < TTL_MS) ? c.data : null;
-}
-function cacheSet(key: string, data: unknown) {
-  const s = JSON.stringify({ t: Date.now(), data });
-  try { localStorage.setItem(key, s); return; } catch { /* скорее всего квота */ }
-  // Квота: освобождаем место за счёт кэша данных другого режима и пробуем ещё раз
-  try {
-    const mode = key.slice(key.lastIndexOf(':') + 1);
-    const other: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(CACHE_PREFIX) && !k.endsWith(`:${mode}`)) other.push(k);
-    }
-    other.forEach((k) => localStorage.removeItem(k));
-    localStorage.setItem(key, s);
-  } catch { /* всё равно не влезло — не страшно, работаем из памяти */ }
+/** Какое хранилище наборов работает: idb, local или memory (для отчёта и проверки в DevTools) */
+export const dataStoreKind = () => store().then((s) => s.kind);
+
+/**
+ * «Сбросить кэш данных» (ErrorBoundary): чистит наборы и в IndexedDB, и в localStorage, и в памяти.
+ * Не ждёт дольше timeout мс: если база зависла, удаляем её целиком в фоне. Прогресс не трогает.
+ */
+export async function clearStoredData(timeout = 1500) {
+  done.clear(); refreshing.clear(); failedAt.clear(); emitStatus();
+  try { localStore(localStorage, 'data:').clear(); } catch { /* localStorage недоступен */ }
+  const s = await Promise.race([store(), new Promise<null>((ok) => setTimeout(() => ok(null), timeout))]);
+  if (s) { await Promise.race([s.clear(), new Promise((ok) => setTimeout(ok, timeout))]); return; }
+  try { indexedDB.deleteDatabase('th-data'); } catch { /* IndexedDB нет */ }
 }
 
-// Результаты в памяти: t — когда получены; старше TTL_MS считаются протухшими
-const done = new Map<string, { t: number; p: Promise<any> }>();
+// Результаты в памяти: t — когда пора обновлять (TTL_MS от него), cachedAt — когда получены сами данные
+// (для плашки «данные от …»; t при неудаче подменяется, чтобы повторить через STALE_MS, а cachedAt — нет)
+type Entry = { t: number; cachedAt: number; p: Promise<any> };
+const done = new Map<string, Entry>();
+// Идущие обновления по ключу: второй вызов не запускает второе
+const refreshing = new Map<string, Promise<any>>();
+// Ключи, у которых обновление не удалось, → время показанной копии (для плашки «данные от …»)
+const failedAt = new Map<string, number>();
+// Загрузчик по ключу — для повтора по событию online и по таймеру
+const loaders = new Map<string, () => Promise<any>>();
+// Вложенный load() внутри загрузчика, который сейчас обновляется (terminal → loadItems): ему нужна свежая копия.
+// Загрузчики вызывают вложенные load() синхронно (в аргументах Promise.all), поэтому хватает счётчика.
+let refreshDepth = 0;
 
-/** Загружает данные через loader с кэшем. Без сети отдаёт последний сохранённый результат. */
-export function load<T>(name: string, loader: () => Promise<T>): Promise<T> {
-  const key = `${CACHE_PREFIX}${name}:${getGameMode()}`;
-  const hit = done.get(key);
-  if (hit && Date.now() - hit.t < TTL_MS) return hit.p;
-  const c = cacheRead(key);
-  if (c && Date.now() - c.t < TTL_MS) {
-    // свежая копия из localStorage — запоминаем, чтобы не парсить мегабайты JSON на каждом монтировании
-    const p = Promise.resolve(c.data);
-    done.set(key, { t: c.t, p });
-    return p;
+// ---------- ключи открытой страницы: плашка только по ним ----------
+// useData собирает ключи, которые его загрузчик синхронно запросил через load(), и держит их «активными», пока смонтирован
+let collecting: Set<string> | null = null;
+const active = new Map<string, number>();
+/** Вызывает fn и возвращает ключи наборов, которые она запросила через load() (синхронная часть) */
+export function collectDataKeys<T>(fn: () => T): { result: T; keys: string[] } {
+  const prev = collecting;
+  const keys = new Set<string>();
+  collecting = keys;
+  try { return { result: fn(), keys: [...keys] }; } finally { collecting = prev; }
+}
+/** Наборы на экране: плашка «данные от …» считается только по ним. Возвращает отписку. */
+export function activateDataKeys(keys: string[]): () => void {
+  if (!keys.length) return () => {};
+  keys.forEach((k) => active.set(k, (active.get(k) || 0) + 1));
+  emitStatus();
+  return () => {
+    keys.forEach((k) => { const n = (active.get(k) || 0) - 1; if (n > 0) active.set(k, n); else active.delete(k); });
+    emitStatus();
+  };
+}
+
+// ---------- подписка: данные обновились / статус копии ----------
+const dataListeners = new Set<() => void>();
+/** Подписка на фоновое обновление наборов: колбэк зовётся после того, как свежие данные легли в память */
+export function onDataChange(f: () => void) { dataListeners.add(f); return () => { dataListeners.delete(f); }; }
+const statusListeners = new Set<() => void>();
+let statusSnap: number | null = null;
+// Ошибка в одном подписчике не должна ломать остальных и превращать удачное обновление в неудачное
+const notify = (ls: Set<() => void>) => ls.forEach((f) => { try { f(); } catch (e) { console.warn('подписчик данных:', e); } });
+function emitStatus() {
+  const mode = `:${getGameMode()}`;
+  let t: number | null = null;
+  for (const [k, v] of failedAt) if (k.endsWith(mode) && active.has(k) && (t == null || v < t)) t = v;
+  if (t === statusSnap) return;
+  statusSnap = t;
+  notify(statusListeners);
+}
+/** Время самой старой копии на экране, которую не удалось обновить (null — всё свежее). Для useSyncExternalStore. */
+export const staleDataSince = () => statusSnap;
+export function onStaleDataChange(f: () => void) { statusListeners.add(f); return () => { statusListeners.delete(f); }; }
+
+// ---------- повтор после неудачи: по событию online и раз в RETRY_MS ----------
+const RETRY_MS = 60 * 1000;
+let retryTimer: ReturnType<typeof setInterval> | undefined;
+function stopRetry() { if (retryTimer) { clearInterval(retryTimer); retryTimer = undefined; } }
+function scheduleRetry() { if (!retryTimer && failedAt.size) retryTimer = setInterval(retryStale, RETRY_MS); }
+/** Повторить обновление всех наборов текущего режима, которые не удалось обновить (online, таймер) */
+export function retryStale() {
+  const mode = `:${getGameMode()}`;
+  // Запасные копии сырых ответов (HTTP-кэш, service worker) держатся в памяти STALE_MS — для повтора выбрасываем их,
+  // иначе повтор по online в эту минуту снова получил бы ту же копию и плашка не ушла бы до таймера
+  if (failedAt.size) for (const [p, e] of raw) if (e.stale) raw.delete(p);
+  for (const k of [...failedAt.keys()]) {
+    const l = loaders.get(k), e = done.get(k);
+    if (k.endsWith(mode) && l && e) refresh(k, l, e.cachedAt);
   }
-  const forget = () => { if (done.get(key) === entry) done.delete(key); };
+  if (!failedAt.size) stopRetry();
+}
+try { if (typeof addEventListener === 'function') addEventListener('online', () => retryStale()); } catch { /* не браузер */ }
+
+/**
+ * Один заход в сеть за набором. Результат сохраняется, только если он полный, свежий и для того же режима:
+ * - перевод не загрузился (ruFails) или собран из запасной копии HTTP-кэша/service worker (staleHits) — не сохраняем;
+ * - режим PvP/PvE сменился, пока ждали (загрузчик читает getGameMode() в момент вызова) — не сохраняем под чужим ключом.
+ */
+async function fetchSet<T>(key: string, mode: GameMode, loader: () => Promise<T>): Promise<{ data: T; ok: boolean; sameMode: boolean }> {
   const fails = ruFails, stales = staleHits;
-  const p = loader()
-    .then((d) => {
-      if (ruFails !== fails) {
-        // Перевод не загрузился: лучше старая полная копия; если её нет — отдаём как есть,
-        // но не сохраняем и не запоминаем, чтобы следующий вызов попробовал снова
-        forget();
-        return cacheGet(key, true) ?? d;
-      }
-      if (staleHits !== stales) {
-        // Собрано из запасной копии (нет сети): показываем, но не сохраняем как свежее —
-        // иначе после возврата сети старые цены жили бы ещё TTL_MS. В памяти держим не дольше STALE_MS.
-        entry.t = Date.now() - TTL_MS + STALE_MS;
-        return d;
-      }
-      cacheSet(key, d);
-      return d;
+  const modeBefore = getGameMode();
+  let p: Promise<T>;
+  refreshDepth++;
+  try { p = loader(); } finally { refreshDepth--; }
+  const d = await p;
+  const sameMode = modeBefore === mode && getGameMode() === mode;
+  if (!sameMode || ruFails !== fails || staleHits !== stales) return { data: d, ok: false, sameMode };
+  (await store()).set(key, { t: Date.now(), data: d }).catch(() => { /* не сохранилось — работаем из памяти */ });
+  return { data: d, ok: true, sameMode };
+}
+
+const keyMode = (key: string): GameMode => (key.endsWith(':pve') ? 'pve' : 'regular');
+
+/** Фоновое обновление набора, у которого уже есть показанная копия. Ошибка не бросается: остаётся старая копия. */
+function refresh<T>(key: string, loader: () => Promise<T>, shownAt: number): Promise<T | null> {
+  const cur = refreshing.get(key);
+  if (cur) return cur;
+  const retryLater = () => { const e = done.get(key); if (e) e.t = Date.now() - TTL_MS + STALE_MS; };
+  const p = fetchSet(key, keyMode(key), loader)
+    .then(({ data, ok, sameMode }) => {
+      // Снимаем «идёт обновление» до оповещений: перезапрос из подписчика должен увидеть итог, а не старый промис
+      refreshing.delete(key);
+      if (!sameMode) { retryLater(); return null; } // режим сменился — это не ошибка сети, плашку не трогаем
+      if (!ok) throw new Error('неполные данные');
+      const now = Date.now();
+      done.set(key, { t: now, cachedAt: now, p: Promise.resolve(data) });
+      if (failedAt.delete(key)) { emitStatus(); if (!failedAt.size) stopRetry(); }
+      notify(dataListeners);
+      return data;
     })
-    .catch((e) => {
-      forget();
-      const stale = cacheGet(key, true);
-      if (stale) return stale;
-      throw e;
+    .catch(() => {
+      // Сеть недоступна или данные неполные: показываем старую копию, повторим через STALE_MS (при заходе), по online или таймеру
+      refreshing.delete(key);
+      retryLater();
+      failedAt.set(key, shownAt);
+      emitStatus();
+      scheduleRetry();
+      return null;
     });
-  const entry = { t: Date.now(), p };
-  done.set(key, entry);
+  refreshing.set(key, p);
   return p;
+}
+
+/**
+ * Загружает данные через loader с кэшем. Есть сохранённая копия — отдаёт её сразу (и обновляет в фоне, если старше TTL_MS);
+ * нет — ждёт сеть. Без сети отдаёт последний сохранённый результат.
+ */
+export function load<T>(name: string, loader: () => Promise<T>): Promise<T> {
+  const mode = getGameMode();
+  const key = `${CACHE_PREFIX}${name}:${mode}`;
+  collecting?.add(key);
+  loaders.set(key, loader);
+  const nested = refreshDepth > 0;
+  const hit = done.get(key);
+  if (hit) {
+    const plan = cachePlan(hit.t, Date.now(), TTL_MS);
+    if (!plan.refresh) return hit.p;
+    const r = refresh(key, loader, hit.cachedAt);
+    // Вложенный вызов из обновляющегося загрузчика ждёт свежее (при ошибке — старое), остальные получают копию сразу
+    return nested ? r.then((d) => (d ?? hit.p)) : hit.p;
+  }
+  const entry: Entry = { t: Date.now(), cachedAt: Date.now(), p: null as any };
+  const forget = () => { if (done.get(key) === entry) done.delete(key); };
+  entry.p = (async () => {
+    const c = await (await store()).get(key);
+    const plan = cachePlan(c?.t ?? null, Date.now(), TTL_MS);
+    if (plan.serve) {
+      // Копия из хранилища: запоминаем, чтобы не читать мегабайты на каждом монтировании
+      entry.t = c!.t; entry.cachedAt = c!.t;
+      if (plan.refresh) {
+        const r = refresh(key, loader, c!.t);
+        if (nested) return (await r) ?? c!.data;
+      }
+      return c!.data;
+    }
+    // Копии нет — ждём сеть (таймауты прежние: FETCH_TIMEOUT_MS, затем FALLBACK_TIMEOUT_MS)
+    try {
+      const { data, ok, sameMode } = await fetchSet(key, mode, loader);
+      // Режим сменился, пока ждали: данные другого режима в память под этим ключом не кладём
+      if (!sameMode) { forget(); return data; }
+      entry.cachedAt = Date.now();
+      if (ok) { entry.t = Date.now(); return data; }
+      // Неполное или из запасной копии: показываем, но держим в памяти не дольше STALE_MS, чтобы скоро повторить
+      entry.t = Date.now() - TTL_MS + STALE_MS;
+      return data;
+    } catch (e) {
+      forget();
+      throw e;
+    }
+  })();
+  done.set(key, entry);
+  return entry.p;
+}
+
+/**
+ * Набор, проверенный сетью: если копия устарела, ждём фонового обновления (не удалось — отдаём копию).
+ * Для автоприменения логов: квест нового патча, которого нет в старой копии справочника, иначе пропал бы молча.
+ */
+export function loadSettled<T>(name: string, loadFn: () => Promise<T>): Promise<T> {
+  const key = `${CACHE_PREFIX}${name}:${getGameMode()}`;
+  return loadFn().then(async (d) => {
+    const r = refreshing.get(key);
+    return r ? (((await r) as T | null) ?? d) : d;
+  });
 }
 
 // ---------- торговцы ----------
@@ -359,7 +504,10 @@ export const loadMaps = () => load<{ maps: MapInfo[]; bosses: Boss[] }>('maps', 
 export type TaskObjective = { id: string; description: string; optional: boolean; give?: { items: string[]; count: number; fir: boolean } };
 export type Task = {
   id: string; name: string; minPlayerLevel: number; kappaRequired: boolean; experience?: number; wikiLink?: string;
-  trader: string; map: string | null; objectives: TaskObjective[]; requires: string[];
+  trader: string; map: string | null;
+  /** Все локации квеста по-русски: основная карта и карты из целей, без дублей ([] — любая карта) */
+  maps: string[];
+  objectives: TaskObjective[]; requires: string[];
   /** Предыдущие квесты: id и нужный статус (complete — выполнен, active — взят, failed — провален) */
   reqs: { id: string; status: string[] }[];
   /** С 1.1.0 квесты открываются пачками: счётчик ветки торговца (id) и нужное значение */
@@ -375,6 +523,34 @@ export type Task = {
   /** Прочие требования к торговцам: «Лыжник ЛЛ2», «репутация у Лыжника ≥ 0,2» */
   traderReqs: string[];
 };
+
+// Варианты одной локации в целях квестов — в фильтре по картам это одна карта:
+// ночной Завод -> Завод, Эпицентр 21+ -> Эпицентр, Лаборатория (Dark) -> Лаборатория
+// (квест «на Заводе» обычно перечисляет оба id; Dark-лаба на 12.2026 встречается только вместе с обычной).
+// «Ground Zero Обучение» (Sandbox_start, ground-zero-tutorial) — стартовый Эпицентр для новичков: та же локация,
+// в 8 квестах из 11 он без обычного Эпицентра, поэтому не прячем, а сводим к Эпицентру.
+const SAME_MAP: Record<string, string> = {
+  '59fc81d786f774390775787e': '55f2d3fd4bdc2d5f408b4567',
+  '65b8d6f5cdde2479cb2a3125': '653e6760052c01c1c805532f',
+  '68236e8153654e8c1200798a': '653e6760052c01c1c805532f',
+  '6a294a5b5eb5f9a1700417b7': '5b0fc42d86f7744a585f9105',
+};
+
+/** Русские названия всех локаций квеста: t.map и objectives[].maps (в данных — массивы id строками,
+ *  на всякий случай принимаем и объекты { id }). Без перевода — пропускаем, одинаковые названия сливаем. */
+export function taskMapNames(t: any, mapsRu: Record<string, string>): string[] {
+  const out: string[] = [];
+  const add = (m: any) => {
+    const raw = typeof m === 'string' ? m : m?.id;
+    if (!raw) return;
+    const id = SAME_MAP[raw] || raw;
+    const name = mapsRu[`${id} Name`];
+    if (name && !out.includes(name)) out.push(name);
+  };
+  add(t?.map);
+  for (const o of t?.objectives || []) for (const m of o?.maps || []) add(m);
+  return out;
+}
 
 export const loadTasks = () => load<{ tasks: Task[]; traders: TraderInfo[] }>('tasks', async () => {
   const mode = getGameMode();
@@ -396,6 +572,7 @@ export const loadTasks = () => load<{ tasks: Task[]; traders: TraderInfo[] }>('t
     id: t.id, name: tr(ru, t.name), minPlayerLevel: t.minPlayerLevel || 1, kappaRequired: !!t.kappaRequired,
     experience: t.experience, wikiLink: t.wikiLink, trader: traders[t.trader] || '',
     map: t.map ? (mapsRu[`${t.map} Name`] ?? null) : null,
+    maps: taskMapNames(t, mapsRu),
     objectives: (t.objectives || []).map((o: any): TaskObjective => ({
       id: o.id, description: tr(ru, o.description), optional: !!o.optional,
       give: o.type === 'giveItem' && (o.items || []).length && o.count > 0
@@ -421,6 +598,8 @@ export const loadTasks = () => load<{ tasks: Task[]; traders: TraderInfo[] }>('t
   const traderList = Object.values(info).sort((a, b) => a.order - b.order);
   return { tasks, traders: traderList };
 });
+/** Квесты, проверенные сетью (устаревшая копия — ждём обновления): для автоприменения логов */
+export const loadTasksFresh = () => loadSettled('tasks', loadTasks);
 
 // ---------- убежище ----------
 export type HideoutLevel = {

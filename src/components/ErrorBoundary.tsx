@@ -1,4 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
+import { clearStoredData } from '../api';
 
 // Ловит ошибки рендера, чтобы вместо белого экрана был понятный экран с выходом.
 // В App.tsx оборачивает текущую страницу (шапка и навигация остаются рабочими),
@@ -7,17 +8,10 @@ import { Component, ErrorInfo, ReactNode } from 'react';
 type Props = { children: ReactNode; whole?: boolean };
 type St = { error: Error | null };
 
-/** Удаляет только кэш данных tarkov.dev (ключи `data:*`). Прогресс и настройки не трогаем. */
+/** Удаляет только кэш данных tarkov.dev: ключи `data:*` в localStorage и базу наборов th-data в IndexedDB
+ *  (clearStoredData, не дольше ~1,5 с). Прогресс и настройки не трогаем. */
 function clearDataCache() {
-  try {
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith('data:')) keys.push(k);
-    }
-    keys.forEach((k) => localStorage.removeItem(k));
-  } catch { /* хранилище недоступно — просто перезагрузимся */ }
-  location.reload();
+  clearStoredData().catch(() => { /* хранилище недоступно — просто перезагрузимся */ }).finally(() => location.reload());
 }
 
 export default class ErrorBoundary extends Component<Props, St> {

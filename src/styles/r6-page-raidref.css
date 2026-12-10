@@ -1,0 +1,246 @@
+/* Круг 6, группа raidref: «полевой планшет» для страниц «Боссы», «Карты», «Убежище».
+   Подключается в main.tsx последним. Все селекторы ограничены классами страниц:
+   .rr-bosses (список боссов), .rr-boss (страница босса), .rr-maps, .rr-hideout.
+   Токены основы (--font-head, --dur-*, --ease-*) — всегда с запасным значением.
+   Псевдоэлементы у .card не трогаем: ими основа рисует угловые скобки. */
+
+/* ---------- Общее для трёх страниц ---------- */
+:is(.rr-bosses, .rr-boss, .rr-maps, .rr-hideout) .rr-num {
+  font-family: var(--font-head, 'Arial Narrow', 'Roboto Condensed', sans-serif);
+  font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .2px;
+}
+:is(.rr-bosses, .rr-boss, .rr-maps, .rr-hideout) :is(h2, h3) {
+  font-family: var(--font-head, 'Arial Narrow', 'Roboto Condensed', sans-serif); letter-spacing: .4px; font-weight: 600;
+}
+
+/* Полоса шанса: тонкая утопленная шкала с янтарной заливкой */
+:is(.rr-bosses, .rr-boss, .rr-maps) .rr-meter {
+  display: block; position: relative; height: 6px; margin: 0; border-radius: 2px; overflow: hidden;
+  background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line);
+}
+:is(.rr-bosses, .rr-boss, .rr-maps) .rr-meter i {
+  display: block; height: 100%; border-radius: 0; background-color: var(--st-warn); transform-origin: left center;
+}
+
+/* Штамп: рамка в цвет текста, узкий капс, лёгкий наклон (дублирует .r6-stamp основы, пока её нет) */
+:is(.rr-boss, .rr-hideout) .rr-stamp {
+  display: inline-block; padding: 1px 8px; border: 2px solid currentColor; border-radius: 3px; background: transparent;
+  font-family: var(--font-head, 'Arial Narrow', 'Roboto Condensed', sans-serif); font-size: 12px; font-weight: 600;
+  line-height: 18px; letter-spacing: .8px; text-transform: uppercase; white-space: nowrap; transform: rotate(-2deg);
+}
+
+/* ---------- Боссы: список-досье ---------- */
+.rr-bosses .rr-find { margin-bottom: 10px; }
+.rr-bosses .rr-find .search { min-height: 44px; font-size: 16px; }
+.rr-bosses .rr-brief { margin: 0 0 14px; border-left-color: var(--st-warn); font-size: 14px; max-width: 900px; }
+
+.rr-bosses .rr-dossier { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.rr-bosses .rr-dossier:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rr-bosses .rr-dossier .portrait { box-shadow: 0 0 0 1px var(--line-strong); border-radius: 3px; }
+.rr-bosses .rr-dossier-name {
+  display: flex; align-items: center; gap: 8px; font-family: var(--font-head, 'Arial Narrow', 'Roboto Condensed', sans-serif);
+  font-size: 18px; letter-spacing: .3px; line-height: 1.2;
+}
+/* Шеврон «открыть» вместо стрелки-символа: рисуется рамкой, при наведении сдвигается */
+.rr-bosses .rr-go {
+  flex: none; width: 8px; height: 8px; margin: 0 4px 0 auto; border: solid var(--muted); border-width: 2px 2px 0 0;
+  transform: rotate(45deg); transition: transform var(--dur-2, 220ms) var(--ease-out, ease-out), border-color var(--dur-1, 120ms);
+}
+.rr-bosses .rr-dossier-stats { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; color: var(--muted); }
+.rr-bosses .rr-dossier-stats b { color: var(--text); font-size: 15px; }
+
+.rr-bosses .rr-odds { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px dashed var(--line); display: grid; gap: 6px; }
+.rr-bosses .rr-odds li { display: grid; grid-template-columns: minmax(0, 1fr) 76px 40px; align-items: center; gap: 8px; }
+.rr-bosses .rr-odds-map { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rr-bosses .rr-odds b { text-align: right; font-size: 14px; }
+.rr-bosses .rr-odds li.rr-odds-home, .rr-bosses .rr-odds li.rr-odds-more { display: flex; gap: 8px; }
+.rr-bosses .rr-odds-home span:first-child { color: var(--st-warn); }
+
+@media (hover: hover) {
+  .rr-bosses .rr-dossier:hover .rr-go { transform: translateX(3px) rotate(45deg); border-color: var(--accent); }
+}
+
+/* ---------- Боссы: страница босса ---------- */
+.rr-boss .boss-poster { position: relative; }
+.rr-boss .rr-poster-stamp {
+  position: absolute; top: 14px; left: 14px; color: var(--st-warn);
+  background: color-mix(in srgb, var(--sunken) 78%, transparent);
+}
+.rr-boss .rr-hp .hp-track { border-radius: 2px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); }
+.rr-boss .rr-hp .hp-fill { border-radius: 2px; transform-origin: left center; }
+.rr-boss .rr-hp .hp-val { font-size: 15px; }
+.rr-boss .rr-hp .hp-name { color: var(--muted); }
+
+.rr-boss .rr-fieldnote {
+  margin: 8px 0 12px; padding: 8px 12px; border-left: 3px solid var(--st-warn); border-radius: 0 3px 3px 0;
+  background: var(--st-warn-bg); color: var(--text);
+}
+.rr-boss .rr-tactics { list-style: none; padding: 0; margin: 6px 0 12px; }
+.rr-boss .rr-tactics li { position: relative; padding-left: 20px; margin: 6px 0; }
+/* Маркер — янтарный ромбик, а не точка: читается как пометка на полях */
+.rr-boss .rr-tactics li::before {
+  content: ''; position: absolute; left: 4px; top: .6em; width: 6px; height: 6px; background: var(--st-warn); transform: rotate(45deg);
+}
+.rr-boss .spawn { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.rr-boss .spawn:last-child { border-bottom: 0; }
+.rr-boss .spawn .rr-meter { margin: 4px 0 6px; }
+.rr-boss .spawn .kv b { font-size: 15px; }
+
+/* ---------- Карты ---------- */
+.rr-maps .rr-mapsel .chip {
+  font-family: var(--font-head, 'Arial Narrow', 'Roboto Condensed', sans-serif); font-size: 14px; letter-spacing: .3px;
+}
+.rr-maps .rr-mapsel .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Шапка экрана карты: название и приборные цифры рейда */
+.rr-maps .rr-map-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px;
+  padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
+}
+.rr-maps .rr-map-name { margin: 0; font-size: 24px; line-height: 1.15; }
+.rr-maps .rr-map-name::after {
+  content: ''; display: block; width: 44px; height: 2px; margin-top: 6px; background: var(--st-warn); transform-origin: left center;
+}
+.rr-maps .rr-readout { display: flex; margin: 0; }
+.rr-maps .rr-readout > div { padding: 0 14px; border-left: 1px solid var(--line); }
+.rr-maps .rr-readout > div:first-child { border-left: 0; padding-left: 0; }
+.rr-maps .rr-readout dt { font-size: 12px; color: var(--muted); }
+.rr-maps .rr-readout dd { margin: 0; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.rr-maps .rr-readout dd b { color: var(--text); font-size: 20px; line-height: 1.1; }
+
+.rr-maps .rr-intel h4 { margin-top: 14px; }
+.rr-maps .rr-boss-row { margin: 6px 0; }
+.rr-maps .rr-boss-row .kv { padding: 0 0 3px; }
+.rr-maps .rr-boss-row .kv b { font-size: 15px; }
+.rr-maps .map-quests h3, .rr-maps .r3-extracts h3 { font-size: 17px; }
+
+/* ---------- Убежище ---------- */
+.rr-hideout .rr-hd-status {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 22px;
+  margin: 4px 0 12px; padding: 14px 16px;
+}
+.rr-hideout .rr-hd-count { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.rr-hideout .rr-hd-big { font-size: 42px; line-height: 1; color: var(--accent); }
+.rr-hideout .rr-hd-of { font-size: 18px; color: var(--muted); }
+.rr-hideout .rr-hd-cap { flex-basis: 100%; color: var(--muted); margin-top: 2px; }
+/* Шкала с делениями по 10 %: заливка — scaleX, деления — полосы поверх */
+.rr-hideout .rr-gauge {
+  position: relative; height: 14px; border-radius: 2px; overflow: hidden; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line);
+}
+.rr-hideout .rr-gauge i {
+  position: absolute; inset: 0; background: var(--accent); transform-origin: left center;
+  transition: transform var(--dur-3, 420ms) var(--ease-out, ease-out);
+}
+.rr-hideout .rr-gauge::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--sunken) calc(10% - 2px) 10%);
+}
+.rr-hideout .rr-hd-can { min-height: 40px; white-space: nowrap; }
+.rr-hideout .rr-hd-can b { color: inherit; margin-left: 2px; font-size: 17px; }
+.rr-hideout .rr-hd-can:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rr-hideout .rr-hd-can-none { max-width: 260px; text-align: right; }
+
+.rr-hideout .rr-station .title {
+  font-family: var(--font-head, 'Arial Narrow', 'Roboto Condensed', sans-serif); font-size: 17px; letter-spacing: .3px;
+}
+.rr-hideout .rr-station .hd-status.rr-stamp { background: transparent; padding: 1px 8px; border-radius: 3px; }
+
+/* Уровни модуля — одна сегментная шкала, а не россыпь кнопок */
+.rr-hideout .rr-levels { gap: 0; }
+.rr-hideout .rr-levels button {
+  min-width: 40px; height: 40px; margin-left: -1px; border-radius: 0;
+  font-family: var(--font-head, 'Arial Narrow', 'Roboto Condensed', sans-serif); font-variant-numeric: tabular-nums; font-size: 15px;
+  transition: background-color var(--dur-2, 220ms) var(--ease-out, ease-out), color var(--dur-2, 220ms), border-color var(--dur-2, 220ms);
+}
+.rr-hideout .rr-levels button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
+.rr-hideout .rr-levels button:last-child { border-radius: 0 4px 4px 0; }
+.rr-hideout .rr-levels button.past { background: color-mix(in srgb, var(--accent) 22%, var(--panel2)); color: var(--text); position: relative; }
+.rr-hideout .rr-levels button.on { position: relative; z-index: 1; }
+.rr-hideout .rr-levels button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; position: relative; z-index: 2; }
+
+/* Плитка предмета: иконка слева на две строки, полное название — до 2 строк, под ним количество и FiR.
+   Раньше всё стояло в одну строку, и названию оставалось 27–41 px («Инс…»). Полное имя ещё и в title */
+.rr-hideout .hd-items { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.rr-hideout .rr-tile {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: "ic nm nm" "ic ct fr";
+  align-items: center; column-gap: 8px; row-gap: 2px; min-height: 52px; padding: 6px 8px; text-align: left;
+}
+.rr-hideout .rr-tile > :first-child { grid-area: ic; align-self: center; }
+.rr-hideout .rr-tile .grow {
+  grid-area: nm; align-self: end; white-space: normal; text-overflow: clip; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  font-size: 13px; line-height: 1.25; overflow-wrap: break-word; hyphens: auto;
+}
+.rr-hideout .rr-tile > b {
+  grid-area: ct; justify-self: start; align-self: start;
+  font-family: var(--font-head, 'Arial Narrow', 'Roboto Condensed', sans-serif); font-variant-numeric: tabular-nums; font-size: 14px;
+}
+.rr-hideout .rr-tile > .badge.fir { grid-area: fr; justify-self: end; align-self: start; margin: 0; }
+/* Деньги: строка одна — название на обе строки сетки, по центру иконки */
+.rr-hideout .rr-tile-money .grow { grid-row: 1 / 3; align-self: center; }
+.rr-hideout .rr-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Требование «не выполнено» у модуля: --bad давал 4.5–4.8:1 к карточке, --st-bad — текстовый вариант того же цвета */
+.rr-hideout .tag.no { color: var(--st-bad); }
+
+/* Нужные предметы: сколько собрано — тонкая полоса под строкой */
+.rr-hideout .rr-have-bar {
+  display: block; height: 3px; margin-top: 8px; border-radius: 2px; overflow: hidden; background: var(--sunken);
+}
+.rr-hideout .rr-have-bar i {
+  display: block; height: 100%; background: var(--st-done); transform-origin: left center;
+  transition: transform var(--dur-3, 420ms) var(--ease-out, ease-out);
+}
+.rr-hideout .rr-rest b { color: var(--st-warn); font-size: 15px; }
+
+@media (max-width: 640px) {
+  .rr-hideout .rr-hd-status { grid-template-columns: 1fr; gap: 10px; }
+  .rr-hideout .rr-hd-can { width: 100%; }
+  .rr-hideout .rr-hd-can-none { text-align: left; max-width: none; }
+  .rr-hideout .rr-hd-big { font-size: 36px; }
+  /* Плитки предметов на телефоне — две колонки; названию ~94 px, поэтому до 3 строк */
+  .rr-hideout .hd-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rr-hideout .rr-tile .grow { -webkit-line-clamp: 3; line-clamp: 3; }
+  .rr-maps .rr-map-name { font-size: 22px; }
+  .rr-maps .rr-readout { width: 100%; }
+  .rr-maps .rr-readout > div { flex: 1; }
+}
+
+/* ---------- Анимации (только transform / opacity) ---------- */
+@keyframes rr-in { from { opacity: 0; transform: translateY(8px); } }
+/* Без «to»: конечное значение — собственный transform элемента (scaleX у шкалы убежища) */
+@keyframes rr-grow { from { transform: scaleX(0); } }
+@keyframes rr-pop { 0% { transform: scale(.82); } 60% { transform: scale(1.06); } 100% { transform: none; } }
+@keyframes rr-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Боссы: досье встают лесенкой основы (.cards), полосы шанса растут от нуля вслед за карточкой */
+  .rr-bosses .rr-meter i { animation: rr-grow 700ms var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 35ms + 180ms); }
+
+  /* Страница босса: здоровье по частям тела и шансы по картам заполняются по очереди */
+  .rr-boss .rr-hp .hp-fill { animation: rr-grow 800ms var(--ease-out, ease-out) both; }
+  .rr-boss .rr-hp .hp-row:nth-child(2) .hp-fill { animation-delay: 60ms; }
+  .rr-boss .rr-hp .hp-row:nth-child(3) .hp-fill { animation-delay: 120ms; }
+  .rr-boss .rr-hp .hp-row:nth-child(4) .hp-fill { animation-delay: 180ms; }
+  .rr-boss .rr-hp .hp-row:nth-child(5) .hp-fill { animation-delay: 240ms; }
+  .rr-boss .rr-hp .hp-row:nth-child(6) .hp-fill { animation-delay: 300ms; }
+  .rr-boss .rr-hp .hp-row:nth-child(n+7) .hp-fill { animation-delay: 360ms; }
+  .rr-boss .spawn .rr-meter i { animation: rr-grow 700ms var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 70ms + 150ms); }
+  .rr-boss .rr-poster-stamp { animation: rr-pop var(--dur-3, 420ms) var(--ease-out, ease-out) 300ms both; }
+
+  /* Карты: при смене карты шапка проявляется и подчёркивается, шансы боссов растут, выходы встают лесенкой */
+  .rr-maps .rr-map-head { animation: rr-in var(--dur-3, 420ms) var(--ease-out, ease-out) both; }
+  .rr-maps .rr-map-name::after { animation: rr-grow 600ms var(--ease-out, ease-out) 120ms both; }
+  .rr-maps .rr-boss-row .rr-meter i { animation: rr-grow 700ms var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 60ms + 150ms); }
+  .rr-maps .rr-extracts .chip.r3-ex { animation: rr-in var(--dur-3, 420ms) var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 25ms); }
+  /* Выбранная булавка квеста покачивается — её видно среди остальных */
+  .rr-maps .pin.on { transform-box: fill-box; transform-origin: 50% 100%; animation: rr-bob 1.6s var(--ease-in-out, ease-in-out) infinite; }
+
+  /* Убежище: шкала заполняется, выбранный уровень «щёлкает» (лесенка модулей — у основы, .hd-grid) */
+  .rr-hideout .rr-gauge i { animation: rr-grow 900ms var(--ease-out, ease-out) both; }
+  .rr-hideout .rr-levels button.on { animation: rr-pop var(--dur-2, 220ms) var(--ease-out, ease-out); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-hideout .rr-gauge i, .rr-hideout .rr-have-bar i, .rr-hideout .rr-levels button, .rr-bosses .rr-go { transition: none; }
+}

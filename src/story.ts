@@ -2,9 +2,30 @@
 // Список глав и их slug — STORY_CHAPTERS в guides.ts (slug входит в ключ прогресса «t:ch:<slug>»).
 // Отметки глав общие с разделом «Терминал» и синхронизируются с аккаунтом.
 import type { Block } from './guides';
+import { chapterKey, type Marks } from './terminal';
 
 /** Отметка шага главы: «st:<slug>:<номер шага с 0>». Не переставлять шаги у существующих глав — отметки съедут. */
 export const stepKey = (slug: string, i: number) => `st:${slug}:${i}`;
+
+const hasMark = (m: Marks, k: string) => (m instanceof Set ? m.has(k) : !!m[k]);
+
+/** Сколько шагов главы отмечено (по CHAPTER_INFO; у главы без шагов — 0) */
+export function stepsDoneCount(done: Marks, slug: string): number {
+  const steps = CHAPTER_INFO[slug]?.steps || [];
+  return steps.filter((_, j) => hasMark(done, stepKey(slug, j))).length;
+}
+
+/**
+ * Изменения отметок при нажатии на шаг j главы (как чекбокс шага в «Сюжете»):
+ * снять/поставить шаг; если ставится последний неотмеченный шаг непройденной главы — глава засчитывается.
+ */
+export function stepToggleChanges(done: Marks, slug: string, j: number): Record<string, boolean> {
+  const k = stepKey(slug, j);
+  const on = hasMark(done, k);
+  const total = CHAPTER_INFO[slug]?.steps.length || 0;
+  const last = !on && stepsDoneCount(done, slug) === total - 1 && !hasMark(done, chapterKey(slug));
+  return last ? { [k]: true, [chapterKey(slug)]: true } : { [k]: !on };
+}
 
 export type ChapterInfo = {
   /** Название по-русски, если оно есть в игре */

@@ -1,0 +1,142 @@
+/* ===== Круг 6, «полевой планшет»: окно предмета (ItemModal), тост (Toast), плашка «нет сети», фон меню «Ещё» =====
+   Подключается последним. Токены основы — с запасным значением. Анимации — только opacity/transform,
+   все выключаются в prefers-reduced-motion в конце файла. */
+
+.im-backdrop, .nav-toast, .pwa-offline, .nav-more-backdrop {
+  --md-head: var(--font-head, "Oswald", "Arial Narrow", "Roboto Condensed", sans-serif);
+  --md-ease: var(--ease-out, cubic-bezier(.2, .7, .2, 1));
+  --md-dur: var(--dur-2, 220ms);
+}
+
+/* ---------- Окно предмета ---------- */
+.im-backdrop { background: color-mix(in srgb, var(--sunken) 84%, transparent); }
+.im-dialog { --md-c: var(--bracket, color-mix(in srgb, var(--accent) 60%, var(--line))); --md-arm: 14px;
+  border-radius: var(--radius, 4px); border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+  /* Угловые скобки рисуются фоном: у контейнера с прокруткой фон стоит на месте, скобки не уезжают с текстом */
+  background:
+    linear-gradient(var(--md-c), var(--md-c)) top left / var(--md-arm) 2px no-repeat,
+    linear-gradient(var(--md-c), var(--md-c)) top left / 2px var(--md-arm) no-repeat,
+    linear-gradient(var(--md-c), var(--md-c)) top right / var(--md-arm) 2px no-repeat,
+    linear-gradient(var(--md-c), var(--md-c)) top right / 2px var(--md-arm) no-repeat,
+    linear-gradient(var(--md-c), var(--md-c)) bottom left / var(--md-arm) 2px no-repeat,
+    linear-gradient(var(--md-c), var(--md-c)) bottom left / 2px var(--md-arm) no-repeat,
+    linear-gradient(var(--md-c), var(--md-c)) bottom right / var(--md-arm) 2px no-repeat,
+    linear-gradient(var(--md-c), var(--md-c)) bottom right / 2px var(--md-arm) no-repeat,
+    var(--panel); }
+
+/* Закрыть: квадратная кнопка 44 px */
+.im-dialog .im-close { width: 44px; height: 44px; top: 10px; right: 10px; border-radius: var(--radius-s, 3px);
+  background: color-mix(in srgb, var(--sunken) 80%, transparent); border-color: var(--line-strong); font-size: 15px; }
+.im-dialog .im-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Шапка: картинка + название, бирки и цена узким шрифтом */
+.im-top { border-bottom: 1px solid var(--line); }
+.im-dialog .im-hero { background: var(--grain, none), radial-gradient(ellipse at 50% 55%, var(--panel2) 0%, var(--sunken) 78%); }
+.im-head { display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 16px 18px 14px; min-width: 0; }
+.im-head h2 { margin: 0; font-family: var(--md-head); font-size: 24px; font-weight: 600; line-height: 1.15; letter-spacing: .2px; overflow-wrap: anywhere; }
+.im-head .tag, .im-head .badge { border-radius: 2px; }
+.im-head-price { display: flex; flex-direction: column; gap: 0; margin-top: 2px; padding-top: 8px; border-top: 1px dashed var(--line-strong); }
+.im-head-price b { font-family: var(--md-head); font-size: 30px; font-weight: 600; line-height: 1.1; color: var(--link, var(--accent)); font-variant-numeric: tabular-nums; }
+.im-head-price span { font-size: 13px; color: var(--muted); }
+@media (min-width: 641px) {
+  /* Предмет — картинка слева, шапка справа; оружие (длинная сборка) — картинка во всю ширину сверху */
+  .im-top:not(.im-top-wide) { display: grid; grid-template-columns: minmax(200px, 40%) minmax(0, 1fr); }
+  .im-top:not(.im-top-wide) .im-hero { min-height: 220px; border-right: 1px solid var(--line); }
+  .im-top:not(.im-top-wide) .im-img { max-height: 260px; }
+  .im-top:not(.im-top-wide) .im-head { padding: 22px 64px 18px 20px; }
+  /* Сборка оружия — не выше 280 px, чтобы цены и характеристики были видны без прокрутки */
+  .im-top-wide .im-hero { min-height: 0; }
+  .im-top-wide .im-img { max-height: 280px; }
+}
+
+.im-dialog .im-body { padding: 16px 18px 20px; gap: 12px; }
+
+/* Сводка «где выгоднее»: цифры узким шрифтом в столбик */
+.im-dialog .ref-im-sum { background: color-mix(in srgb, var(--panel2) 70%, var(--panel)); border-radius: var(--radius-s, 3px); padding: 10px 14px; }
+.im-dialog .ref-im-sum .kv { align-items: baseline; }
+.im-dialog .ref-im-sum .kv b { font-family: var(--md-head); font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.im-dialog .ref-verdict { padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--line); }
+
+/* «Нужно: N шт.» — штамп */
+.im-dialog .im-need { gap: 4px; padding: 12px 14px; border-radius: var(--radius-s, 3px); border: 1px solid color-mix(in srgb, var(--st-done, var(--ok)) 35%, var(--panel));
+  border-left: 3px solid var(--st-done, var(--ok)); background: var(--st-done-bg, var(--panel2)); }
+.im-need-stamp { align-self: flex-start; margin: 2px 0 6px 2px; padding: 2px 10px; border: 2px solid currentColor; border-radius: 3px;
+  font-family: var(--md-head); font-size: 20px; font-weight: 600; letter-spacing: .5px; line-height: 1.25; font-variant-numeric: tabular-nums;
+  color: var(--st-done, var(--ok)); transform: rotate(-2deg); }
+
+/* Характеристики оружия и патрона */
+.im-dialog .im-stats { gap: 6px; }
+.im-dialog .stat { border-radius: 2px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); padding: 8px 6px; }
+.im-dialog .stat b { font-family: var(--md-head); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* Цены торговцев — таблица: строки через одну, цены по правому краю, табличные цифры; первая строка — лучшая цена */
+.im-dialog .im-prices { gap: 18px; }
+.im-dialog .im-prices h4 { margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line-strong); font-family: var(--md-head);
+  font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: .3px; color: var(--text); }
+.im-dialog .im-prices .kv { align-items: baseline; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.im-dialog .im-prices .kv:nth-child(odd) { background: color-mix(in srgb, var(--panel2) 55%, transparent); }
+.im-dialog .im-prices .kv span { color: var(--text); }
+.im-dialog .im-prices .kv b { font-family: var(--md-head); font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.im-dialog .im-prices .kv:nth-of-type(1) { box-shadow: inset 3px 0 0 var(--accent); }
+.im-dialog .im-prices .kv:nth-of-type(1) b { color: var(--link, var(--accent)); font-weight: 600; }
+.im-dialog .im-body > h4 { font-family: var(--md-head); font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: .3px; color: var(--text); }
+
+/* Патроны этого калибра */
+.im-dialog .im-ammo-item { min-height: 44px; border-radius: 2px; }
+.im-dialog .im-ammo-item .pen { border-radius: 2px; font-family: var(--md-head); font-variant-numeric: tabular-nums; }
+.im-dialog .im-ammo-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.im-dialog .im-body > .link { display: inline-flex; align-items: center; min-height: 40px; align-self: flex-start; }
+
+/* 375: лист снизу на всю ширину */
+@media (max-width: 640px) {
+  .im-backdrop { align-items: flex-end; padding: max(24px, env(safe-area-inset-top)) 0 0; }
+  .im-dialog { width: 100%; max-height: 92vh; max-height: 92dvh; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-bottom: 0;
+    border-radius: 10px 10px 0 0; padding-bottom: env(safe-area-inset-bottom); --md-arm: 0px; }
+  .im-dialog::before { content: ""; position: sticky; top: 0; z-index: 3; display: block; height: 3px; margin-bottom: -3px; background: var(--accent); }
+  .im-head { padding: 12px 16px 12px; }
+  .im-head h2 { font-size: 21px; }
+  .im-head-price b { font-size: 26px; }
+  .im-dialog .im-body { padding: 14px 16px 18px; }
+  .im-dialog .im-prices { gap: 14px; }
+}
+
+/* ---------- Тост: полевая записка с янтарной кромкой ---------- */
+.nav-toast { background: color-mix(in srgb, var(--panel2) 85%, var(--sunken)); border-radius: var(--radius-s, 3px);
+  border-left: 3px solid var(--accent); padding: 9px 14px 9px 14px; }
+.fb-toast-undo { font-family: var(--font-head, inherit); font-weight: 600; letter-spacing: .3px; border-radius: 2px; }
+
+/* ---------- Нет сети: сигнальная лента слева ---------- */
+.pwa-offline.on { padding-left: 24px; border-radius: var(--radius-s, 3px); border-color: color-mix(in srgb, var(--st-warn, #e0b45a) 40%, var(--line)); }
+.pwa-offline.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; border-radius: var(--radius-s, 3px) 0 0 var(--radius-s, 3px);
+  background: repeating-linear-gradient(-45deg, var(--tape-a, var(--st-warn, #e0b45a)) 0 5px, var(--tape-b, var(--sunken)) 5px 10px); }
+
+/* ---------- Движение ---------- */
+@keyframes md-fade { from { opacity: 0; } }
+@keyframes md-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes md-sheet { from { opacity: .4; transform: translateY(48px); } }
+@keyframes md-stamp { 0% { opacity: 0; transform: scale(1.45) rotate(-7deg); } 65% { opacity: 1; transform: scale(.97) rotate(-1.5deg); } 100% { transform: rotate(-2deg); } }
+@keyframes md-msg { from { opacity: 0; transform: translateY(4px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 1. Окно: фон проявляется, окно поднимается на 12 px (на телефоне — лист выезжает снизу) */
+  .im-backdrop { animation: md-fade var(--md-dur) var(--md-ease) backwards; }
+  .im-dialog { animation: md-rise var(--md-dur) var(--md-ease) backwards; }
+  /* 2. «Нужно: N шт.» ставится штампом, когда подсчёт готов (блок появляется после загрузки) */
+  .im-need-stamp { animation: md-stamp var(--dur-3, 420ms) var(--md-ease) backwards; animation-delay: 120ms; }
+  /* 3. Новый текст тоста въезжает (у сообщения key = id, на каждое новое — заново) */
+  .fb-toast-msg { animation: md-msg var(--md-dur) var(--md-ease) backwards; }
+  /* Фон меню «Ещё» на телефоне проявляется */
+  .nav-more-backdrop { animation: md-fade var(--md-dur) var(--md-ease) backwards; }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 640px) {
+  .im-dialog { animation: md-sheet 260ms var(--md-ease) backwards; }
+}
+
+/* ---------- Волна 3: контраст во всех пяти темах (замер скриптом, порог 5:1) ----------
+   Цены в шапке и лучшая строка — --link там, где он есть («Тельняшка», «Металл»: акцент почти белый).
+   Пояснения в блоке «Нужно» (.muted на --st-done-bg) — 4.3:1 → смесь с текстом.
+   «Нельзя на барахолку» (.badge.bad, 12 px) — 4.7–4.9:1 → светлее. Бейджи пробития — как на странице «Оружие». */
+.im-dialog .im-need .muted { color: color-mix(in srgb, var(--muted) 55%, var(--text)); }
+.im-dialog .badge.bad { color: color-mix(in srgb, var(--st-bad, var(--bad)) 80%, var(--text)); }
+.im-dialog .pen1 { color: #fff; }
+.im-dialog .pen0, .im-dialog .stat b .pen.pen0 { background: #585858; color: #eee; }

@@ -3,7 +3,7 @@ import { PARTS, PART_RU, PMC, PMC_TOTAL, hpOf, ratio, colorFor, total } from '..
 import { useData, State, Search, norm, Img } from '../ui';
 import { num, rub, loadMaps, loadItems } from '../api';
 import RefEmpty from '../components/RefEmpty';
-import PageHeader from '../components/PageHeader';
+import PageHeader, { plural } from '../components/PageHeader';
 import { useSession, K, saveScroll, takeScroll, useRestoreScroll } from '../storage';
 import { Icon } from '../icons';
 import { capList } from '../raid';
@@ -188,31 +188,51 @@ function BossList({ bosses, error, loading }: { bosses: any[]; error: string | n
   // Вернулись со страницы босса — на то же место списка (BossPage сам прокручивает себя наверх)
   useRestoreScroll(SCROLL_ID, !loading && bosses.length > 0);
   return (
-    <section className="ref-page">
+    <section className="ref-page rr-bosses">
       <PageHeader route="bosses" sub="Где появляются, с какой охраной и как с ними справиться." />
-      <div className="tip ref-boss-tip">
-        <b>Новичку:</b> босс крепче обычного бойца и почти всегда ходит с охраной. Процент у карты — шанс, что босс будет в рейде.
+      <div className="toolbar rr-find"><Search value={q} onChange={setQ} placeholder="Имя босса или карта…" /></div>
+      <div className="tip ref-boss-tip rr-brief">
+        <b>Новичку:</b> босс крепче обычного бойца и почти всегда ходит с охраной. Полоса у карты — шанс, что босс будет в рейде.
         Услышали стрельбу в его районе — лучше обойти и не идти туда в одиночку.
       </div>
-      <div className="toolbar"><Search value={q} onChange={setQ} placeholder="Имя босса или карта…" /></div>
       <State loading={loading} error={error} />
       {!loading && !error && bosses.length > 0 && list.length === 0 && (
         <RefEmpty text={`По запросу «${q}» боссов нет`} hint="Ищите по имени (Решала, Килла) или по карте (Таможня, Развязка)." onReset={() => setQ('')} />
       )}
-      <div className="cards ref-boss-list">
-        {list.map((b: any) => {
+      <div className="cards ref-boss-list rr-dossiers">
+        {list.map((b: any, i: number) => {
           const hp = total(b.health || []);
           const guards = (b.spawns[0]?.escorts || []).reduce((n: number, e: any) => n + (e.count || 0), 0);
+          const home = missingHome(b);
           return (
-            <a key={b.normalizedName} href={`#/bosses/${encodeURIComponent(b.normalizedName)}`} className="card boss boss-link" onClick={() => saveScroll(SCROLL_ID)}>
+            <a key={b.normalizedName} href={`#/bosses/${encodeURIComponent(b.normalizedName)}`} className="card boss boss-link rr-dossier"
+              style={{ '--i': Math.min(i, 14) } as React.CSSProperties} onClick={() => saveScroll(SCROLL_ID)}>
               <div className="row-main">
                 <Portrait src={b.imagePortraitLink} alt={b.name} />
                 <div className="grow">
-                  <div className="title">{b.name} <span className="bs-go" aria-hidden="true">→</span></div>
-                  {(b.spawns[0] || missingHome(b)) && <div className="small" title="Карта и шанс, что босс будет в рейде">{[missingHome(b) ? `${missingHome(b)} (обычно)` : '', ...b.spawns.slice(0, 3).map((s: any) => `${s.map} ${Math.round(s.chance * 100)}%`)].filter(Boolean).join(' · ')}</div>}
-                  <div className="muted small">{[hp > 0 ? `Здоровье: ${num(hp)}` : '', guards > 0 ? `охрана: до ${guards}` : ''].filter(Boolean).join(' · ')}</div>
+                  <div className="title rr-dossier-name">{b.name}<span className="bs-go rr-go" aria-hidden="true" /></div>
+                  <div className="rr-dossier-stats small">
+                    {hp > 0 && <span><b className="rr-num">{num(hp)}</b> HP</span>}
+                    {guards > 0 && <span>охрана <b className="rr-num">до {guards}</b></span>}
+                  </div>
                 </div>
               </div>
+              {(b.spawns[0] || home) && (
+                <ul className="rr-odds small" aria-label="Карты и шанс, что босс будет в рейде">
+                  {home && <li className="rr-odds-home"><span>{home}</span><span className="muted">обычно здесь</span></li>}
+                  {b.spawns.slice(0, 3).map((s: any) => {
+                    const p = Math.round(s.chance * 100);
+                    return (
+                      <li key={s.map}>
+                        <span className="rr-odds-map">{s.map}</span>
+                        <span className="rr-meter" aria-hidden="true"><i style={{ width: `${p}%` }} /></span>
+                        <b className="rr-num">{p}%</b>
+                      </li>
+                    );
+                  })}
+                  {b.spawns.length > 3 && <li className="rr-odds-more muted">ещё {b.spawns.length - 3} {plural(b.spawns.length - 3, ['карта', 'карты', 'карт'])}</li>}
+                </ul>
+              )}
             </a>
           );
         })}
@@ -241,6 +261,7 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
   const armor = (b.gear || []).filter((g: any) => !WEAPON_SLOTS.includes(g.slot));
   const tactics = tacticsFor(b.normalizedName);
   const hp = total(b.health || []);
+  const guards = (b.spawns[0]?.escorts || []).reduce((n: number, e: any) => n + (e.count || 0), 0);
   // Пилюли заголовка: не больше трёх карт, остальные — «ещё N» (все карты есть в «Где искать»)
   const mapPills = capList([
     ...(missingHome(b) ? [`${missingHome(b)} (обычно)`] : []),
@@ -269,7 +290,7 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
 
   return (
     // Порядок блоков на телефоне задаётся в r3-raid.css (order у классов r3-b-*): «Где искать» и тактика — наверх
-    <section className="boss-page r3-boss">
+    <section className="boss-page r3-boss rr-boss">
       <PageHeader route="bosses" back={{ href: '#/bosses', label: 'Все боссы' }} title={b.name}
         meta={[
           hp > 0 ? <><b className="accent">{num(hp)} HP</b> · в {(hp / PMC_TOTAL).toFixed(1).replace('.', ',')} раза больше ЧВК</> : null,
@@ -280,6 +301,7 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
       <div className="boss-hero">
         <div className="card boss-poster r3-b-poster">
           <Portrait src={b.imagePosterLink} alt={b.name} big />
+          {guards > 0 && <span className="r6-stamp rr-stamp rr-poster-stamp" title="Охрана на самой вероятной карте">Охрана {guards}</span>}
         </div>
         <div className="card boss-hero-3d r3-b-3d">
           {!(b.health?.length > 0) ? <div className="state">Данных о здоровье нет</div>
@@ -302,7 +324,7 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
         <div className="card r3-b-hp">
           <h3>Здоровье по частям тела</h3>
           <p className="muted small">Полная полоса — самый живучий босс по этой части тела.</p>
-          <div className="hp-bars">
+          <div className="hp-bars rr-hp">
             {PARTS.map((id) => {
               const v = hpOf(b.health, id);
               const max = maxHp[id] || Math.max(v, PMC[id]);
@@ -313,7 +335,7 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
                     <i className="hp-fill" style={{ width: `${(v / max) * 100}%`, background: colorFor(ratio(b.health, id)) }} />
                     <i className="hp-pmc" style={{ left: `${(PMC[id] / max) * 100}%` }} title={`ЧВК: ${PMC[id]}`} />
                   </div>
-                  <b className="hp-val">{v}</b>
+                  <b className="hp-val rr-num">{v}</b>
                 </div>
               );
             })}
@@ -345,8 +367,8 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
         <div className="card r3-b-tac">
           <div className="r3-b-tactics">
             <h3>Тактика боя</h3>
-            {b.note && <p className="note">{b.note}</p>}
-            {tactics ? <ul className="tactics">{tactics.map((t, i) => <li key={i}>{t}</li>)}</ul> : !b.note && <div className="muted small">Советов пока нет.</div>}
+            {b.note && <p className="note rr-fieldnote">{b.note}</p>}
+            {tactics ? <ul className="tactics rr-tactics">{tactics.map((t, i) => <li key={i}>{t}</li>)}</ul> : !b.note && <div className="muted small">Советов пока нет.</div>}
           </div>
           <div className="r3-b-where">
             <h4>Где искать</h4>
@@ -355,9 +377,9 @@ function BossPage({ boss: b, maxHp }: { boss: any; maxHp: Record<string, number>
               <div className="alert info small">Постоянное место — <b>{missingHome(b)}</b>. Сейчас tarkov.dev его не показывает: скорее всего, идёт ивент и босса временно заменили. Ниже — карты по текущим данным.</div>
             )}
             {b.spawns.map((s: any, i: number) => (
-              <div key={i} className="spawn">
-                <div className="kv"><span>{s.map}</span><b>{Math.round((s.chance || 0) * 100)}%</b></div>
-                <div className="bar"><i style={{ width: `${Math.round((s.chance || 0) * 100)}%` }} /></div>
+              <div key={i} className="spawn" style={{ '--i': Math.min(i, 8) } as React.CSSProperties}>
+                <div className="kv"><span>{s.map}</span><b className="rr-num">{Math.round((s.chance || 0) * 100)}%</b></div>
+                <div className="bar rr-meter"><i style={{ width: `${Math.round((s.chance || 0) * 100)}%` }} /></div>
                 {s.locs.length > 0 && <div className="muted small">Точки: {s.locs.map((l: any) => `${l.name}${l.chance ? ` (${Math.round(l.chance * 100)}%)` : ''}`).join(', ')}</div>}
                 {s.escorts.length > 0 && <div className="muted small">Охрана: {s.escorts.map((e: any) => `${e.name}${e.count ? ` ×${e.count}` : ''}`).join(', ')}</div>}
               </div>

@@ -1,0 +1,112 @@
+/* «Нужные предметы» (pages/Needs.tsx): строки списка «что не продавать». Префикс kl-.
+   Круг 6, «полевой планшет»: строка — иконка, название и «на что», справа плитка количества узким шрифтом.
+   Токены основы — с запасными значениями. Анимации — только transform/opacity, выключаются при reduced-motion. */
+.kl-page {
+  --kl-head: var(--font-head, 'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif);
+  --kl-amber: var(--st-warn);
+}
+.kl-page .r6-num { font-family: var(--kl-head); font-variant-numeric: tabular-nums; }
+.kl-note { margin-bottom: 12px; max-width: 760px; }
+
+/* ---------- вкладки-фильтры: подпись и число в «окошке» ---------- */
+.kl-views { gap: 6px; }
+.kl-views .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 8px 6px 14px; }
+.kl-views .chip b { min-width: 26px; padding: 1px 6px; border-radius: 2px; text-align: center;
+  font: 600 13px/18px var(--kl-head); font-variant-numeric: tabular-nums;
+  background: var(--sunken); color: var(--text); border: 1px solid var(--line); }
+/* Число в активной вкладке — пара кнопки наоборот: --accent на --on-accent, контраст тот же, что у текста кнопки */
+.kl-views .chip.on b { background: var(--on-accent); color: var(--accent); border-color: transparent; }
+.kl-page .toolbar .search, .kl-page .toolbar select { min-height: 44px; }
+
+/* ---------- сводка под фильтрами ---------- */
+.kl-sum { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--kl-amber); background: var(--panel); color: var(--muted); }
+.kl-sum b { color: var(--text); font-size: 15px; font-weight: 600; }
+
+/* ---------- строка предмета ---------- */
+.kl-list { gap: 8px; }
+.kl-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+/* Скобки основы на каждой из десятков строк рябят — оставляем их только при наведении и фокусе */
+.kl-row.card::before { opacity: 0; transition: opacity var(--dur-2, 220ms); }
+.kl-row.card:focus-within::before { opacity: .9; }
+@media (hover: hover) { .kl-row.card:hover::before { opacity: .9; } }
+
+/* Сетка: иконка | название и «на что» | FIR и цена | плитка количества. Количество всегда в своей колонке справа */
+.kl-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "img info meta count";
+  align-items: center; column-gap: 14px; row-gap: 6px; min-width: 0; }
+.kl-main > .kl-img, .kl-main > .kl-variants { grid-area: img; }
+.kl-info { grid-area: info; min-width: 0; }
+.kl-nums { display: contents; }
+.kl-count { grid-area: count; }
+.kl-fir, .kl-price { grid-area: meta; }
+.kl-fir { align-self: start; justify-self: end; margin-top: 2px; }
+.kl-price { align-self: end; justify-self: end; margin-bottom: 2px; }
+.kl-main:not(:has(.kl-fir)) .kl-price { align-self: center; margin: 0; }
+
+/* Иконка — в утопленном окошке */
+.kl-img { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 1px solid var(--line); border-radius: 3px;
+  background: var(--sunken); cursor: pointer; line-height: 0; }
+.kl-img .thumb { background: transparent; }
+.kl-variants { display: grid; grid-template-columns: repeat(2, 25px); grid-auto-rows: 25px; gap: 2px; width: 52px; }
+.kl-variants .kl-img { width: 25px; height: 25px; border-radius: 2px; }
+.kl-variants .kl-img img, .kl-variants .kl-img .thumb, .kl-variants .kl-img .img-ph { width: 23px !important; height: 23px !important; }
+@media (hover: hover) { .kl-img:hover { border-color: var(--line-strong); } }
+
+.kl-name { display: block; text-align: left; overflow-wrap: anywhere; line-height: 1.3; }
+.kl-name.linkbtn, .kl-name .linkbtn { color: var(--text); text-decoration: none; font-weight: 600; }
+@media (hover: hover) { .kl-name.linkbtn:hover, .kl-name .linkbtn:hover { color: var(--link, var(--accent)); } }
+.kl-group .kl-name { font-weight: 600; }
+/* «Любой из» — подпись над списком вариантов, сами варианты через запятую */
+.kl-any { display: block; margin-bottom: 1px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.kl-group .kl-name .linkbtn { font-weight: 600; }
+.kl-for { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Плитка количества */
+.kl-count { display: flex; align-items: baseline; justify-content: center; min-width: 88px; height: 52px; padding: 0 10px; align-self: center;
+  border: 1px solid var(--line-strong); border-radius: 3px; background: var(--sunken);
+  font-size: 28px; font-weight: 600; line-height: 50px; color: var(--text); letter-spacing: -.3px; }
+.kl-x { font-size: 18px; color: var(--muted); margin-right: 1px; }
+
+/* FIR — штамп «найдено в рейде» */
+.kl-page .badge.kl-fir { margin: 0; padding: 0 6px; border: 1.5px solid currentColor; border-radius: 2px; background: transparent;
+  color: var(--kl-amber); font: 600 12px/17px var(--kl-head); letter-spacing: .8px; transform: rotate(-2deg); white-space: nowrap; }
+.kl-price { white-space: nowrap; font-size: 13px; }
+.kl-price .muted, .kl-price .price { font-variant-numeric: tabular-nums; }
+.kl-price .price { font-family: var(--kl-head); font-size: 15px; font-weight: 600; color: var(--link, var(--accent)); }
+
+/* ---------- «На что нужно» ---------- */
+.kl-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin-top: 2px; font-size: 13px; text-decoration: none; }
+.kl-toggle::before { content: '▸'; font-size: 12px; transition: transform var(--dur-2, 220ms) var(--ease-out, ease-out); }
+.kl-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+.kl-uses { margin: 0 0 0 66px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.kl-uses .kv { align-items: baseline; padding: 4px 0; }
+.kl-uses .kv + .kv { border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.kl-uses .kv span { overflow-wrap: anywhere; color: var(--text); }
+.kl-uses .kv b { font-family: var(--kl-head); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kl-kappa { margin-left: 6px; margin-right: 0; }
+
+@keyframes kl-open { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: no-preference) {
+  /* Раскрытый список «на что» выезжает из-под строки */
+  .kl-uses { animation: kl-open var(--dur-2, 220ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)); }
+}
+
+/* ---------- телефон: количество остаётся справа от названия, FIR и цена — строкой ниже ---------- */
+@media (max-width: 640px) {
+  .kl-views { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -12px; padding-right: 12px; }
+  .kl-views::-webkit-scrollbar { display: none; }
+  .kl-views .chip { flex: none; white-space: nowrap; }
+  .kl-main { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "img info count" "img meta meta"; column-gap: 10px; }
+  .kl-img { width: 44px; height: 44px; }
+  .kl-main > .kl-img, .kl-main > .kl-variants { align-self: start; }
+  .kl-main > .kl-img .thumb, .kl-main > .kl-img .img-ph { width: 40px !important; height: 40px !important; }
+  .kl-variants { width: 44px; grid-template-columns: repeat(2, 21px); grid-auto-rows: 21px; }
+  .kl-variants .kl-img { width: 21px; height: 21px; }
+  .kl-variants .kl-img img, .kl-variants .kl-img .thumb, .kl-variants .kl-img .img-ph { width: 19px !important; height: 19px !important; }
+  .kl-count { min-width: 64px; height: 44px; line-height: 42px; font-size: 24px; padding: 0 8px; align-self: start; }
+  .kl-x { font-size: 14px; }
+  .kl-fir { justify-self: start; align-self: center; margin: 0; }
+  .kl-price, .kl-main:not(:has(.kl-fir)) .kl-price { justify-self: end; align-self: center; margin: 0; }
+  .kl-for { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .kl-toggle { min-height: 40px; }
+  .kl-uses { margin-left: 0; }
+}

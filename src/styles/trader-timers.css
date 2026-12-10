@@ -1,0 +1,34 @@
+.tt-row { margin: 8px 0; }
+.tt-chip { cursor: default; }
+.tt-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 16px; }
+.tt-list li { display: flex; justify-content: space-between; gap: 8px; }
+.tt-card { margin: 12px 0; }
+.tt-empty { margin: 8px 0; }
+
+/* статус серверов (ss-) */
+.ss-row { margin: 8px 0; align-items: flex-start; }
+.ss-card { margin: 12px 0; }
+.ss-head { display: inline-flex; align-items: center; gap: 6px; }
+.ss-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--st-locked); flex: none; }
+.ss-ok { background: var(--st-done); }
+.ss-warn { background: var(--st-warn); }
+.ss-bad { background: var(--st-bad); }
+.ss-maint { background: var(--st-taken); }
+.ss-unknown { background: var(--st-locked); }
+.ss-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; width: 100%; }
+.ss-list li { display: flex; align-items: center; gap: 6px; }
+/* Компактный ряд на Барахолке: на телефоне .chips листается вбок одной строкой (styles.css) — здесь ряд переносится,
+   и раскрытый список встаёт под чипом на всю ширину; строки переносятся, статус прижат вправо и не уезжает за край */
+.chips.ss-row { flex-wrap: wrap; overflow: visible; }
+.ss-row .ss-list { flex: 1 0 100%; }
+.ss-list { grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
+.ss-list li { min-width: 0; white-space: normal; }
+.ss-list .ss-msg { grid-column: 1 / -1; display: block; overflow-wrap: anywhere; }
+.ss-name { min-width: 0; overflow-wrap: anywhere; }
+.ss-state { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  /* Телефон: одна колонка, название слева, статус прижат вправо */
+  .ss-name { flex: 1 1 auto; }
+  .ss-state { flex: 0 1 auto; margin-left: auto; text-align: right; }
+}
+

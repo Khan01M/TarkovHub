@@ -120,7 +120,7 @@ function NeedBlock({ id, needs }: { id: string; needs: NeedsState }) {
   );
   return (
     <div className="im-need">
-      <b>{sum}</b>
+      <b className="im-need-stamp">{sum}</b>
       <div className="small muted">по всем невыполненным квестам и непостроенным уровням убежища{needs.faction ? '' : '; квесты обеих фракций'}</div>
       {quests.length > 0 && <div className="small">Квесты: {listOf(quests)}</div>}
       {hideout.length > 0 && <div className="small">Убежище: {listOf(hideout)}</div>}
@@ -159,21 +159,30 @@ export default function ItemModal({ item, allItems, needs, onClose, onOpen }: {
   const bestTrader = sell.find((o) => !o.flea);
   const noFlea = item.types.includes('noFlea');
   // Для оружия — патроны этого калибра, лучшие по пробитию
+  // Цена в шапке окна: барахолка сейчас, иначе средняя за 24 ч, иначе лучший торговец (те же значения, что ниже)
+  const head = fleaSell ? { v: fleaSell.priceRUB, label: 'на барахолке сейчас' }
+    : item.avg24hPrice ? { v: item.avg24hPrice, label: 'барахолка, средняя за 24 ч' }
+    : bestTrader ? { v: bestTrader.priceRUB, label: `продать: ${bestTrader.vendor.name}` } : null;
   const ammo = useMemo(() => (g && allItems ? allItems.filter((x) => x.ammo?.caliber === g.caliber).sort((x, y) => y.ammo!.penetrationPower - x.ammo!.penetrationPower).slice(0, 8) : []), [g, allItems]);
 
   return (
     <div className="im-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="im-dialog" role="dialog" aria-modal="true" aria-label={item.name}>
         <button ref={closeRef} className="im-close" onClick={close} aria-label="Закрыть">✕</button>
-        <div className="im-hero"><BigImage it={item} /></div>
-        <div className="im-body">
-          <h2>{item.name}</h2>
-          <div className="im-tags">
-            {g && <span className="tag">{caliberName(g.caliber)}</span>}
-            {a && <span className="tag">{caliberName(a.caliber)}</span>}
-            {!g && <span className="tag">{item.width}×{item.height} кл.</span>}
-            {noFlea && <span className="badge bad">нельзя на барахолку</span>}
+        <div className={g ? 'im-top im-top-wide' : 'im-top'}>
+          <div className="im-hero"><BigImage it={item} /></div>
+          <div className="im-head">
+            <h2>{item.name}</h2>
+            <div className="im-tags">
+              {g && <span className="tag">{caliberName(g.caliber)}</span>}
+              {a && <span className="tag">{caliberName(a.caliber)}</span>}
+              {!g && <span className="tag">{item.width}×{item.height} кл.</span>}
+              {noFlea && <span className="badge bad">нельзя на барахолку</span>}
+            </div>
+            {head && <div className="im-head-price"><b>{rub(head.v)}</b><span>{head.label}</span></div>}
           </div>
+        </div>
+        <div className="im-body">
 
           {(fleaSell || bestTrader) && (
             <div className="ref-im-sum">

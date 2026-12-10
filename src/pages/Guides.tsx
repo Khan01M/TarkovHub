@@ -74,7 +74,7 @@ export function GuideBlocks({ blocks }: { blocks: Block[] }) {
 function GuideView({ g }: { g: Guide }) {
   const more = sameTag(GUIDES, g, 3);
   return (
-    <article className="guide">
+    <article className="guide r6s-guide">
       <PageHeader route="guides" back={{ href: '#/guides', label: 'Все гайды' }} title={g.title}
         meta={[<b className="accent">{g.tag}</b>, g.date ? `Обновлено: ${guideDate(g.date)}` : null]} />
       <GuideBlocks blocks={g.blocks} />
@@ -105,13 +105,15 @@ function GuideList() {
   }, [tag, q]);
   useRestoreScroll(SCROLL_ID, true);
   const reset = () => { setQ(''); setTag(''); };
+  const starter = GUIDES.find((x) => x.id === 'start');
 
   return (
-    <section className="ref-page">
+    <section className="ref-page r6s-guides">
       <PageHeader route="guides" sub="Разборы механик, карт, ивентов и сезона. Только начинаете — откройте «Первые рейды»."
+        actions={starter ? <a className="btn r6s-starter" href={`#/guides/${starter.id}`} onClick={() => saveScroll(SCROLL_ID)}>Первые рейды</a> : undefined}
         meta={[<><b>{GUIDES.length}</b> {plural(GUIDES.length, ['гайд', 'гайда', 'гайдов'])}</>]} />
       <div className="toolbar"><Search value={q} onChange={setQ} placeholder="Ледокол, убежище, Каппа…" /></div>
-      <div className="chips">
+      <div className="chips r6s-filter">
         <button className={!tag ? 'chip on' : 'chip'} onClick={() => setTag('')}>Все</button>
         {TAGS.map((t) => <button key={t} className={tag === t ? 'chip on' : 'chip'} onClick={() => setTag(t)}>{t}</button>)}
       </div>
@@ -120,10 +122,10 @@ function GuideList() {
         <RefEmpty text={q ? `По запросу «${q}» гайдов нет` : 'В этом разделе гайдов нет'}
           hint="Поиск идёт по тексту гайдов: попробуйте одно слово — «лечение», «броня», «убежище»." onReset={reset} />
       )}
-      <div className="cards">
-        {list.map((x) => (
-          <a key={x.id} href={`#/guides/${x.id}`} className="card guide-card" onClick={() => saveScroll(SCROLL_ID)}>
-            <div><span className="badge">{x.tag}</span>{x.date && <span className="muted small">{guideDate(x.date)}</span>}</div>
+      <div className="cards r6s-files" key={`${tag}|${q}`}>
+        {list.map((x, i) => (
+          <a key={x.id} href={`#/guides/${x.id}`} className="card guide-card" style={{ ['--i' as string]: Math.min(i, 11) }} onClick={() => saveScroll(SCROLL_ID)}>
+            <div className="r6s-file-head"><span className="badge">{x.tag}</span>{x.date && <span className="muted small r6-num">{guideDate(x.date)}</span>}</div>
             <div className="title">{x.title}</div>
             <div className="muted small">{x.summary}</div>
           </a>

@@ -1,0 +1,110 @@
+/* Новости и ивенты: блок на Главной (.news-home) и страница #/news (.news-page).
+   Рамки и скобки — от .card основы (r6-look.css), лесенка — .r6-reveal, цифры — .r6-num.
+   Свои анимации: пульс точки «идёт», рост полосы ивента, вспышка цифры отсчёта при смене.
+   Всё движение выключается в prefers-reduced-motion. Токены основы — с запасными значениями. */
+
+/* ---------- общее ---------- */
+.news-home, .news-page { --news-live: var(--st-done, #5fbf6a); --news-soon: var(--st-warn, #e0b45a); }
+
+/* Точка «идёт сейчас»: сплошная точка + расходящийся «пинг» поверх */
+.news-dot { position: relative; display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--news-live); margin-right: 8px; vertical-align: 1px; }
+.news-dot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--news-live); opacity: 0; }
+
+/* Полоса «сколько ивента прошло»: шкала с рисками, заливка растёт слева */
+.news-bar { position: relative; display: block; height: 6px; margin-top: 10px; overflow: hidden;
+  border-radius: 1px; background: color-mix(in srgb, var(--news-live) 14%, var(--sunken, #0b0d0c));
+  /* риски через каждые 10 % — как шкала на планшете */
+  --tick: color-mix(in srgb, var(--text) 18%, transparent); }
+.news-bar::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--tick) calc(10% - 1px) 10%); }
+.news-bar i { position: absolute; inset: 0; transform-origin: left center; background: var(--news-live); }
+
+.news-left { color: var(--muted); }
+.news-count { color: var(--text); font-weight: 500; display: inline-block; }
+
+.news-draft { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px dashed var(--muted);
+  border-radius: var(--radius-s, 3px); color: var(--muted); font-size: 12px; font-weight: 400; line-height: 18px;
+  vertical-align: 2px; white-space: nowrap; font-family: inherit; text-transform: none; letter-spacing: 0; }
+
+/* ---------- блок на Главной ---------- */
+.news-home { margin: 0 0 18px; padding: 14px 16px 10px; }
+.news-home-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.news-home-head h2 { margin: 0; font-size: 18px; }
+.news-all { color: var(--link, var(--accent)); font-size: 14px; white-space: nowrap; padding: 10px 0; margin: -10px 0; }
+
+/* Главное — идущий ивент: крупное название и отсчёт, под ними шкала */
+.news-live { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 16px;
+  padding: 12px 14px 14px; margin: 0 -2px 6px; color: var(--text); text-decoration: none;
+  border-left: 3px solid var(--news-live); border-radius: 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--news-live) 10%, transparent), transparent 70%); }
+.news-live-cap { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; font-size: 13px;
+  color: var(--news-live); font-family: var(--font-head, inherit); font-weight: 500; letter-spacing: .04em; }
+.news-live-title { font-family: var(--font-head, inherit); font-weight: 500; font-size: 22px; line-height: 1.2; min-width: 0; }
+.news-live .news-left { font-size: 15px; white-space: nowrap; }
+.news-live .news-count { font-size: 22px; }
+.news-live .news-bar { grid-column: 1 / -1; }
+.news-more { grid-column: 1 / -1; color: var(--muted); font-size: 13px; margin-top: 6px; }
+
+/* Ниже — тихие строки: метка, название, когда */
+.news-row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 12px; min-height: 44px;
+  padding: 6px 2px; color: var(--text); text-decoration: none; border-top: 1px solid var(--line); }
+.news-tag { font-family: var(--font-head, inherit); font-weight: 500; font-size: 13px; color: var(--muted); letter-spacing: .04em; }
+.news-row-title { min-width: 0; overflow-wrap: anywhere; }
+.news-ver { color: var(--muted); }
+.news-row-when { color: var(--muted); font-size: 14px; white-space: nowrap; }
+
+@media (hover: hover) {
+  .news-live:hover .news-live-title, .news-row:hover .news-row-title { color: var(--accent); }
+  .news-all:hover { text-decoration: underline; }
+}
+.news-live:focus-visible, .news-row:focus-visible, .news-all:focus-visible, .news-src:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- страница ---------- */
+.news-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 26px 0 12px; }
+.news-h .muted { font-family: inherit; font-weight: 400; letter-spacing: 0; }
+.news-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.news-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 12px; }
+.news-card-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; color: var(--muted); }
+.news-state { font-size: 12px; }
+.news-state.is-live { color: var(--news-live); }
+.news-state.is-soon { color: var(--news-soon); }
+.news-state.is-past { color: var(--muted); }
+.news-state.is-rumor { color: var(--news-soon); }
+.news-kind { color: var(--text); }
+.news-mode { padding: 0 6px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-s, 3px);
+  font-size: 12px; line-height: 18px; }
+.news-title { margin: 2px 0 0; font-family: var(--font-head, inherit); font-weight: 500; font-size: 19px; line-height: 1.25; }
+.news-when { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; font-size: 14px; }
+.news-when b { font-weight: 500; }
+.news-dates { color: var(--muted); font-size: 13px; }
+.news-sum { margin: 2px 0 0; line-height: 1.5; max-width: 68ch; }
+.news-src { align-self: flex-start; color: var(--link, var(--accent)); font-size: 14px; padding: 8px 0; margin: -2px 0 -6px; }
+.news-card.is-past { opacity: .72; }
+.news-card.is-live { border-color: color-mix(in srgb, var(--news-live) 45%, var(--line)); }
+.news-foot { margin-top: 22px; }
+
+/* ---------- 375 px ---------- */
+@media (max-width: 560px) {
+  .news-home { padding: 12px 12px 8px; }
+  .news-live { grid-template-columns: 1fr; padding: 10px 12px 12px; }
+  .news-live-title { font-size: 20px; }
+  .news-row { grid-template-columns: 52px 1fr; gap: 2px 10px; }
+  .news-row-when { grid-column: 2; font-size: 13px; }
+  .news-list { grid-template-columns: 1fr; }
+}
+
+/* ---------- движение ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .news-dot::after { animation: r6-pulse 2.2s var(--ease-out, ease-out) infinite; }
+  .news-bar i { animation: news-fill 900ms var(--ease-out, ease-out) 200ms backwards; }
+  /* Цифра отсчёта сменилась (ключ по тексту) — короткая вспышка */
+  .news-count { animation: news-tick 600ms var(--ease-out, ease-out); }
+}
+/* Без «to»: заливка растёт до своей доли (transform задан в разметке), r6-fill довёл бы до 100 % */
+@keyframes news-fill { from { transform: scaleX(0); } }
+@keyframes news-tick { from { opacity: .35; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .news-dot::after, .news-bar i, .news-count { animation: none; }
+}

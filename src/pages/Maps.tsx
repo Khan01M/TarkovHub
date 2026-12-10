@@ -185,16 +185,24 @@ export default function Maps() {
   };
 
   return (
-    <section className="ref-page">
+    <section className="ref-page rr-maps">
       <PageHeader route="maps" title="Карты локаций" sub="Выходы, точки квестов и боссы. Цвет выхода показывает, кому он доступен." />
       <State loading={loading} error={error} onRetry={reload} />
       {map && (
         <>
-          <div className="chips" role="group" aria-label="Выбор карты">
-            {maps.map((m: any) => <button key={m.id} className={m.id === map.id ? 'chip on' : 'chip'} onClick={() => pick(m.normalizedName)}>{m.name}</button>)}
+          <div className="chips rr-mapsel" role="group" aria-label="Выбор карты">
+            {maps.map((m: any) => <button key={m.id} className={m.id === map.id ? 'chip on' : 'chip'} aria-pressed={m.id === map.id} onClick={() => pick(m.normalizedName)}>{m.name}</button>)}
           </div>
           <div className="map-layout">
-            <div className={['card map-main', hasMapImage(map.normalizedName) && 'r3-map-sticky', mapFs && 'r3-map-fs'].filter(Boolean).join(' ')} ref={mapRef}>
+            <div className={['card map-main rr-screen', hasMapImage(map.normalizedName) && 'r3-map-sticky', mapFs && 'r3-map-fs'].filter(Boolean).join(' ')} ref={mapRef}>
+              <div className="rr-map-head" key={'head-' + map.id}>
+                <h2 className="rr-map-name">{map.name}</h2>
+                <dl className="rr-readout">
+                  <div><dt>Рейд</dt><dd><b className="rr-num">{map.raidDuration || '—'}</b>{map.raidDuration ? ' мин' : ''}</dd></div>
+                  <div><dt>Игроков</dt><dd><b className="rr-num">{map.players || '—'}</b></dd></div>
+                  <div><dt>Выходов</dt><dd><b className="rr-num">{(map.extracts || []).length}</b></dd></div>
+                </dl>
+              </div>
               <div className="legend r3-layers" role="group" aria-label="Что показать на карте">
                 <span className="muted small">Слои:</span>
                 {(['pmc', 'shared', 'scav'] as const).map((f) => (
@@ -258,24 +266,25 @@ export default function Maps() {
                 <MapQuestList quests={mapQuests} data={qd.data} selected={selTask} onSelect={(id) => chooseTask(id, true)}
                   scope={questScope} setScope={setScope} done={progress.done} toggle={progress.toggle} canEdit={progress.canEdit} wait={openWait} />
               )}
-              <div className="card">
-                <h3>{map.name}</h3>
+              <div className="card rr-intel" key={'intel-' + map.id}>
+                <h3>О локации</h3>
                 {map.description && (
                   <details className="r3-desc" open={descOpen}>
                     <summary className="small">Описание локации</summary>
                     <p className="muted small">{map.description}</p>
                   </details>
                 )}
-                <div className="kv"><span>Длительность рейда</span><b>{map.raidDuration ? `${map.raidDuration} мин` : '—'}</b></div>
-                <div className="kv"><span>Игроков</span><b>{map.players || '—'}</b></div>
                 {map.bosses?.length > 0 && (
                   <>
                     <h4>Боссы</h4>
                     <div className="muted small">Процент — шанс, что босс будет в рейде.</div>
-                    {dedupe(map.bosses).map((b: any) => (
-                      <div key={b.name} className="kv">
-                        {b.slug && bossPages.has(b.slug) ? <a className="ref-boss-link" href={`#/bosses/${encodeURIComponent(b.slug)}`}>{b.name}</a> : <span>{b.name}</span>}
-                        <b>{Math.round(b.chance * 100)}%</b>
+                    {dedupe(map.bosses).map((b: any, i: number) => (
+                      <div key={b.name} className="rr-boss-row" style={{ '--i': Math.min(i, 8) } as React.CSSProperties}>
+                        <div className="kv">
+                          {b.slug && bossPages.has(b.slug) ? <a className="ref-boss-link" href={`#/bosses/${encodeURIComponent(b.slug)}`}>{b.name}</a> : <span>{b.name}</span>}
+                          <b className="rr-num">{Math.round(b.chance * 100)}%</b>
+                        </div>
+                        <span className="rr-meter" aria-hidden="true"><i style={{ width: `${Math.round(b.chance * 100)}%` }} /></span>
                       </div>
                     ))}
                   </>
@@ -287,7 +296,7 @@ export default function Maps() {
               </div>
 
               {map.extracts?.length > 0 && (
-                <div className="card r3-extracts">
+                <div className="card r3-extracts rr-extracts" key={'ex-' + map.id}>
                   <h3>Выходы</h3>
                   {hasMapImage(map.normalizedName) && <p className="muted small">Нажмите на выход — карта покажет, где он.</p>}
                   {extractGroups(map.extracts, hasMapImage(map.normalizedName)).map(({ faction: f, list }) => (
@@ -295,7 +304,7 @@ export default function Maps() {
                       <h4 style={{ color: FACTION[f].color }} title={FACTION[f].hint}>{FACTION[f].label} ({list.length})</h4>
                       <div className="r3-ex-chips">
                         {list.map((e) => e.pt
-                          ? <button key={e.name} type="button" className="chip r3-ex" onClick={() => focusExtract(f, e.pt!)} title="Показать на карте">
+                          ? <button key={e.name} type="button" className="chip r3-ex" style={{ '--i': Math.min(list.indexOf(e), 12) } as React.CSSProperties} onClick={() => focusExtract(f, e.pt!)} title="Показать на карте">
                               <i style={{ background: FACTION[f].color }} />{e.name}
                             </button>
                           : <span key={e.name} className="chip r3-ex off"><i style={{ background: FACTION[f].color }} />{e.name}</span>)}

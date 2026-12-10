@@ -32,6 +32,9 @@ function useHave(mode: string) {
   return { have, setHave };
 }
 
+/** Подпись плитки: полное имя, если короткое, иначе игровое сокращение («Строительная измерительная рулетка» → «Рулетка») */
+const tileName = (it?: Item) => (!it ? '?' : it.name.length <= 22 ? it.name : it.shortName || it.name);
+
 const hours = (sec: number) => {
   if (!sec) return 'сразу';
   const h = sec / 3600;
@@ -84,7 +87,7 @@ export default function Hideout() {
   };
 
   return (
-    <section>
+    <section className="rr-hideout">
       <PageHeader route="hideout" sub="Отмечайте построенные уровни — сайт покажет, что нужно для следующих." />
       <details className="card howto pg-howto" open={howtoOpen.current || undefined}>
         <summary><b>Как пользоваться</b></summary>
@@ -138,11 +141,25 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
   });
   const total = stations.reduce((a, s) => a + s.levels.length, 0);
   const doneLv = stations.reduce((a, s) => a + built(s), 0);
+  const canCount = stations.filter((s) => canBuild(s.levels.find((l) => l.level === built(s) + 1))).length;
+  const share = total ? doneLv / total : 0;
 
   return (
     <>
-      <div className="progress"><div className="bar"><i style={{ width: `${total ? (doneLv / total) * 100 : 0}%` }} /></div><span className="small">Построено уровней: {doneLv} из {total}</span></div>
-      <div className="chips">
+      <div className="card rr-hd-status">
+        <div className="rr-hd-count">
+          <b className="rr-num rr-hd-big">{doneLv}</b>
+          <span className="rr-num rr-hd-of">из {total}</span>
+          <span className="small rr-hd-cap">уровней построено</span>
+        </div>
+        <div className="rr-gauge" role="progressbar" aria-label="Построено уровней" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneLv}>
+          <i style={{ transform: `scaleX(${share})` }} />
+        </div>
+        {canCount > 0
+          ? <button type="button" className="btn rr-hd-can" onClick={() => setFilter('can')} aria-pressed={filter === 'can'}>Можно строить сейчас: <b className="rr-num">{canCount}</b></button>
+          : <span className="small muted rr-hd-can-none">{doneLv === total && total > 0 ? 'Убежище построено полностью' : 'Сейчас строить нечего — не хватает других модулей'}</span>}
+      </div>
+      <div className="chips rr-hd-filter">
         {[['', 'Все'], ['can', 'Можно строить'], ['todo', 'Не достроены']].map(([v, l]) => (
           <button key={v} className={filter === v ? 'chip on' : 'chip'} onClick={() => setFilter(v)}>{l}</button>
         ))}
@@ -160,16 +177,16 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
           const st = !next ? 'max' : ok ? 'can' : 'need';
           const reqs = next ? next.items.length + next.stations.length + next.traders.length + next.skills.length : 0;
           return (
-            <div key={s.id} className={`card hd-card hd-st-${st} ${!next ? 'max' : ''}`}>
+            <div key={s.id} className={`card hd-card rr-station hd-st-${st} ${!next ? 'max' : ''}`}>
               <div className="hd-head">
                 <Img src={s.image} alt="" size={44} />
                 <div className="grow">
                   <div className="title">{s.name}</div>
                   <div className="muted small">{b === 0 ? 'Не построен' : `Уровень ${b} из ${s.levels.length}`}</div>
                 </div>
-                <span className="hd-status">{st === 'max' ? 'Построен' : st === 'can' ? 'Можно строить' : 'Нужны модули'}</span>
+                <span className="hd-status rr-stamp">{st === 'max' ? 'Построен' : st === 'can' ? 'Можно строить' : 'Нужны модули'}</span>
               </div>
-              <div className="hd-levels pg-levels" role="group" aria-label={`${s.name}: построенный уровень`}>
+              <div className="hd-levels pg-levels rr-levels" role="group" aria-label={`${s.name}: построенный уровень`}>
                 {[0, ...s.levels.map((l) => l.level)].map((lv) => (
                   <button key={lv} disabled={disabled} className={lv === b ? 'on' : lv < b ? 'past' : ''} onClick={() => setBuilt(s, lv)} aria-pressed={lv === b}
                     title={lv === 0 ? 'Не построен' : `Построен уровень ${lv}`} aria-label={lv === 0 ? `${s.name}: не построен` : `${s.name}: построен уровень ${lv}`}>{lv === 0 ? '—' : lv}</button>
@@ -194,9 +211,10 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
                       const money = MONEY[r.id];
                       const got = have[r.id] || 0;
                       return (
-                        <button key={r.id} className={`hd-item ${!money && got >= r.count ? 'got' : ''}`} onClick={() => it && onItem(it)} title={it?.name || ''}>
+                        <button key={r.id} className={`hd-item rr-tile ${!money && got >= r.count ? 'got' : ''} ${money ? 'rr-tile-money' : ''}`} onClick={() => it && onItem(it)} title={it?.name || ''}>
                           <Img src={it?.iconLink} alt="" size={36} />
-                          <span className="grow">{money ? `${num(r.count)} ${money}` : it?.shortName || it?.name || '?'}</span>
+                          {/* Короткое полное имя целиком (до 2 строк, r6-page-raidref.css), длинное — игровым сокращением; полное всегда в title */}
+                          <span className="grow">{money ? `${num(r.count)} ${money}` : tileName(it)}</span>
                           {!money && <b>{got > 0 ? `${Math.min(got, r.count)}/` : '×'}{r.count}</b>}
                           {r.fir && <span className="badge fir" title="Только найденное в рейде">FiR</span>}
                         </button>
@@ -285,7 +303,7 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
       </div>
       {filtered && list.length > 0 && <ResetFilters onClick={reset} />}
 
-      <div className="list needs">
+      <div className="list needs rr-needs">
         {shown.map((n) => {
           const it = byId[n.id];
           const got = have[n.id] || 0;
@@ -305,11 +323,12 @@ function Needs({ stations, tasks, done, byId, have, setHave, onItem }: {
                   <button onClick={() => setHave(n.id, got - 1)} disabled={got <= 0} aria-label={`${it?.name || 'Предмет'}: на один меньше`}>−</button>
                   <input inputMode="numeric" value={got} onChange={(e) => setHave(n.id, Number(e.target.value.replace(/\D/g, '')) || 0)} aria-label={`${it?.name || 'Предмет'}: сколько есть`} />
                   <button onClick={() => setHave(n.id, got + 1)} aria-label={`${it?.name || 'Предмет'}: на один больше`}>+</button>
-                  <span className="small">{rest === 0 ? '✓' : `ещё ${rest}`}</span>
+                  <span className="small rr-rest">{rest === 0 ? '✓' : <>ещё <b className="rr-num">{rest}</b></>}</span>
                   {/* При rest = 0 не прячем, а выключаем — ряд не сдвигается */}
                   <button className="fb-have-all" disabled={rest === 0} onClick={() => gotAll(n, it?.name || 'предмет')} title="Отметить, что собрано всё нужное" aria-label={`${it?.name || 'Предмет'}: собрано всё (${n.total})`}>✓ всё</button>
                 </div>
               </div>
+              <span className="rr-have-bar" aria-hidden="true"><i style={{ transform: `scaleX(${n.total ? Math.min(1, got / n.total) : 0})` }} /></span>
               {openId === n.id && (
                 <div className="details">
                   {n.uses.map((u, i) => (

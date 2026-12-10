@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Tarkov Hub — знак «Жетон»</title>
+  <rect width="64" height="64" rx="13" fill="#1a1d15"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="11.5" fill="none" stroke="#2e3324" stroke-width="1.5"/>
+  <g transform="rotate(-10 32 32)">
+    <path fill="#e0b45a" fill-rule="evenodd"
+      d="M16 17h32a9 9 0 0 1 9 9v12a9 9 0 0 1-9 9H16a9 9 0 0 1-9-9V26a9 9 0 0 1 9-9zM14.5 29a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"/>
+    <path d="M22 21.5h30M22 42.5h30" stroke="#b08a40" stroke-width="1"/>
+    <g fill="#1a1d15">
+      <rect x="22" y="25" width="12" height="4"/>
+      <rect x="26" y="30.5" width="4" height="8.5"/>
+      <path d="M37 25h4v5h7v-5h4v14h-4v-5h-7v5h-4z"/>
+    </g>
+  </g>
+</svg>

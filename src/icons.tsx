@@ -13,6 +13,9 @@ const PATHS = {
   promo: <><path d="M4 7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7Z" /><path d="M14.5 6v2M14.5 11v2M14.5 16v2" /></>,
   story: <><path d="M6 3.5h10.5A1.5 1.5 0 0 1 18 5v15.5H7.5A1.5 1.5 0 0 1 6 19V3.5Z" /><path d="M6 19a1.5 1.5 0 0 1 1.5-1.5H18" /><path d="M10 3.5V11l2-1.5 2 1.5V3.5" /></>,
   guides: <><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z" /><path d="M12 6.5v13" /></>,
+  keep: <><path d="M12 3.5 4.5 7.5v9L12 20.5l7.5-4v-9L12 3.5Z" /><path d="m4.5 7.5 7.5 4 7.5-4M12 11.5v9" /><path d="m8.5 5.6 7.5 4" /></>,
+  raid: <><path d="M9 6.5V5a3 3 0 0 1 6 0v1.5" /><rect x="5" y="6.5" width="14" height="14" rx="3" /><path d="M9 12.5h6v3.5H9z" /><path d="M5 12.5h4M15 12.5h4" /></>,
+  news: <><path d="M4 5.5h12.5v13a1.5 1.5 0 0 0 1.5 1.5H6a2 2 0 0 1-2-2V5.5Z" /><path d="M16.5 9H20v9.5a1.5 1.5 0 0 1-3 0" /><path d="M7.5 9h5.5M7.5 12.5h5.5M7.5 16h3.5" /></>,
   more: <><circle cx="5.5" cy="12" r="1.5" fill="currentColor" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /><circle cx="18.5" cy="12" r="1.5" fill="currentColor" /></>,
 };
 

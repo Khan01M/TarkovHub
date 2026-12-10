@@ -92,10 +92,18 @@ export default function Terminal() {
   );
 
   return (
-    <section className="terminal">
+    <section className="terminal r6s-term">
       <PageHeader route="terminal" sub="Финал сюжета 1.0: что осталось до Терминала и готовы ли друзья." />
 
       <div className="card tm-summary pg-me">
+        <div className="r6s-ready">
+          <div className="r6s-count r6-num" aria-hidden="true"><b>{sum.done}</b><span>/{sum.total}</span></div>
+          <div className="r6s-now">
+            <div className="r6s-now-label">{sum.next ? 'Следующий шаг' : 'Готовность'}</div>
+            <div className="r6s-now-name">{sum.next ? sum.next.label : 'Можно идти на Терминал'}</div>
+          </div>
+          {!sum.next && <span className="r6-stamp r6s-stamp r6s-stamp-ok" aria-hidden="true">готов</span>}
+        </div>
         <label className="pg-where">
           <span className="pg-where-label">Где я сейчас:</span>
           <select value={cur} disabled={locked} onChange={(e) => pick(e.target.value)}>
@@ -118,11 +126,11 @@ export default function Terminal() {
 
         <div className="progress">
           <div className="bar"><i style={{ width: `${sum.total ? (sum.done / sum.total) * 100 : 0}%` }} /></div>
-          <span className="small">До Терминала: {sum.done} из {sum.total}</span>
+          <span className="small">До Терминала: <b className="r6-num">{sum.done}</b> из <b className="r6-num">{sum.total}</b></span>
         </div>
-        <ul className="pg-steps">
-          {steps.map((s) => (
-            <li key={s.key} className={s.done ? 'ok' : s === sum.next ? 'next' : ''}>
+        <ul className="pg-steps r6s-steps">
+          {steps.map((s, i) => (
+            <li key={s.key} className={s.done ? 'ok' : s === sum.next ? 'next' : ''} style={{ ['--i' as string]: i }}>
               <span className="pg-mark" aria-hidden="true">{s.done ? '✓' : s === sum.next ? '→' : '○'}</span>
               <span className="grow">{s.label}<span className="pg-sr">{s.done ? ' — сделано' : ' — не сделано'}</span></span>
               {!s.done && <StepLink step={s} onRoute={openSpoilers} />}

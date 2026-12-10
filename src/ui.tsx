@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { activateDataKeys, collectDataKeys, onDataChange, onStaleDataChange, staleDataSince } from './api';
 
 // «Повторить» перезапускает все загрузки useData, которые сейчас с ошибкой (и onRetry, если он передан):
 // упасть могли сразу несколько загрузок, а кнопка работает и там, где страница не передаёт onRetry в State.
@@ -16,15 +17,46 @@ export function useData<T = any>(loader: () => Promise<T>, deps: unknown[] = [])
   useEffect(() => {
     let alive = true;
     setLoading(true); setError(null);
-    loader()
+    // Ключи наборов, которые запросил загрузчик, — «на экране», пока эффект жив: по ним считается плашка «данные от …»
+    const { result, keys } = collectDataKeys(loader);
+    const off = activateDataKeys(keys);
+    result
       .then((d) => alive && setData(d))
       .catch((e) => alive && setError(String(e?.message || e)))
       .finally(() => alive && setLoading(false));
-    return () => { alive = false; };
+    return () => { alive = false; off(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, attempt]);
   useEffect(() => (error ? onRetryAll(reload) : undefined), [error, reload]);
+  // Фоновое обновление наборов (api.load: сначала кэш): тихо берём свежие данные из памяти —
+  // без заглушек и без сброса data, поэтому список не мигает и прокрутка не прыгает.
+  // Ошибка тихого перезапроса не показывается: на экране остаются прежние данные.
+  useEffect(() => {
+    let alive = true;
+    const off = onDataChange(() => {
+      loader().then((d) => { if (!alive) return; setData((cur) => (cur === d ? cur : d)); setError(null); }, () => { /* остаются прежние данные */ });
+    });
+    return () => { alive = false; off(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, attempt]);
   return { data, error, loading, reload };
+}
+
+const fmtAge = (t: number) => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+/** Время показанной копии данных, которую не удалось обновить (null — всё свежее) */
+export const useStaleData = () => useSyncExternalStore(onStaleDataChange, staleDataSince, staleDataSince);
+
+/** Тихая плашка «данные от …»: сеть не ответила, показана сохранённая копия. api повторяет обновление по событию online
+ *  и раз в минуту; удачное обновление убирает плашку. Считается только по наборам открытой страницы. */
+export function DataAge() {
+  const t = useStaleData();
+  if (t == null) return null;
+  return (
+    <div className="small muted data-age" role="status" title="Свежие данные с tarkov.dev получить не удалось — показана сохранённая копия. Сайт пробует снова раз в минуту и сразу, как появится сеть.">
+      Данные от {fmtAge(t)} — обновить пока не удалось
+    </div>
+  );
 }
 
 // Сколько заглушек показывать на время загрузки: 'list' — строки списка, 'text' — абзац текста
@@ -47,7 +79,8 @@ export function State({ loading, error, onRetry, variant = 'list' }: {
       <button className="btn state-retry" onClick={() => { onRetry?.(); retryAll(); }}>Повторить</button>
     </div>
   );
-  return null;
+  // Данные на экране есть, но это старая копия, которую не удалось обновить
+  return <DataAge />;
 }
 
 export function Search({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {

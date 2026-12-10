@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <title>Tarkov Hub — превью ссылки (Open Graph)</title>
+  <defs>
+    <radialGradient id="glow" cx="22%" cy="45%" r="60%">
+      <stop offset="0" stop-color="#2a2f1e"/>
+      <stop offset="1" stop-color="#12140f"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0v40" fill="none" stroke="#e9e2c4" stroke-opacity=".035" stroke-width="1"/>
+    </pattern>
+    <style>
+      /* Заголовки — шрифт сайта Oswald (OFL). Рендер: scripts/brand-render.py подключает его из @fontsource/oswald */
+      .kick, .name { font-family: Oswald, Bahnschrift, "Arial Narrow", sans-serif; }
+      .sub, .url { font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      .kick { font-size: 28px; font-weight: 500; letter-spacing: .5px; fill: #e0b45a; }
+      .name { font-size: 116px; font-weight: 600; letter-spacing: 1px; fill: #ece6c8; }
+      .sub { font-size: 32px; font-weight: 400; fill: #b4b79f; }
+      .url { font-size: 24px; font-weight: 400; fill: #8d917c; }
+    </style>
+  </defs>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect x="32" y="32" width="1136" height="566" fill="none" stroke="#2e3324" stroke-width="2"/>
+  <path d="M32 82V32h50M1118 32h50v50M1168 548v50h-50M82 598H32v-50" fill="none" stroke="#e0b45a" stroke-width="5"/>
+  <g transform="translate(110 165) scale(4.6875)">
+    <rect width="64" height="64" rx="13" fill="#1a1d15"/>
+    <rect x="1.5" y="1.5" width="61" height="61" rx="11.5" fill="none" stroke="#2e3324" stroke-width="1.5"/>
+    <path d="M10 21V10h11M43 10h11v11M54 43v11H43M21 54H10V43" fill="none" stroke="#e0b45a" stroke-width="4"/>
+    <g fill="#e9e2c4">
+      <rect x="14" y="20" width="15" height="5.5"/>
+      <rect x="18.75" y="27" width="5.5" height="17"/>
+      <path d="M32 20h5.5v9.25h7V20H50v24h-5.5v-9.25h-7V44H32z"/>
+    </g>
+  </g>
+  <path d="M470 175v280" stroke="#2e3324" stroke-width="2"/>
+  <text class="kick" x="516" y="214">Неофициальный справочник игрока</text>
+  <text class="name" x="510" y="338">TARKOV HUB</text>
+  <rect x="516" y="368" width="120" height="5" fill="#e0b45a"/>
+  <text class="sub" x="516" y="424">Квесты, карты, цены барахолки,</text>
+  <text class="sub" x="516" y="464">боссы, оружие и патроны</text>
+  <text class="url" x="516" y="540">khan01m.github.io/TarkovHub</text>
+</svg>

@@ -6,7 +6,7 @@ const RUB = '5449016a4bdc2d6f028b456f';
 
 const task = (id: string, give: { oid: string; items: string[]; count: number; fir?: boolean }[], faction?: 'BEAR' | 'USEC'): Task => ({
   id, name: 'Квест ' + id, minPlayerLevel: 1, kappaRequired: false, trader: 'Прапор', map: null, requires: [], reqs: [],
-  loyalty: 1, traderReqs: [], faction,
+  loyalty: 1, traderReqs: [], maps: [], faction,
   objectives: give.map((g) => ({ id: g.oid, description: 'Сдать ' + g.oid, optional: false, give: { items: g.items, count: g.count, fir: !!g.fir } })),
 });
 

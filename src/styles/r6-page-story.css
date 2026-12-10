@@ -1,0 +1,275 @@
+/* Круг 6, группа story: «Сюжет», «Терминал», «Гайды», «Промокоды» в стиле «полевой планшет».
+   Только свои классы (r6s-*) и селекторы внутри классов страниц. Токены основы r6 — с запасными значениями.
+   Анимации — только transform/opacity/stroke-dashoffset, все выключаются при prefers-reduced-motion. */
+
+:is(.r6s-story, .r6s-term, .r6s-guides, .r6s-guide, .r6s-promo) {
+  --r6s-amber: var(--st-warn);
+  --r6s-head: var(--font-head, 'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif);
+  --r6s-tape: repeating-linear-gradient(-45deg, var(--tape-a, var(--st-warn)) 0 7px, var(--tape-b, var(--sunken)) 7px 14px);
+  --r6s-br: var(--bracket, color-mix(in srgb, var(--accent) 60%, var(--line)));
+  --r6s-bs: var(--bracket-size, 10px);
+  /* Угловые скобки фоном — для своих блоков, у которых псевдоэлементы заняты или это не .card */
+  --r6s-corners:
+    linear-gradient(var(--r6s-br) 0 0) left top / var(--r6s-bs) 2px no-repeat,
+    linear-gradient(var(--r6s-br) 0 0) left top / 2px var(--r6s-bs) no-repeat,
+    linear-gradient(var(--r6s-br) 0 0) right top / var(--r6s-bs) 2px no-repeat,
+    linear-gradient(var(--r6s-br) 0 0) right top / 2px var(--r6s-bs) no-repeat,
+    linear-gradient(var(--r6s-br) 0 0) left bottom / var(--r6s-bs) 2px no-repeat,
+    linear-gradient(var(--r6s-br) 0 0) left bottom / 2px var(--r6s-bs) no-repeat,
+    linear-gradient(var(--r6s-br) 0 0) right bottom / var(--r6s-bs) 2px no-repeat,
+    linear-gradient(var(--r6s-br) 0 0) right bottom / 2px var(--r6s-bs) no-repeat;
+}
+
+/* ---------- общее для четырёх страниц ---------- */
+:is(.r6s-story, .r6s-term, .r6s-guides, .r6s-guide, .r6s-promo) > h2 {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--r6s-head); font-weight: 600; letter-spacing: .4px; font-size: 21px; line-height: 1.25;
+}
+/* Засечка перед заголовком секции и тонкая линия до края — как разметка на планшете */
+:is(.r6s-story, .r6s-term, .r6s-guides, .r6s-promo) > h2::before {
+  content: ''; flex: none; width: 4px; height: 18px; background: var(--r6s-amber); }
+:is(.r6s-story, .r6s-term, .r6s-guides, .r6s-promo) > h2::after {
+  content: ''; flex: 1; height: 1px; background: var(--line); }
+:is(.r6s-story, .r6s-term, .r6s-guides, .r6s-guide, .r6s-promo) > h3 { margin-top: 24px; font-family: var(--r6s-head); font-weight: 600; letter-spacing: .3px; }
+
+/* Цифры — узким шрифтом и моноширинными цифрами (дублирует .r6-num основы) */
+:is(.r6s-story, .r6s-term, .r6s-guides, .r6s-guide, .r6s-promo) .r6-num { font-family: var(--r6s-head); font-variant-numeric: tabular-nums; }
+
+/* Штамп — дублирует .r6-stamp основы, чтобы вид не зависел от неё */
+:is(.r6s-story, .r6s-term, .r6s-promo) .r6s-stamp {
+  display: inline-block; flex: none; padding: 1px 7px 0; border: 2px solid currentColor; border-radius: 3px;
+  font: 600 12px/18px var(--r6s-head); letter-spacing: 1px; text-transform: uppercase; white-space: nowrap;
+  color: var(--st-done); transform: rotate(-3deg); }
+
+/* Сигнальная лента у .tip.warn рисует основа (r6-look.css) */
+
+/* Подсказка «💡» — тонкая рамка со скобками */
+:is(.r6s-story, .r6s-guide) .tip:not(.warn) {
+  border-left: 0; border-radius: 3px; padding: 12px 16px;
+  background: var(--r6s-corners), var(--info-bg); }
+
+/* Счётчик «4/13» и подпись рядом — общий для «Сюжета» и «Терминала» */
+.r6s-count { flex: none; display: flex; align-items: baseline; line-height: 1; }
+.r6s-count b { font-size: 46px; font-weight: 600; color: var(--text); letter-spacing: -.5px; }
+.r6s-count span { font-size: 22px; color: var(--muted); margin-left: 2px; }
+.r6s-now { flex: 1; min-width: 0; }
+.r6s-now-label { font-size: 13px; color: var(--muted); }
+.r6s-now-name { font: 600 19px/1.25 var(--r6s-head); letter-spacing: .3px; color: var(--text); overflow-wrap: anywhere; }
+
+/* Фильтры-чипы: зона касания 40 px */
+:is(.r6s-story, .r6s-guides) .r6s-filter .chip { min-height: 40px; padding: 8px 14px; }
+
+/* ================= «Сюжет» ================= */
+.r6s-story .r6s-hero { position: relative; gap: 12px; padding: 16px 18px; margin-bottom: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--panel)), var(--panel)); }
+.r6s-hero-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.r6s-go.btn { min-height: 44px; padding: 10px 18px; margin: 0; }
+
+/* Линия маршрута: точки глав на линии; линия прорисовывается, текущая точка пульсирует */
+.r6s-track { position: relative; display: flex; justify-content: space-between; align-items: center; height: 26px; margin: 2px 4px; }
+.r6s-line { position: absolute; left: 0; right: 0; top: 50%; width: 100%; height: 4px; transform: translateY(-50%); overflow: visible; }
+.r6s-line line { fill: none; }
+.r6s-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px;
+  background: linear-gradient(90deg, var(--line-strong) 50%, transparent 0) 0 0 / 8px 2px repeat-x; }
+.r6s-line-done { stroke: var(--st-done); stroke-width: 3; stroke-dasharray: 100; stroke-dashoffset: 0; }
+.r6s-node { position: relative; z-index: 1; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--panel); border: 2px solid var(--line-strong); }
+.r6s-node.done { background: var(--st-done); border-color: var(--st-done); }
+.r6s-node.cur { width: 18px; height: 18px; background: var(--r6s-amber); border-color: var(--r6s-amber); }
+.r6s-node.cur::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--r6s-amber); opacity: 0; }
+.r6s-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Список глав */
+.r6s-story .st-list { gap: 10px; }
+.r6s-story .st-ch { position: relative; overflow: hidden; }
+.r6s-story .st-ch.cur { border-color: color-mix(in srgb, var(--r6s-amber) 70%, var(--line));
+  box-shadow: inset 3px 0 0 var(--r6s-amber); }
+.r6s-story .st-num { width: 32px; height: 32px; border-radius: 3px; font: 600 16px/1 var(--r6s-head); font-variant-numeric: tabular-nums;
+  background: var(--panel2); border-color: var(--line-strong); }
+.r6s-story .st-ch.cur .st-num { background: var(--r6s-amber); border-color: var(--r6s-amber); color: var(--on-accent); }
+.r6s-story .st-ch.done .st-num { background: var(--st-done-bg); color: var(--st-done); border-color: color-mix(in srgb, var(--st-done) 50%, var(--line)); }
+.r6s-story .st-ch.done b { color: var(--dim-text); }
+.r6s-story .st-title b { font-family: var(--r6s-head); font-weight: 600; font-size: 17px; letter-spacing: .3px; }
+.r6s-story .st-check { padding-left: 14px; min-width: 48px; }
+.r6s-story .st-title { min-height: 56px; }
+.r6s-story .st-arrow { flex: none; width: 24px; text-align: center; }
+.r6s-story .st-ch .r6s-stamp { margin-right: 4px; }
+/* Шаги главы: тонкая полоса прогресса по низу шапки */
+.r6s-stepbar { height: 3px; margin: 0 14px; background: var(--line); }
+.r6s-stepbar > span { display: block; height: 100%; background: var(--r6s-amber); transform-origin: left; }
+.r6s-story .st-body { border-top: 1px dashed var(--line); padding-top: 12px; }
+.r6s-story .st-steps label { min-height: 40px; align-items: center; padding: 4px 0; }
+.r6s-story .st-steps input { width: 20px; height: 20px; margin-top: 0; }
+.r6s-story .st-n { font-family: var(--r6s-head); font-variant-numeric: tabular-nums; }
+.r6s-empty { background: var(--r6s-corners), var(--panel); border: 1px solid var(--line); border-radius: 3px; }
+
+/* Развилки и концовки — «запечатанный пакет»: лента по верху, пока закрыт */
+.r6s-story .st-endings { position: relative; padding: 0; overflow: hidden; border-radius: 3px; }
+.r6s-story .st-endings > summary { display: flex; align-items: center; min-height: 48px; padding: 14px 14px 8px; list-style: none; }
+.r6s-story .st-endings > summary::-webkit-details-marker { display: none; }
+.r6s-story .st-endings > summary::before { content: '▸'; margin-right: 8px; color: var(--r6s-amber); transition: transform var(--dur-2, 220ms) var(--ease-out, ease-out); }
+.r6s-story .st-endings[open] > summary::before { transform: rotate(90deg); }
+.r6s-story .st-endings::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--r6s-tape); }
+.r6s-story .st-endings > :not(summary) { margin-left: 14px; margin-right: 14px; }
+.r6s-story .st-endings[open] { padding-bottom: 6px; }
+
+/* ================= «Терминал» ================= */
+.r6s-term .tm-summary { position: relative; padding: 16px 18px; gap: 10px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--panel)), var(--panel)); }
+.r6s-ready { display: flex; align-items: center; gap: 16px; padding: 0 0 10px; margin-bottom: 2px; border-bottom: 1px dashed var(--line); }
+.r6s-term .r6s-stamp-ok { font-size: 15px; line-height: 24px; padding: 2px 10px 0; }
+.r6s-term .tm-summary .progress .bar { height: 10px; border-radius: 2px; background: var(--sunken); border: 1px solid var(--line); }
+/* Готовность — всегда «зелёный = сделано», в том числе в «Тельняшке», где общее правило красит .bar i в --accent2 */
+.r6s-term .tm-summary .progress .bar i { border-radius: 0; transform-origin: left; background-color: var(--st-done);
+  background-image: repeating-linear-gradient(90deg, transparent 0 10px, color-mix(in srgb, var(--sunken) 55%, transparent) 10px 12px); }
+.r6s-term .tm-summary .progress .small b { font-size: 15px; }
+/* Чек-лист «до выхода»: следующий шаг подсвечен янтарём */
+.r6s-steps li { padding: 6px 8px; border-radius: 3px; min-height: 40px; align-items: center; }
+.r6s-steps li.next { background: var(--st-warn-bg); box-shadow: inset 3px 0 0 var(--r6s-amber); }
+.r6s-steps li.next .pg-mark { color: var(--r6s-amber); }
+.r6s-steps .pg-mark { font-family: var(--r6s-head); font-weight: 600; }
+/* Оглавление прилипает под верхней панелью: до любого раздела — одно нажатие */
+.r6s-term .tm-toc { position: sticky; top: var(--topbar-h, 56px); z-index: 4; margin: 14px -4px 0; padding: 8px 32px 8px 4px;
+  background: var(--topbar); border-bottom: 1px solid var(--line); -webkit-mask-image: none; mask-image: none; }
+.r6s-term .tm-toc .chip { min-height: 40px; padding: 8px 14px; }
+.r6s-term .pg-anchor { scroll-margin-top: calc(var(--topbar-h, 56px) + 72px); }
+/* Пропуск-флажок — как отметка в листе */
+.r6s-term .tm-have { min-height: 56px; border-style: dashed; }
+.r6s-term .tm-have:has(input:checked) { border-style: solid; border-color: color-mix(in srgb, var(--st-done) 55%, var(--line)); background: var(--st-done-bg); }
+.r6s-term .tm-have input { width: 22px; height: 22px; }
+.r6s-term .tm-pass .title { font-family: var(--r6s-head); font-weight: 600; font-size: 17px; letter-spacing: .3px; }
+.r6s-term .tm-pass .kv b { font-family: var(--r6s-head); font-variant-numeric: tabular-nums; font-weight: 600; font-size: 16px; color: var(--link, var(--accent)); }
+.r6s-term .tm-hreq .tag { font-family: var(--r6s-head); font-size: 13px; padding: 1px 8px; border-radius: 3px; }
+.r6s-term .tm-hreq .tag.ok { color: var(--st-done); border-color: color-mix(in srgb, var(--st-done) 50%, var(--line)); background: var(--st-done-bg); }
+.r6s-term .tm-hreq .tag.no { color: var(--st-bad); border-color: color-mix(in srgb, var(--st-bad) 45%, var(--line)); }
+.r6s-term .tm-spoiler h4 { font-family: var(--r6s-head); font-weight: 600; letter-spacing: .6px; color: var(--link, var(--accent)); }
+/* Вердикт команды: готово — зелёная рамка, ждём — янтарная точка-маячок */
+.r6s-term .tm-verdict-top { position: relative; padding: 10px 12px 10px 30px; border-radius: 3px; font-family: var(--r6s-head); font-weight: 600; letter-spacing: .2px;
+  color: var(--text); background: var(--st-warn-bg); border: 1px solid color-mix(in srgb, var(--r6s-amber) 40%, var(--line)); }
+.r6s-term .tm-verdict-top .muted { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 400; letter-spacing: 0; }
+.r6s-term .tm-verdict-top::before { content: ''; position: absolute; left: 12px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: var(--r6s-amber); }
+.r6s-term .tm-verdict-top.ok { background: var(--st-done-bg); border-color: color-mix(in srgb, var(--st-done) 45%, var(--line)); }
+.r6s-term .tm-verdict-top.ok::before { background: var(--st-done); }
+.r6s-term .tm-team-table td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
+
+/* ================= «Гайды» — список ================= */
+.r6s-starter.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 18px; margin: 0; }
+.r6s-guides .toolbar .search { min-height: 44px; }
+/* Карточка гайда — папка-досье: тег на «корешке» сверху, дата узким шрифтом */
+.r6s-files .guide-card { position: relative; gap: 8px; padding: 14px 16px 16px; min-height: 132px;
+  border-top: 3px solid color-mix(in srgb, var(--accent) 55%, var(--line)); border-radius: 3px; }
+.r6s-files .r6s-file-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.r6s-files .guide-card .badge { border-radius: 2px; font: 600 12px/18px var(--r6s-head); letter-spacing: .6px; padding: 1px 8px; margin: 0;
+  color: var(--link, var(--accent)); background: var(--sunken); border: 1px solid var(--line); }
+.r6s-files .guide-card .r6-num { font-size: 13px; }
+.r6s-files .guide-card .title { font: 600 18px/1.25 var(--r6s-head); letter-spacing: .3px; }
+.r6s-files .guide-card .title + .muted { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (hover: hover) {
+  .r6s-files .guide-card { transition: transform var(--dur-2, 220ms) var(--ease-out, ease-out), border-color var(--dur-1, 120ms), background-color var(--dur-1, 120ms), box-shadow var(--dur-2, 220ms); }
+  .r6s-files .guide-card:hover { transform: translateY(-2px); border-top-color: var(--r6s-amber); }
+}
+
+/* ================= Гайд — статья ================= */
+.r6s-guide > h3 { margin-top: 26px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 19px; }
+.r6s-guide > ul { padding-left: 22px; }
+.r6s-guide > ul > li::marker { color: var(--r6s-amber); }
+.r6s-guide .g-choice { border-radius: 3px; border-left-color: var(--r6s-amber); background: var(--r6s-corners), var(--panel); }
+.r6s-guide .g-choice-q { font: 600 17px/1.3 var(--r6s-head); letter-spacing: .3px; }
+.r6s-guide .g-choice-opt { border-radius: 3px; }
+.r6s-guide .g-spoiler { border-radius: 3px; }
+.r6s-guide .g-spoiler > summary { min-height: 40px; display: flex; align-items: center; }
+.r6s-guide .r3-guide-foot h3 { font-family: var(--r6s-head); font-weight: 600; letter-spacing: .3px; }
+
+/* ================= «Промокоды» ================= */
+/* Как активировать — пошаговая инструкция, номера шагов узким шрифтом */
+.r6s-howto { border-radius: 3px; }
+.r6s-howto > summary { min-height: 40px; display: flex; align-items: center; }
+.r6s-howto ol { list-style: none; counter-reset: r6s-step; padding-left: 0; display: flex; flex-direction: column; gap: 8px; }
+.r6s-howto ol > li { counter-increment: r6s-step; display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+.r6s-howto ol > li::before { content: counter(r6s-step); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--r6s-amber) 60%, var(--line)); color: var(--r6s-amber);
+  font: 600 14px/1 var(--r6s-head); font-variant-numeric: tabular-nums; }
+
+/* Код — талон с линией отрыва и вырезами по краям */
+.r6s-tickets { gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.r6s-tickets .promo { position: relative; border-radius: 3px; padding: 14px 16px; gap: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--panel)), var(--panel) 46%); }
+.r6s-tickets .promo-code { font: 600 22px/1.15 var(--r6s-head); letter-spacing: 1.5px; font-variant-numeric: tabular-nums; word-break: normal; overflow-wrap: anywhere;
+  color: var(--link, var(--accent)); }
+.r6s-tickets .r6s-copy { min-height: 40px; min-width: 120px; padding: 6px 14px; font-size: 14px; flex: none; }
+.r6s-tickets .r6s-copy > span { display: inline-block; }
+.r6s-tickets .r6s-copied .r6s-copy { background: var(--st-done); color: var(--on-accent); }
+.r6s-tickets .r5-promo-bottom { position: relative; padding-top: 12px; }
+.r6s-tickets .r5-promo-bottom::before { content: ''; position: absolute; top: -7px; left: -24px; right: -24px; height: 14px; pointer-events: none;
+  background:
+    radial-gradient(circle at 7px 7px, var(--bg) 6px, transparent 6.5px) left center / 14px 14px no-repeat,
+    radial-gradient(circle at 7px 7px, var(--bg) 6px, transparent 6.5px) right center / 14px 14px no-repeat,
+    linear-gradient(90deg, var(--line-strong) 50%, transparent 0) center / 8px 1px repeat-x;
+  }
+.r6s-tickets .promo-tags .badge, .r6s-tickets .promo-tags .tag { border-radius: 2px; }
+.r6s-tickets .r6s-used { color: var(--dim-text); font-size: 11px; line-height: 16px; padding: 1px 6px 0; margin-left: 2px; }
+.r6s-tickets .promo.used { background: var(--dim-bg); }
+.r6s-promo > .card:not(.howto) { border-radius: 3px; }
+.r6s-promo > details:last-child > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; }
+
+/* ================= анимации ================= */
+@keyframes r6s-draw { from { stroke-dashoffset: 100; } }
+@keyframes r6s-fill { from { transform: scaleX(0); } }
+@keyframes r6s-ping { 0% { transform: scale(1); opacity: .7; } 80%, 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes r6s-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes r6s-pop { 0% { transform: scale(.7); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes r6s-slam { 0% { transform: rotate(-3deg) scale(1.8); opacity: 0; } 70% { transform: rotate(-3deg) scale(.94); opacity: 1; } 100% { transform: rotate(-3deg) scale(1); } }
+@keyframes r6s-node-in { from { transform: scale(0); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Сюжет: линия маршрута прорисовывается, точки встают по очереди, текущая пульсирует */
+  .r6s-line-done { animation: r6s-draw 1.1s var(--ease-out, cubic-bezier(.2,.7,.2,1)) .15s both; }
+  .r6s-node { animation: r6s-node-in var(--dur-2, 220ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)) both; animation-delay: calc(var(--i, 0) * 45ms + 100ms); }
+  .r6s-node.cur::after { animation: r6s-ping 2.2s var(--ease-in-out, ease-in-out) 1.2s infinite; }
+  /* Шаги главы: полоса растёт от нуля; раскрытая глава мягко выезжает */
+  .r6s-stepbar > span { animation: r6s-fill var(--dur-3, 420ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)) .2s both; }
+  .r6s-story .st-body { animation: r6s-in var(--dur-2, 220ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)); }
+  .r6s-story .st-ch .r6s-stamp { animation: r6s-slam .32s var(--ease-out, cubic-bezier(.2,.7,.2,1)) both; }
+
+  /* Терминал: полоса готовности растёт, чек-лист встаёт лесенкой, штамп «готов» ставится, маячок ожидания мигает */
+  .r6s-term .tm-summary .progress .bar i { animation: r6s-fill .7s var(--ease-out, cubic-bezier(.2,.7,.2,1)) .1s both; }
+  .r6s-steps li { animation: r6s-in var(--dur-3, 420ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)) both;
+    animation-delay: calc(min(var(--i, 0), 10) * var(--stagger, 35ms) + 120ms); }
+  .r6s-term .r6s-stamp-ok { animation: r6s-slam .4s var(--ease-out, cubic-bezier(.2,.7,.2,1)) .5s both; }
+  .r6s-term .tm-verdict-top:not(.ok)::before { animation: r6s-blink 1.6s var(--ease-in-out, ease-in-out) infinite; }
+
+  /* Гайды: папки появляются лесенкой (и заново при смене фильтра) */
+  .r6s-files .guide-card { animation: r6s-in var(--dur-3, 420ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)) both;
+    animation-delay: calc(var(--i, 0) * var(--stagger, 35ms) + 40ms); }
+
+  /* Промокоды: талоны появляются лесенкой, «Скопировано» выскакивает, штамп «активирован» ставится */
+  .r6s-tickets .promo { animation: r6s-in var(--dur-3, 420ms) var(--ease-out, cubic-bezier(.2,.7,.2,1)) both;
+    animation-delay: calc(var(--i, 0) * var(--stagger, 35ms) + 40ms); }
+  .r6s-tickets .r6s-copied .r6s-copy > span { animation: r6s-pop .3s var(--ease-out, cubic-bezier(.2,.7,.2,1)); }
+  .r6s-tickets .r6s-used { animation: r6s-slam .32s var(--ease-out, cubic-bezier(.2,.7,.2,1)) both; }
+}
+@keyframes r6s-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* ================= телефон ================= */
+@media (max-width: 640px) {
+  .r6s-story .r6s-hero, .r6s-term .tm-summary { padding: 14px; }
+  .r6s-hero-top { gap: 12px; }
+  .r6s-count b { font-size: 38px; }
+  .r6s-count span { font-size: 18px; }
+  .r6s-now-name { font-size: 17px; }
+  .r6s-go.btn { width: 100%; justify-content: center; }
+  .r6s-track { height: 22px; margin: 0 2px; }
+  .r6s-node { width: 10px; height: 10px; }
+  .r6s-node.cur { width: 14px; height: 14px; }
+  .r6s-story .st-title { padding-right: 8px; gap: 8px; }
+  .r6s-story .st-title b { font-size: 16px; }
+  .r6s-story .st-ch .r6s-stamp { display: none; } /* на узком экране «пройдена» видно по зелёному номеру */
+  .r6s-term .tm-toc { margin-left: -12px; margin-right: -12px; padding-left: 12px; }
+  .r6s-ready { gap: 12px; }
+  .r6s-files .guide-card { min-height: 0; }
+  .r6s-tickets .promo { padding: 12px 14px; }
+  .r6s-tickets .promo-code { font-size: 20px; letter-spacing: 1px; }
+  .r6s-tickets .r6s-copy { min-width: 0; }
+  .r6s-tickets .r5-promo-bottom::before { left: -21px; right: -21px; }
+  .r6s-starter.btn { width: 100%; justify-content: center; }
+}

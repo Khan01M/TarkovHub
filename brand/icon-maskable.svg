@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Tarkov Hub — маскируемая иконка (PWA, безопасная зона 80 %)</title>
+  <rect width="64" height="64" fill="#1a1d15"/>
+  <g transform="translate(32 32) scale(.72) translate(-32 -32)">
+    <path d="M10 21V10h11M43 10h11v11M54 43v11H43M21 54H10V43" fill="none" stroke="#e0b45a" stroke-width="4"/>
+    <g fill="#e9e2c4">
+      <rect x="14" y="20" width="15" height="5.5"/>
+      <rect x="18.75" y="27" width="5.5" height="17"/>
+      <path d="M32 20h5.5v9.25h7V20H50v24h-5.5v-9.25h-7V44H32z"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,163 @@
+/* Круг 6, «полевой планшет»: общий вид для всех пяти тем. Подключается в main.tsx после всех прочих стилей,
+   перед r6-motion.css. Цвета тем не меняем — только форма, шрифт, фактура и иерархия; цвета берём из переменных тем.
+   Шрифт заголовков и цифр — Oswald (локально, @fontsource, CSP font-src 'self'); основной текст — системный, как был. */
+
+/* Токены (--font-head, --bracket, --bracket-size, --tape-a/b, --grain, --radius, --dur-*) — в r6-tokens.css */
+
+/* ===== Фактура фона ===== */
+/* На .app, а не на html/body: у body свой --pattern и --pattern-size по слоям (мультикам), второй слой их сбил бы */
+.app { background-image: var(--grain); background-size: 180px 180px; }
+
+/* ===== Шрифт и иерархия ===== */
+h1, h2, .hero h1, .page-head .page-head-title, .nav-start-title, .brand, .nav a, .nav-more-btn,
+.tabs button, .seg button, .mode button {
+  font-family: var(--font-head); }
+h1, .page-head .page-head-title { font-weight: 500; font-size: 28px; line-height: 1.15; letter-spacing: .01em; }
+h2 { font-weight: 500; font-size: 20px; line-height: 1.25; letter-spacing: .01em; }
+.nav-group h2 { font-size: 20px; }
+.nav-group h2 .nav-group-sub { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; }
+/* h4 — подпись подраздела: узким шрифтом вместо капса с разрядкой */
+h4 { font-family: var(--font-head); font-weight: 500; font-size: 15px; text-transform: none; letter-spacing: .02em; }
+.brand { font-weight: 600; letter-spacing: .04em; font-size: 17px; }
+.nav a, .nav-more-btn { font-weight: 500; letter-spacing: .02em; font-size: 15px; }
+.tabs button, .seg button { font-weight: 500; letter-spacing: .02em; }
+.mode button { font-size: 14px; font-weight: 500; letter-spacing: .03em; }
+.mode button.on { font-weight: 600; }
+@media (max-width: 860px) {
+  h1, .page-head .page-head-title { font-size: 24px; }
+  .nav-group h2 { font-size: 19px; }
+}
+
+/* Цифры: узкий шрифт и моноширинные цифры — столбцы цен и счётчики не «пляшут» */
+.price, .gprice, .mk-price, .stat b, .wp-stat b, .hp-val, .r6-num, .r5-chip b, .page-head-pill b, .ll-num, .st-num,
+.nav-steps li::before, .obj-count {
+  font-family: var(--font-head); letter-spacing: .02em; }
+.price, .gprice { font-weight: 600; }
+.stat b, .wp-stat b, .r5-chip b, .page-head-pill b { font-weight: 500; }
+.price, .gprice, .mk-price, .mk-delta, .stat, .wp-stat, .hp-row, .table, .badge, .chip b, .seg b, .page-head-pill, .r5-chip,
+.ll-num, .st-num, .have input, .me-stats input, .r6-num, .obj-count, .tm-verdict, .st-sum, .progress {
+  font-variant-numeric: tabular-nums; }
+
+/* ===== Форма: рамки и углы ===== */
+.btn, .more, .search, select, .seg, .mode, .theme-btn, .theme-menu, .theme-item, .nav a, .nav-more-btn, .nav-more-menu, .nav-more-item,
+.page-head-icon, .big-icon, .nav-more-ico, .stat, .wp-stat, .need, .hd-item, .im-ammo-item, .gs-card, .raid-task, .raid-total,
+.tm-pcard, .q-me > summary, .q-fpanel, .cur-task, .loot-item, .g-choice, .g-spoiler, .g-choice-opt, .ref-im-sum, .map-sel, .tip,
+.alert, .nav-toast, .pwa-offline, .hd-levels button, .ll-pick button, .have button, .have input, .me-stats input, .im-dialog,
+.map-svg, .map-empty, .gimg, .ref-legend ul, .ref-empty, .q-empty, .mq, .boss3d, .q-why, .fb-toast-undo, .theme-swatch {
+  border-radius: var(--radius); }
+.chip, .badge, .tag, .r5-chip, .page-head-pill, .ov-mapchip, .mk-delta, .hd-status, .q-me-auto, kbd, .pen {
+  border-radius: var(--radius-s); }
+.bar, .prio-bar, .st-bar, .hp-track, .hp-fill, .bar i { border-radius: 1px; }
+/* Значки шагов и глав — это последовательность: номер в квадратной метке, а не в кружке */
+.nav-steps li::before, .st-num { border-radius: var(--radius-s); font-weight: 600; }
+.page-head-icon, .big-icon, .nav-more-ico { border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent); }
+
+/* Угловые скобки: один ::before на всю рамку, восемь отрезков фоном (в стилях выше у .card/.hero/.lw ::before не занят).
+   inset: -1px — скобки лежат на самой рамке. Ничего не ловят мышью. */
+.card, .hero, .lw { position: relative; }
+.card::before, .hero::before, .lw::before {
+  content: ''; position: absolute; inset: -1px; pointer-events: none; border-radius: inherit;
+  --k: var(--bracket); --l: var(--bracket-size); --w: var(--bracket-w);
+  background:
+    linear-gradient(var(--k), var(--k)) left top / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--k), var(--k)) left top / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--k), var(--k)) right top / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--k), var(--k)) right top / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--k), var(--k)) left bottom / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--k), var(--k)) left bottom / var(--w) var(--l) no-repeat,
+    linear-gradient(var(--k), var(--k)) right bottom / var(--l) var(--w) no-repeat,
+    linear-gradient(var(--k), var(--k)) right bottom / var(--w) var(--l) no-repeat;
+  opacity: .8; }
+/* Строки длинных списков (квесты, лоты, стволы, предметы, главы): скобки только при наведении — иначе рябит */
+.card:is(.row, .grow-row, .quest, .need, .mk-row, .wp-row, .st-ch)::before { --l: 7px; opacity: 0; }
+.card.st-ch.cur::before { opacity: .9; --k: var(--accent); }
+/* Убежище: слева полоса статуса 4 px — скобку сдвигаем на её внешний край */
+.card.hd-card::before { left: -4px; }
+/* Приглушённые карточки — скобки тоже приглушены */
+:is(.promo.used, .hd-card.max, .quest.q-held, .need.got)::before { --k: var(--line-strong); opacity: .6; }
+@media (hover: hover) {
+  :is(a, button).card:hover::before, .card:is(.row, .grow-row, .quest, .need, .mk-row, .wp-row, .st-ch):hover::before {
+    --k: var(--accent); opacity: 1; }
+}
+:is(a, button).card:focus-visible::before { --k: var(--accent); opacity: 1; }
+
+/* ===== Заголовок страницы: линейка с акцентной меткой слева ===== */
+.page-head { position: relative; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.page-head::after { content: ''; position: absolute; left: 0; bottom: -1px; width: 64px; height: 2px; background: var(--accent); }
+.page-head-pill b { font-size: 14px; }
+
+/* ===== Вкладки: подчёркивание — отдельной полосой (её выезд — в r6-motion.css) ===== */
+.tabs button { position: relative; }
+.tabs button.on { border-color: transparent; }
+.tabs button::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -2px; height: 2px; background: var(--accent);
+  transform: scaleX(0); transform-origin: 50% 50%; }
+.tabs button.on::after { transform: scaleX(1); }
+
+/* ===== Сигнальная лента: предупреждения и ошибки ===== */
+/* У .alert по умолчанию ошибка — полоса ленты цвета ошибки; .alert.warn — янтарная (как --tape-a по умолчанию) */
+.alert { position: relative; padding-left: 24px; --tape-a: var(--st-bad); }
+.alert::before { content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 12px; pointer-events: none;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: repeating-linear-gradient(-45deg, var(--tape-a) 0 5px, var(--tape-b) 5px 10px); }
+/* Предупреждение (новый общий класс для страниц): янтарная лента */
+.alert.warn { --tape-a: var(--st-warn); background: var(--st-warn-bg); border-color: color-mix(in srgb, var(--st-warn) 32%, var(--panel)); }
+/* Справка — без ленты, тонкая полоса акцента */
+.alert.info { padding-left: 16px; }
+.alert.info::before { width: 3px; background: var(--accent); }
+.tip.warn { position: relative; border-left: 0; padding-left: 24px; }
+.tip.warn::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; pointer-events: none;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: repeating-linear-gradient(-45deg, var(--tape-a) 0 5px, var(--tape-b) 5px 10px); }
+.state.error { position: relative; padding-top: 30px; }
+.state.error::before { content: ''; position: absolute; left: -1px; right: -1px; top: -1px; height: 8px; pointer-events: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: repeating-linear-gradient(-45deg, var(--st-bad, var(--tape-a)) 0 5px, var(--tape-b) 5px 10px); }
+
+/* ===== Тост ===== */
+.nav-toast { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
+
+/* ===== Главная: hero с радаром ===== */
+.r6-hero { position: relative; overflow: hidden; isolation: isolate; min-height: 230px; padding: 30px 26px;
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); box-shadow: var(--sh-2); --bracket-size: 18px;
+  background:
+    radial-gradient(ellipse 45% 85% at 86% 50%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+    var(--grain),
+    linear-gradient(135deg, var(--hero), color-mix(in srgb, var(--bg) 60%, var(--panel)) 70%);
+  background-size: auto, 180px 180px, auto; }
+.r6-hero::before { opacity: 1; }
+.r6-hero > :not(.r6-radar) { position: relative; z-index: 1; }
+.r6-hero h1 { font-size: 36px; line-height: 1.1; letter-spacing: .015em; margin: 0 0 8px; max-width: 560px; }
+.r6-hero .r5-hero-lead { max-width: 520px; }
+.r6-radar { position: absolute; z-index: 0; right: -30px; top: 50%; width: 400px; height: 400px; margin-top: -200px;
+  color: var(--accent); pointer-events: none; }
+.r6-radar svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.r6-topo path { stroke: currentColor; stroke-opacity: .12; stroke-width: 1; }
+.r6-topo path.major { stroke-opacity: .22; }
+.r6-rings circle, .r6-rings path, .r6-rings line { stroke: currentColor; stroke-opacity: .3; stroke-width: 1; }
+.r6-rings .dash { stroke-dasharray: 2 5; stroke-opacity: .22; }
+.r6-rings line.long { stroke-opacity: .5; }
+.r6-core { fill: currentColor; fill-opacity: .8; }
+.r6-radar-sweep path { fill: currentColor; }
+.r6-radar-sweep .lead { stroke: currentColor; stroke-opacity: .65; stroke-width: 1.5; }
+/* Отметки: место — по углу/дальности из HeroRadar.tsx (в % от квадрата 400×400), янтарь статуса «внимание» */
+.r6-blip { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--st-warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-warn) 22%, transparent); opacity: .55; }
+.r6-blip-1 { left: 75.98%; top: 65%; }
+.r6-blip-2 { left: 19.28%; top: 71.5%; }
+.r6-blip-3 { left: 46.53%; top: 30.3%; }
+/* Средний экран: текст подходит к радару — радар тише */
+@media (max-width: 1000px) { .r6-radar { opacity: .6; } }
+/* Телефон: радар уходит в правый нижний угол, под кнопки, подальше от текста */
+@media (max-width: 640px) {
+  .r6-hero { min-height: 0; padding: 20px 16px; --bracket-size: 14px; }
+  .r6-hero h1 { font-size: 26px; }
+  .r6-radar { width: 280px; height: 280px; top: auto; margin: 0; right: -120px; bottom: -130px; opacity: .5; }
+}
+
+/* .r6-bracket (r6-tokens.css) на блоке, у которого скобки уже есть: остаются наши четыре в одном ::before */
+:is(.card, .hero, .lw).r6-bracket::before { height: auto; bottom: -1px; }
+:is(.card, .hero, .lw).r6-bracket::after { content: none; }
+
+/* Карта на весь экран: Maps.tsx снимает с карточки position (static) — ::before привязался бы к странице */
+.card.r3-map-fs::before { content: none; }
+.card:has(> .map-fs)::before { content: none; }

@@ -6,42 +6,27 @@ import { useAuth, signIn } from '../auth';
 import { hasTerminalProgress, personalSteps, summarize } from '../terminal';
 import { desktop } from '../position';
 import { Icon, IconName } from '../icons';
-import { GROUPS as G } from '../routes';
+import { GROUPS as G, ROUTES, GroupId } from '../routes';
 import ItemModal, { useLazyNeeds } from '../components/ItemModal';
 import type { Item } from '../api';
 import { plural } from '../components/PageHeader';
 import { doneQuestCount, topLootPerSlot } from '../viewState';
 import { heroCta } from '../homeHero';
+import HeroRadar from '../components/HeroRadar';
+import { useCountUp } from '../components/useCountUp';
+import StoryNow from '../components/StoryNow';
+import NewsEvents from '../components/NewsEvents';
+import QuickActions from '../components/QuickActions';
 
 type Section = { href: string; title: string; text: string; icon: IconName };
-const GROUPS: { title: string; text: string; items: Section[] }[] = [
-  {
-    ...G.progress,
-    items: [
-      { href: '#/overview', title: 'Обзор', text: 'Текущие задания: на какую карту идти и что взять с собой', icon: 'overview' },
-      { href: '#/quests', title: 'Квесты', text: 'Все задания торговцев. Здесь отмечаете выполненное', icon: 'quests' },
-      { href: '#/hideout', title: 'Убежище', text: 'Что нужно для улучшений — какие предметы не продавать', icon: 'hideout' },
-      { href: '#/story', title: 'Сюжет', text: 'Все 10 глав: как начать, что делать, развилки и концовки', icon: 'story' },
-      { href: '#/terminal', title: 'Терминал', text: 'Финал сюжета: пропуск, переход с Берега, готовность команды', icon: 'terminal' },
-    ],
-  },
-  {
-    ...G.raid,
-    items: [
-      { href: '#/maps', title: 'Карты', text: desktop ? 'Выходы, спавны, точки заданий и ваша позиция в рейде' : 'Выходы, спавны и точки заданий', icon: 'maps' },
-      { href: '#/bosses', title: 'Боссы', text: 'Где появляются, с каким шансом и какой охраной', icon: 'bosses' },
-      { href: '#/weapons', title: 'Оружие и патроны', text: 'Какой патрон пробивает броню, отдача и эргономика стволов', icon: 'weapons' },
-      { href: '#/market', title: 'Барахолка', text: 'Сколько стоит предмет и кому его выгоднее продать', icon: 'market' },
-    ],
-  },
-  {
-    ...G.useful,
-    items: [
-      { href: '#/guides', title: 'Гайды', text: 'Механики, заработок, лечение — для новичков и не только', icon: 'guides' },
-      { href: '#/promo', title: 'Промокоды', text: 'Рабочие коды на снаряжение и как их активировать', icon: 'promo' },
-    ],
-  },
-];
+// Карточки разделов — из ROUTES (порядок и группы там же): новый раздел появляется на Главной сам
+const GROUPS: { title: string; text: string; items: Section[] }[] = (Object.keys(G) as GroupId[]).map((g) => ({
+  ...G[g],
+  items: ROUTES.filter((r) => r.group === g).map((r) => ({
+    href: `#/${r.id}`, title: r.label, icon: r.icon,
+    text: r.id === 'maps' && desktop ? 'Выходы, спавны, точки заданий и ваша позиция в рейде' : r.card || r.hint,
+  })),
+})).filter((g) => g.items.length > 0);
 
 const START_KEY = 'nav:startHidden';
 // Ответ Supabase с ошибкой signIn сам кладёт в состояние auth; исключение (например, не загрузился модуль) — только в консоль
@@ -84,7 +69,8 @@ export default function Home() {
 
   return (
     <section>
-      <div className="hero r5-hero">
+      <div className="hero r5-hero r6-hero">
+        <HeroRadar />
         <h1>Справочник по Таркову на русском</h1>
         <p className="r5-hero-lead">Квесты с трекером, карты, боссы и цены — для вас и друзей.</p>
         <div className="r5-hero-actions">
@@ -97,19 +83,22 @@ export default function Home() {
           <div className="r5-chips">
             {returning && (
               <a className="r5-chip" href="#/quests">
-                <b>{getGameMode() === 'pve' ? 'PvE' : 'PvP'}</b> · выполнено {doneN}
+                <b>{getGameMode() === 'pve' ? 'PvE' : 'PvP'}</b> · выполнено <Count value={doneN} />
                 <span className="nav-sr"> {plural(doneN, ['квест', 'квеста', 'квестов'])}</span>
               </a>
             )}
             {term && (
               <a className="r5-chip" href="#/terminal" title={termTitle} aria-label={termTitle}>
-                Терминал <b>{term.done}/{term.total}</b>
+                Терминал <b><Count value={term.done} />/{term.total}</b>
               </a>
             )}
             {desktop && <span className="r5-chip r5-chip-info" title="Позиция в рейде появится на карте после скриншота">Связь с игрой</span>}
           </div>
         )}
       </div>
+      <StoryNow where="home" />
+      <NewsEvents />
+      <QuickActions />
       {startOpen && <StartSteps onHide={closeStart} />}
       {GROUPS.map((g) => (
         <div key={g.title} className="nav-group">
@@ -150,6 +139,12 @@ export default function Home() {
       {open && <ItemModal item={open} allItems={data?.items} needs={lazy.needs} onClose={() => setOpen(null)} onOpen={setOpen} />}
     </section>
   );
+}
+
+/** Число набегает от 0 (useCountUp); скринридер получает сразу итог, а не каждый кадр */
+function Count({ value }: { value: number }) {
+  const shown = useCountUp(value);
+  return <><span className="r6-num" aria-hidden="true">{shown}</span><span className="nav-sr">{value}</span></>;
 }
 
 /** Первые шаги для новичка: режим, вход, отметки, план на рейд */

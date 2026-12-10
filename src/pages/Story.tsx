@@ -27,18 +27,46 @@ export default function Story() {
 
   const list = STORY_CHAPTERS.map((c, i) => ({ c, i, info: CHAPTER_INFO[c.slug], ok: !!done[chapterKey(c.slug)] }))
     .filter(({ info, ok }) => only === 'all' || (only === 'left' ? !ok : info?.kind === only));
+  const curCh = STORY_CHAPTERS[cur];
+  // Линия маршрута: залита до текущей главы (все главы до неё пройдены подряд)
+  const fill = total > 1 ? (Math.min(cur, total - 1) / (total - 1)) * 100 : 100;
+  // Главное действие — открыть текущую главу: снимаем фильтр, если он её прячет, раскрываем и прокручиваем к ней
+  const goCurrent = () => {
+    if (!curCh) return;
+    if (only !== 'all' && only !== 'left' && CHAPTER_INFO[curCh.slug]?.kind !== only) setOnly('all');
+    setOpen((o) => ({ ...o, [curCh.slug]: true }));
+    setTimeout(() => document.getElementById(`st-${curCh.slug}`)?.scrollIntoView({ block: 'start',
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 0);
+  };
 
   return (
-    <section className="ref-page story">
+    <section className="ref-page story r6s-story">
       <PageHeader route="story" sub="Все главы сюжета 1.0: как начать, что делать и что дают. Отмечайте шаги — когда все сделаны, глава засчитается сама. Развилки и концовки — внизу, под спойлером."
         meta={[<><b>{n}</b> из {total} глав пройдено</>]} />
 
-      <div className="card st-sum">
-        <div className="st-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={n}>
+      <div className="card st-sum r6s-hero">
+        <div className="r6s-hero-top">
+          <div className="r6s-count r6-num" aria-hidden="true"><b>{n}</b><span>/{total}</span></div>
+          <div className="r6s-now">
+            <div className="r6s-now-label">{n === total ? 'Сюжет пройден' : n ? 'Текущая глава' : 'С чего начать'}</div>
+            <div className="r6s-now-name">{n === total ? 'Все главы отмечены' : curCh?.name}</div>
+          </div>
+          {curCh && <button className="btn r6s-go" onClick={goCurrent}>{n ? 'Открыть главу' : 'Начать с первой главы'}</button>}
+        </div>
+        <div className="r6s-track" aria-hidden="true">
+          <svg className="r6s-line" viewBox="0 0 100 4" preserveAspectRatio="none">
+            <line className="r6s-line-done" x1="0" y1="2" x2={fill} y2="2" pathLength={100} />
+          </svg>
+          {STORY_CHAPTERS.map((c, i) => {
+            const ok = !!done[chapterKey(c.slug)];
+            return <span key={c.slug} className={`r6s-node${ok ? ' done' : ''}${i === cur && !ok ? ' cur' : ''}`} style={{ ['--i' as string]: i }} />;
+          })}
+        </div>
+        <div className="st-bar r6s-sr" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={n} aria-label="Пройдено глав">
           <span style={{ width: `${(n / total) * 100}%` }} />
         </div>
         <div className="small">
-          {n === total ? <b>Сюжет пройден.</b> : n ? <>Сейчас: <b>{STORY_CHAPTERS[cur]?.name}</b>.</> : <>Ещё ничего не отмечено — начните с «Тура».</>}{' '}
+          {n === total ? <b>Сюжет пройден.</b> : n ? <>Сейчас: <b>{curCh?.name}</b>.</> : <>Ещё ничего не отмечено — начните с «Тура».</>}{' '}
           Первые три главы идут по порядку, остальные — параллельно, в любом порядке.
         </div>
         <div className="small muted">
@@ -49,20 +77,26 @@ export default function Story() {
         {progress.loadError && <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Пока он не загружен, отметки менять нельзя.</div>}
       </div>
 
-      <div className="chips">
+      <div className="chips r6s-filter">
         {([['all', 'Все'], ['main', 'Основные'], ['side', 'Побочные'], ['left', 'Не пройдены']] as const).map(([k, t]) => (
           <button key={k} className={only === k ? 'chip on' : 'chip'} aria-pressed={only === k} onClick={() => setOnly(k)}>{t}</button>
         ))}
       </div>
 
-      {list.length === 0 && <div className="card small muted">Все главы пройдены.</div>}
+      {list.length === 0 && (
+        <div className="ref-empty r6s-empty">
+          <b>{only === 'left' ? 'Все главы пройдены' : 'В этом фильтре глав нет'}</b>
+          <div className="muted small">{only === 'left' ? 'Развилки и концовки — ниже, под спойлером.' : 'Покажите все главы, чтобы увидеть список целиком.'}</div>
+          <button className="btn ghost small" onClick={() => setOnly('all')}>Показать все главы</button>
+        </div>
+      )}
       <div className="st-list">
         {list.map(({ c, i, info, ok }) => {
           const isOpen = open[c.slug] ?? (!ok && i === cur);
           const steps = info?.steps || [];
           const stepsDone = steps.filter((_, j) => done[stepKey(c.slug, j)]).length;
           return (
-            <article key={c.slug} className={`card st-ch${ok ? ' done' : ''}${i === cur && !ok ? ' cur' : ''}`}>
+            <article key={c.slug} id={`st-${c.slug}`} className={`card st-ch${ok ? ' done' : ''}${i === cur && !ok ? ' cur' : ''}`}>
               <div className="st-head">
                 <label className="st-check" title={ok ? 'Снять отметку' : 'Отметить главу пройденной'}>
                   <input type="checkbox" checked={ok} disabled={locked} aria-label={`Глава ${c.name} пройдена`}
@@ -80,9 +114,13 @@ export default function Story() {
                       {i === cur && !ok && <span className="badge warn">сейчас</span>}
                     </span>
                   </span>
+                  {ok && <span className="r6-stamp r6s-stamp" aria-hidden="true">пройдена</span>}
                   <span className="st-arrow" aria-hidden>{isOpen ? '▴' : '▾'}</span>
                 </button>
               </div>
+              {steps.length > 0 && !ok && stepsDone > 0 && (
+                <div className="r6s-stepbar" aria-hidden="true"><span style={{ transform: `scaleX(${stepsDone / steps.length})` }} /></div>
+              )}
               {isOpen && info && (
                 <div className="st-body">
                   <p><b>Как начать.</b> {info.start}</p>

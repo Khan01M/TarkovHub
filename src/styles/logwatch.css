@@ -15,7 +15,9 @@
   .lw-acts { width: 100%; }
   .lw-acts .lw-btn { flex: 1 1 auto; }
 }
+/* Пульс «слежу»: расходящийся круг на ::after — transform и opacity (на композиторе), ключевые кадры r6-pulse из r6-tokens.css */
+.lw-dot { position: relative; }
 @media (prefers-reduced-motion: no-preference) {
-  .lw-dot:not(.paused):not(.off) { animation: lw-pulse 2.4s ease-in-out infinite; }
+  .lw-dot:not(.paused):not(.off)::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--st-done);
+    pointer-events: none; animation: r6-pulse 2.4s var(--ease-out, ease-out) infinite; }
 }
-@keyframes lw-pulse { 50% { box-shadow: 0 0 0 5px var(--st-done-bg); } }
