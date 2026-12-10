@@ -2,7 +2,7 @@
 // Живёт в App, пока открыт сайт. Экземпляр useProgress режима монтируется, когда для него впервые
 // появились события, и дальше остаётся (на нём держится «Отменить» в тосте).
 import { useEffect, useRef, useState } from 'react';
-import { loadTasks, type GameMode } from '../api';
+import { loadTasksFresh, type GameMode } from '../api';
 import { useProgress } from '../progress';
 import { saveRaids } from '../logimport';
 import { autoToastText, getSince, initLogWatch, markApplied, planAuto, takePending, useLogWatch } from '../logwatch';
@@ -33,7 +33,8 @@ function ModeApplier({ mode, siteMode }: { mode: GameMode; siteMode: GameMode })
   useEffect(() => {
     if (!has || !canEdit) return;
     let alive = true;
-    loadTasks().then(({ tasks }) => {
+    // Справочник, проверенный сетью: в старой копии нет квестов нового патча, а since сдвинется — события пропали бы молча
+    loadTasksFresh().then(({ tasks }) => {
       if (!alive || !pr.current.canEdit) return;
       const r = takePending(mode);
       if (!r) return;
