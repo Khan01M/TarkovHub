@@ -4,6 +4,7 @@ import type { Codec } from '../storage';
 import { oneOf } from '../viewState';
 import { useData, State, Search, norm, Img } from '../ui';
 import { rub, num, loadItems } from '../api';
+import { needWhere } from '../needs';
 import ItemModal, { traderSellOffers, useLazyNeeds } from '../components/ItemModal';
 import RefEmpty from '../components/RefEmpty';
 import ResetFilters from '../components/ResetFilters';
@@ -35,7 +36,10 @@ export default function Market() {
   const [sort, setSort] = useStored(K.market.sort, 'flea', SORT_C);
   const [limit, setLimit] = useSession(K.market.limit, 60, LIMIT_C);
   const [open, setOpen] = useState<any>(null);
-  const lazy = useLazyNeeds(!!open);
+  // Потребность для квестов и убежища грузится сразу: по ней метки «нужен ×N» в строках и вердикт в окне.
+  // Считается один раз (useMemo в NeedsLoader) по прогрессу текущего режима; пока не готово — меток нет.
+  const lazy = useLazyNeeds(true);
+  const needMap = lazy.needs && lazy.needs !== 'error' ? lazy.needs.needs : null;
 
   const rows = useMemo(() => {
     const items = (data?.items || []).map((it: any) => {
@@ -85,6 +89,7 @@ export default function Market() {
           <li><b>Ниже</b> — сколько даст лучший торговец. <span className="ref-better">Зелёным</span> — когда торговцу продать не дешевле, чем на барахолке (и без комиссии).</li>
           <li><b>За клетку</b> — цена, делённая на размер предмета. Чем выше, тем выгоднее занимать им место в рюкзаке.</li>
           <li>«Нельзя на барахолке» — такой предмет можно продать только торговцу.</li>
+          <li><b>«нужен ×N»</b> — столько ещё нужно сдать в невыполненных квестах и на непостроенные уровни убежища (по вашим отметкам в текущем режиме). <b>FiR</b> — часть нужна найденной в рейде: купленный не подойдёт, такие не продавайте.</li>
           <li>В списке торговец сравнивается со средней ценой за 24 ч, а в окне предмета — с самым дешёвым лотом сейчас, поэтому вывод «где выгоднее» иногда отличается.</li>
         </ul>
       </details>
@@ -100,10 +105,18 @@ export default function Market() {
           const traderBetter = !!it.best && it.best.priceRUB >= it.flea;
           const ch = it.changeLast48hPercent;
           const showSlot = it.slots > 1 || sort === 'slot';
+          const need = needMap?.[it.id];
           return (
             <button type="button" key={it.id} className="row card mk-row" onClick={() => setOpen(it)}>
               <span className="mk-img"><Img src={it.iconLink} alt="" letter={it.shortName || it.name} /></span>
-              <span className="title mk-name">{it.name}</span>
+              <span className="mk-namecell">
+                <span className="title mk-name">{it.name}</span>
+                {need && need.total > 0 && (
+                  <span className="mk-need" title={`Не продавайте: нужен для ${needWhere(need)}${need.fir > 0 ? `, ${need.fir} шт. — только найденные в рейде` : ''}`}>
+                    нужен ×{need.total}{need.fir > 0 && <b className="mk-fir">FiR</b>}
+                  </span>
+                )}
+              </span>
               <span className="mk-meta">
                 {it.flea > 0
                   ? <span className="price mk-price mk-pcell" title="Средняя цена на барахолке за 24 часа">{rub(it.flea)}</span>

@@ -92,7 +92,8 @@ export default function Home() {
                 Терминал <b><Count value={term.done} />/{term.total}</b>
               </a>
             )}
-            {desktop && <span className="r5-chip r5-chip-info" title="Позиция в рейде появится на карте после скриншота">Связь с игрой</span>}
+            {/* Версия для ПК: чип ведёт на гайд «Связь с игрой» — как включить позицию на карте и автовыбор карты */}
+            {desktop && <a className="r5-chip r5-chip-info" href="#/guides/desktop" title="Как показать свою позицию на карте: скриншот в рейде (PrtSc) и папка игры">Связь с игрой →</a>}
           </div>
         )}
       </div>

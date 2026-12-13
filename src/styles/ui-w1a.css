@@ -1,0 +1,22 @@
+/* Разгрузка интерфейса, волна 1 (ветка A): подпись режима в шапке, чипы пробития, плитка «Промокоды» в «Быстро».
+   Цвета — только из токенов темы; движения нет. */
+
+/* Шапка: подпись «Режим» у переключателя PvP/PvE. Видна только на широком экране, где меню не тесно;
+   уже — подпись прячем, у группы остаются aria-label и title (шапка 375 px не растёт). */
+.mode .mode-label { display: none; }
+@media (min-width: 1181px) {
+  .mode .mode-label { display: flex; align-items: center; padding: 0 8px 0 10px; color: var(--muted); font-size: 12px;
+    letter-spacing: .04em; text-transform: uppercase; border-right: 1px solid var(--line); white-space: nowrap; user-select: none; }
+}
+
+/* «Оружие и патроны» → «Патроны»: чипы «Пробивает N класс» над таблицей */
+.wp-page .wp-pen-chips { margin: 0 0 10px; }
+
+/* «Быстро» на Главной: шесть плиток (добавилась «Промокоды») — на ПК в один ряд,
+   на телефоне 3 ряда по 2 (главная плитка больше не тянется на всю ширину, иначе последняя осталась бы одна) */
+@media (min-width: 1101px) {
+  .nv-quick-grid.nv-quick-grid-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .nv-quick-grid.nv-quick-grid-6 .nv-quick-main { grid-column: auto; }
+}

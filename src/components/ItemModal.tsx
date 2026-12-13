@@ -6,7 +6,7 @@ import { rub, num, loadTasks, loadHideout, getGameMode } from '../api';
 import { Img, safeUrl, useData } from '../ui';
 import { caliberName, penClass } from '../pages/Weapons';
 import { useProgress } from '../progress';
-import { MONEY, computeNeeds, needSummary } from '../needs';
+import { MONEY, computeNeeds, needSummary, needVerdict } from '../needs';
 import { useModalHistory } from '../modalHistory';
 import type { NeedsResult } from '../needs';
 
@@ -102,25 +102,33 @@ export function useLazyNeeds(active: boolean) {
 const LIST_MAX = 5;
 const listOf = (xs: string[]) => xs.slice(0, LIST_MAX).join(', ') + (xs.length > LIST_MAX ? ` и ещё ${xs.length - LIST_MAX}` : '');
 
-/** Сводка «нужен ли». Считается только сдача предметов (giveItem) и уровни убежища.
- *  Пока считается и когда не нужен — одна приглушённая строка той же высоты, чтобы ничего не прыгало. */
-function NeedBlock({ id, needs }: { id: string; needs: NeedsState }) {
+/** Вердикт «нужен ли» в шапке окна, сразу под названием. Любой тип предмета: оружие и патроны
+ *  тоже бывают в giveItem. Пока считается — строка той же высоты, чтобы шапка не прыгала. */
+function NeedVerdict({ id, needs }: { id: string; needs: NeedsState }) {
   if (MONEY[id]) return null;
-  if (needs === null) return <div className="im-need-line muted small"><span className="spinner" /> Проверяю, нужен ли для квестов и убежища…</div>;
-  if (needs === 'error') return <div className="im-need-line muted small">Не удалось проверить, нужен ли для квестов и убежища.</div>;
+  if (needs === null) return <div className="im-verdict muted small"><span className="spinner" /> Проверяю, нужен ли для квестов и убежища…</div>;
+  if (needs === 'error') return <div className="im-verdict muted small">Не удалось проверить, нужен ли для квестов и убежища.</div>;
+  const v = needVerdict(needs.needs[id]);
+  if (v) return <div className="im-verdict"><b className="im-need-stamp">{v}</b></div>;
+  const any = needs.choices.some((c) => c.items.includes(id));
+  return <div className="im-verdict im-verdict-no">{any ? 'Не нужен — можно продавать (разве что в «любой из списка»)' : 'Не нужен — можно продавать'}</div>;
+}
+
+/** Подробности «нужен ли» (где именно). Считается только сдача предметов (giveItem) и уровни убежища.
+ *  Сам вердикт — в шапке (NeedVerdict); здесь пусто, пока считается или если предмет не нужен ни для чего. */
+function NeedBlock({ id, needs }: { id: string; needs: NeedsState }) {
+  if (MONEY[id] || needs === null || needs === 'error') return null;
   const n = needs.needs[id];
   const any = needs.choices.filter((c) => c.items.includes(id)).map((c) => c.label);
   const line = (kind: 'quest' | 'hideout') => n ? n.uses.filter((u) => u.kind === kind).map((u) => (u.count > 1 ? `${u.label} ×${u.count}` : u.label)) : [];
   const quests = line('quest'), hideout = line('hideout');
   const sum = needSummary(n);
-  if (!sum) return (
-    <div className="im-need-line muted small">
-      Не нужен для сдачи в квестах и убежище{any.length > 0 ? ` · подходит в «любой из списка»: ${listOf(any)}` : ''}
-    </div>
-  );
+  if (!sum) return any.length > 0
+    ? <div className="im-need-line muted small">Подходит в «любой из списка»: {listOf(any)}</div>
+    : null;
   return (
     <div className="im-need">
-      <b className="im-need-stamp">{sum}</b>
+      <b>{sum}</b>
       <div className="small muted">по всем невыполненным квестам и непостроенным уровням убежища{needs.faction ? '' : '; квесты обеих фракций'}</div>
       {quests.length > 0 && <div className="small">Квесты: {listOf(quests)}</div>}
       {hideout.length > 0 && <div className="small">Убежище: {listOf(hideout)}</div>}
@@ -173,6 +181,7 @@ export default function ItemModal({ item, allItems, needs, onClose, onOpen }: {
           <div className="im-hero"><BigImage it={item} /></div>
           <div className="im-head">
             <h2>{item.name}</h2>
+            {needs !== undefined && <NeedVerdict id={item.id} needs={needs} />}
             <div className="im-tags">
               {g && <span className="tag">{caliberName(g.caliber)}</span>}
               {a && <span className="tag">{caliberName(a.caliber)}</span>}
@@ -199,7 +208,8 @@ export default function ItemModal({ item, allItems, needs, onClose, onOpen }: {
             </div>
           )}
 
-          {needs !== undefined && !g && !a && <NeedBlock id={item.id} needs={needs} />}
+          {/* для любого типа, включая оружие и патроны: их тоже просят сдать в квестах */}
+          {needs !== undefined && <NeedBlock id={item.id} needs={needs} />}
 
           {g && (
             <>

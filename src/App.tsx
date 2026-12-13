@@ -89,8 +89,10 @@ export default function App() {
         <GlobalSearch key={mode} />
         <AuthButton mode={mode} />
         <ThemeButton />
+        {/* Подпись «Режим» видна только на широком экране (ui-w1a.css); на телефоне — aria-label и title группы */}
         <div className="mode" role="group" aria-label="Режим игры"
           title="Режим игры. PvP — обычный онлайн, PvE — против ботов. У каждого режима свои цены, квесты и отметки прогресса">
+          <span className="mode-label" aria-hidden="true">Режим</span>
           {(['regular', 'pve'] as GameMode[]).map((m) => (
             <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)}>{MODE_NAME[m]}</button>
           ))}

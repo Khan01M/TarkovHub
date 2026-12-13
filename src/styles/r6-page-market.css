@@ -58,6 +58,20 @@
 .mk-list .mk-price { font-family: var(--pt-head); font-size: 19px; font-weight: 600; letter-spacing: .2px; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .mk-list .ref-num, .mk-list .mk-trader b { font-variant-numeric: tabular-nums; }
 
+/* Название + метка «нужен ×N» в одной ячейке name. Метка в той же строке (без переноса), название сжимается —
+   появление метки после загрузки квестов не добавляет ряд строке */
+.mk-list .mk-namecell { grid-area: name; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mk-list .mk-namecell .mk-name { flex: 0 1 auto; min-width: 0; }
+.mk-list .mk-need { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; line-height: 20px; border-radius: 2px;
+  font-size: 12px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;
+  color: var(--link, var(--accent)); box-shadow: inset 0 0 0 1px currentColor; }
+.mk-list .mk-fir { font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 2px; line-height: 16px;
+  color: var(--st-done, var(--ok)); background: var(--st-done-bg, color-mix(in srgb, var(--ok) 14%, transparent)); }
+@media (prefers-reduced-motion: no-preference) {
+  .mk-list .mk-need { animation: mk-need-in var(--dur-2, 220ms) var(--ease-out, ease-out) backwards; }
+}
+@keyframes mk-need-in { from { opacity: 0; } }
+
 /* Изменение за 48 ч — бирка с прямыми углами, стрелка смотрит по направлению цены */
 .mk-list .mk-delta { border-radius: 2px; font-variant-numeric: tabular-nums; padding: 0 7px; box-shadow: inset 0 0 0 1px currentColor; }
 

@@ -63,6 +63,11 @@
 .im-need-stamp { align-self: flex-start; margin: 2px 0 6px 2px; padding: 2px 10px; border: 2px solid currentColor; border-radius: 3px;
   font-family: var(--md-head); font-size: 20px; font-weight: 600; letter-spacing: .5px; line-height: 1.25; font-variant-numeric: tabular-nums;
   color: var(--st-done, var(--ok)); transform: rotate(-2deg); }
+/* Вердикт «нужен ли» в шапке под названием: строка постоянной высоты (ожидание, «не нужен», штамп) — шапка не прыгает */
+.im-verdict { display: flex; align-items: center; gap: 6px; min-height: 34px; }
+.im-verdict .im-need-stamp { margin: 0 0 0 2px; font-size: 18px; }
+.im-verdict-no { font-size: 14px; font-weight: 600; color: color-mix(in srgb, var(--muted) 45%, var(--text)); }
+.im-dialog .im-need > b { font-family: var(--md-head); font-size: 16px; font-weight: 600; }
 
 /* Характеристики оружия и патрона */
 .im-dialog .im-stats { gap: 6px; }

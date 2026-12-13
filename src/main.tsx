@@ -42,6 +42,7 @@ import './styles/r6-page-market.css';
 import './styles/r6-modal.css';
 import './styles/r6-page-raidref.css';
 import './styles/r6-page-story.css';
+import './styles/ui-w1a.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());
