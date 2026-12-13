@@ -155,10 +155,10 @@ export default function Raid() {
               <ul className="rp-list rp-quests r6-reveal">
                 {mine.map(({ task: t, taken }) => (
                   <QuestRow key={t.id} t={t} taken={taken} done={done} canEdit={progress.canEdit} onDone={() => markDone(t)}
-                    split={splitObjectives(t.objectives, objMaps, mapIds)} mapName={base?.name || map} />
+                    onToggle={progress.toggle} split={splitObjectives(t.objectives, objMaps, mapIds)} mapName={base?.name || map} />
                 ))}
               </ul>
-              <p className="muted small rp-note">Цели по одной и «взят в игре» — в карточке квеста на странице <a className="link" href="#/quests">Квесты</a>.</p>
+              <p className="muted small rp-note">Раскройте квест, чтобы отметить цели этой карты. «Взят в игре» — в карточке квеста на странице <a className="link" href="#/quests">Квесты</a>.</p>
             </Section>
           )}
 
@@ -224,18 +224,21 @@ export default function Raid() {
 }
 
 /** Квест одной строкой (галочка, название, торговец, «N целей здесь»); по клику — цели этой карты и ссылки */
-function QuestRow({ t, taken, done, canEdit, onDone, split, mapName }: {
-  t: Task; taken: boolean; done: Record<string, boolean | undefined>; canEdit: boolean; onDone: () => void;
+function QuestRow({ t, taken, done, canEdit, onDone, onToggle, split, mapName }: {
+  t: Task; taken: boolean; done: Record<string, boolean | undefined>; canEdit: boolean; onDone: () => void; onToggle: (key: string) => void;
   split: { here: Task['objectives']; other: number }; mapName: string;
 }) {
   const [open, setOpen] = useState(false);
-  const left = split.here.filter((o) => !done['o:' + o.id]).length;
+  const qDone = !!done[t.id];
+  // Цель отмечена своей галочкой или квестом целиком (как на «Квестах»: у выполненного квеста цели неактивны)
+  const objOn = (id: string) => qDone || !!done['o:' + id];
+  const left = split.here.filter((o) => !objOn(o.id)).length;
   const wiki = safeUrl(t.wikiLink);
   return (
     <li className={open ? 'rp-quest open' : 'rp-quest'}>
       <div className="rp-qhead">
         <label className="rp-check" title="Отметить выполненным">
-          <input type="checkbox" className="pg-check" checked={false} disabled={!canEdit} onChange={onDone} aria-label={`Выполнен: ${t.name}`} />
+          <input type="checkbox" className="pg-check" checked={qDone} disabled={!canEdit || qDone} onChange={onDone} aria-label={`Выполнен: ${t.name}`} />
         </label>
         <button className="rp-qbtn" onClick={() => setOpen(!open)} aria-expanded={open}>
           <span className="rp-qname" data-meta={`${t.trader} · ${left} ${plural(left, ['цель', 'цели', 'целей'])} здесь`}>{t.name}</span>
@@ -249,9 +252,13 @@ function QuestRow({ t, taken, done, canEdit, onDone, split, mapName }: {
         <div className="rp-qbody">
           <ul className="small rp-objs">
             {split.here.map((o) => (
-              <li key={o.id} className={done['o:' + o.id] ? 'rp-done' : ''}>
-                {o.description}{o.optional ? <span className="muted"> (необязательно)</span> : null}
-                {o.give?.fir ? <span className="badge fir" title="Только найденное в рейде">FiR</span> : null}
+              <li key={o.id} className={objOn(o.id) ? 'rp-obj rp-done' : 'rp-obj'}>
+                <label className="rp-item">
+                  <input type="checkbox" className="rp-pack" checked={objOn(o.id)} disabled={!canEdit || qDone}
+                    onChange={() => onToggle('o:' + o.id)} aria-label={`Цель выполнена: ${o.description}`} />
+                  <span className="grow">{o.description}{o.optional ? <span className="muted"> (необязательно)</span> : null}
+                    {o.give?.fir ? <span className="badge fir" title="Только найденное в рейде">FiR</span> : null}</span>
+                </label>
               </li>
             ))}
             {split.other > 0 && <li className="muted">+ ещё {split.other} {plural(split.other, ['цель', 'цели', 'целей'])} на других картах</li>}

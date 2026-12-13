@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import bundled from '../../public/promocodes.json';
 import { uploadMarks, useProgress } from '../progress';
 import {
   migrateUsedCodes, mirrorLocal, promoChanges, promoKey, promoProgressMode, readOwner, readUsedLocal, sameMarks, usedInAccount, writeUsedLocal,
@@ -8,18 +7,10 @@ import PageHeader from '../components/PageHeader';
 import { getGameMode } from '../api';
 import { useSession, useStored, flag, K } from '../storage';
 import { myPromoModes, oneOf, promoOrder } from '../viewState';
+import { usePromo } from '../promoData';
+import type { Code } from '../promoData';
 
-// Список промокодов живёт в public/promocodes.json.
-// Сайт и приложения (EXE, APK) берут свежую версию с сайта, поэтому для
-// обновления кодов достаточно поправить этот файл и сделать push — переустанавливать ничего не нужно.
-// Без сети показывается копия, встроенная в приложение при сборке.
-const LIVE_URL = 'https://khan01m.github.io/TarkovHub/promocodes.json';
-
-type Code = {
-  code: string; mode: 'pve' | 'season' | 'pvp' | 'unknown'; status: 'active' | 'check' | 'expired';
-  added?: string; event?: string; rewards: string; noteText?: string;
-};
-type PromoFile = { updated: string; note: string; codes: Code[] };
+// Список промокодов и его загрузка (сайт или встроенная копия) — promoData.ts.
 
 const MODE: Record<Code['mode'], string> = {
   pve: 'PvE', season: 'PvP-сезон', pvp: 'PvP', unknown: 'режим уточняется',
@@ -29,48 +20,6 @@ const STATUS: Record<Code['status'], { label: string; cls: string }> = {
   check: { label: 'Проверьте', cls: 'warn' },
   expired: { label: 'Истёк', cls: 'bad' },
 };
-
-// Файл с сайта читают все установленные EXE/APK, поэтому доверять ему нельзя:
-// берём только записи с понятными полями, остальные молча отбрасываем.
-const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
-const has = (o: object, k: unknown) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
-function cleanCode(x: any): Code | null {
-  if (!x || typeof x !== 'object') return null;
-  const code = str(x.code)?.trim();
-  if (!code) return null;
-  if (!has(STATUS, x.status) || !has(MODE, x.mode)) return null;
-  return {
-    code, mode: x.mode, status: x.status, rewards: str(x.rewards) || '',
-    added: str(x.added), event: str(x.event), noteText: str(x.noteText),
-  };
-}
-function cleanPromo(d: any): PromoFile | null {
-  if (!d || typeof d !== 'object' || !Array.isArray(d.codes)) return null;
-  const seen = new Set<string>();
-  const codes = (d.codes as unknown[]).map(cleanCode).filter((c): c is Code => {
-    if (!c || seen.has(c.code)) return false; // повтор кода сломал бы key в списке
-    seen.add(c.code); return true;
-  });
-  return { updated: str(d.updated) || '', note: str(d.note) || '', codes };
-}
-
-function usePromo() {
-  const [data, setData] = useState<PromoFile>(() => cleanPromo(bundled) || { updated: '', note: '', codes: [] });
-  const [live, setLive] = useState(false);
-  useEffect(() => {
-    const url = location.hostname.endsWith('github.io') ? './promocodes.json' : LIVE_URL;
-    let saved = false; // X-TH-Cache: 1 — без сети ответил service worker своей копией (public/sw.js)
-    fetch(url, { cache: 'no-cache' })
-      .then((r) => (r.ok ? ((saved = r.headers.get('X-TH-Cache') === '1'), r.json()) : Promise.reject()))
-      .then((d: unknown) => {
-        const clean = cleanPromo(d);
-        // Если с сайта пришёл мусор без единого годного кода — остаёмся на встроенной копии
-        if (clean && (clean.codes.length > 0 || (d as any).codes.length === 0)) { setData(clean); setLive(!saved); }
-      })
-      .catch(() => { /* остаёмся на встроенной копии */ });
-  }, []);
-  return { data, live };
-}
 
 const noop = () => { /* ошибку показывает saveError */ };
 

@@ -30,9 +30,15 @@ describe('меню — правило трёх кликов', () => {
     expect(tab.length).toBeLessThanOrEqual(TAB_MAX);
   });
 
-  it('порядок меню: Обзор · Рейд · Квесты · Карты · Цены · Нужное · Сюжет · Боссы', () => {
-    expect(top).toEqual(['overview', 'raid', 'quests', 'maps', 'market', 'needs', 'story', 'bosses']);
+  it('порядок меню: Обзор · Рейд · Квесты · Карты · Цены · Нужное · Боссы · Оружие', () => {
+    expect(top).toEqual(['overview', 'raid', 'quests', 'maps', 'market', 'needs', 'bosses', 'weapons']);
     expect(tab).toEqual(['overview', 'raid', 'quests', 'maps', 'market']);
+  });
+
+  it('Сюжет — в «Ещё» и карточкой на Главной, «Оружие и патроны» — в верхнем меню', () => {
+    expect(moreRoutes('top').map((r) => r.id)).toContain('story');
+    expect(routeById('story').card).toBeTruthy();
+    expect(top).toContain('weapons');
   });
 
   it('Главная не в меню: на ПК — логотип, на телефоне — первая в «Ещё»', () => {

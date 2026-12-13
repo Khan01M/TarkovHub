@@ -11,6 +11,8 @@ import { useSession, useStored, K } from '../storage';
 import { oneOf } from '../viewState';
 import PageHeader from '../components/PageHeader';
 import { GUN_STEP, PHONE_Q, gunsVisible, nameHasCaliber } from '../gunList';
+import { penClass, piercesClass, PEN_CHIPS, penChipTitle } from '../ammoPen';
+import type { PenChip } from '../ammoPen';
 
 
 // "Caliber556x45NATO" → "5.56x45 NATO"
@@ -27,9 +29,8 @@ export function caliberName(c?: string) {
   return s.replace(/^(\d+)g$/, '$1 калибр');
 }
 
-// Класс брони, который патрон пробивает с хорошим шансом (ориентир: пробитие / 10).
-// На самой границе шанс заметно ниже 100%: чем больше запас пробития, тем надёжнее.
-export const penClass = (p: number) => Math.min(6, Math.max(0, Math.floor(p / 10)));
+// Класс брони по пробитию — в ammoPen.ts (чистая логика с тестами); отсюда его берёт и окно предмета
+export { penClass };
 
 /** Цветная шкала: какой класс брони патрон пробивает с хорошим шансом */
 export function PenLegend() {
@@ -44,11 +45,14 @@ export function PenLegend() {
 const TAB_C = oneOf(['guns', 'ammo'] as const);
 const GUN_SORT_C = oneOf<string>(['recoil', 'ergo', 'rate', 'price']);
 const AMMO_SORT_C = oneOf<string>(['pen', 'dmg', 'armor', 'price']);
+const PEN_C = oneOf<PenChip>(['', ...PEN_CHIPS]);
 // Вкладка «Патроны» хранит поиск, калибр и сортировку отдельно: у патронов свои названия и свои сортировки
-const AMMO = { q: K.weapons.q + ':ammo', cal: K.weapons.cal + ':ammo', sort: K.weapons.sort + ':ammo' };
+const AMMO = { q: K.weapons.q + ':ammo', cal: K.weapons.cal + ':ammo', sort: K.weapons.sort + ':ammo', pen: K.weapons.cal + ':ammo:pen' };
 
 export default function Weapons() {
-  const [tab, setTab] = useSession(K.weapons.tab, 'guns', TAB_C);
+  // По умолчанию — «Патроны»: частый вопрос «чем пробить броню»; стволы ищутся и глобальным поиском.
+  // Выбранная вкладка помнится в sessionStorage, как раньше.
+  const [tab, setTab] = useSession(K.weapons.tab, 'ammo', TAB_C);
   return (
     <section className="ref-page wp-page">
       <PageHeader route="weapons" title="Оружие и патроны" sub="Характеристики стволов и какой патрон пробьёт броню противника." />
@@ -182,8 +186,10 @@ function Ammo() {
   const [calRaw, setCal] = useSession(AMMO.cal, '');
   const [q, setQ] = useSession(AMMO.q, '');
   const [sort, setSort] = useStored(AMMO.sort, 'pen', AMMO_SORT_C);
+  const [pen, setPen] = useSession<PenChip>(AMMO.pen, '', PEN_C);
   const [open, setOpen] = useState<Item | null>(null);
   const lazy = useLazyNeeds(!!open);
+  const reset = () => { setQ(''); setCal(''); setPen(''); };
   const ammo = useMemo(() => (data?.items || []).filter((i: any) => i.ammo).map((i: any) => ({ ...i.ammo, item: i, price: buyPrice(i) })), [data]);
   const calibers = useMemo(() => Array.from(new Set(ammo.map((a: any) => a.caliber).filter(Boolean))).sort() as string[], [ammo]);
   const cal = data && calRaw && !calibers.includes(calRaw) ? '' : calRaw;
@@ -196,9 +202,9 @@ function Ammo() {
       price: (a, b) => (a.price || 9e9) - (b.price || 9e9),
     };
     return ammo
-      .filter((a: any) => (!cal || a.caliber === cal) && (!nq || norm(a.item.name).includes(nq) || norm(a.item.shortName).includes(nq)))
+      .filter((a: any) => (!cal || a.caliber === cal) && piercesClass(a.penetrationPower, pen) && (!nq || norm(a.item.name).includes(nq) || norm(a.item.shortName).includes(nq)))
       .sort(by[sort]);
-  }, [ammo, cal, q, sort]);
+  }, [ammo, cal, q, sort, pen]);
 
   return (
     <>
@@ -217,6 +223,12 @@ function Ammo() {
           <option value="price">Сначала дешёвые</option>
         </select>
       </div>
+      <div className="chips wp-pen-chips" role="group" aria-label="Какую броню пробивает патрон">
+        {PEN_CHIPS.map((c) => (
+          <button key={c} type="button" className={pen === c ? 'chip on' : 'chip'} aria-pressed={pen === c}
+            title={penChipTitle(c)} onClick={() => setPen(pen === c ? '' : c)}>Пробивает {c} класс</button>
+        ))}
+      </div>
       <details className="ref-legend">
         <summary>Что значат колонки</summary>
         <ul>
@@ -228,13 +240,14 @@ function Ammo() {
       </details>
       <State loading={loading} error={error} />
       {data && list.length === 0 && (
-        <RefEmpty text="Такого патрона не нашлось" hint="Попробуйте короткое название (BS, ПС, M995) и «Все калибры»."
-          onReset={() => { setQ(''); setCal(''); }} />
+        <RefEmpty text="Такого патрона не нашлось"
+          hint={pen ? `В этом калибре нет патронов, которые уверенно пробивают ${pen} класс. Снимите фильтр класса или выберите «Все калибры».` : 'Попробуйте короткое название (BS, ПС, M995) и «Все калибры».'}
+          onReset={reset} />
       )}
-      {data && list.length > 0 && (q || cal) && <ResetFilters onClick={() => { setQ(''); setCal(''); }} />}
+      {data && list.length > 0 && (q || cal || pen) && <ResetFilters onClick={reset} />}
       {data && list.length > 0 && (
         <div className="table-wrap">
-          <table className="table first-sticky wp-ammo" key={`${cal}|${sort}`}>
+          <table className="table first-sticky wp-ammo" key={`${cal}|${sort}|${pen}`}>
             <thead><tr><th>Патрон</th><th title="Цвет — класс брони, который патрон пробивает с хорошим шансом">Пробитие</th><th>Урон</th><th>Урон броне</th><th>Цена</th><th className={cal ? 'narrow-hide' : undefined}>Калибр</th><th>Скорость</th></tr></thead>
             <tbody>
               {list.map((a: any) => (

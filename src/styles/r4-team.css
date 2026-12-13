@@ -53,3 +53,8 @@ details.tm-more[open] > summary { display: flex; }
 /* Вне группы: карточка «утоплена» (фон --panel вместо --panel2), текст --dim-text, аватар полупрозрачный — без opacity на тексте */
 .tm-pcard.tm-out { background: var(--panel); border-style: dashed; color: var(--dim-text); }
 .tm-pcard.tm-out > :not(.tm-pcard-in, .tm-pcard-body) { opacity: .5; }
+
+/* ---------- Обзор: галочка «выполнен» у текущих заданий (Overview.tsx, CurrentList) ---------- */
+/* Вид квадрата — общий с «Рейдом» (.rp-check .pg-check в raid-plan.css); зона нажатия 40 px, слева от названия */
+.cur-head { display: flex; align-items: flex-start; gap: 4px; margin: -8px 0 0 -10px; }
+.cur-head .title { flex: 1; min-width: 0; padding-top: 10px; }

@@ -118,6 +118,13 @@
 }
 .rp-objs .badge { margin: 0 0 0 6px; }
 .rp-done { color: var(--muted); text-decoration: line-through; }
+/* Цель с галочкой: квадрат вместо ромба, вся строка — зона нажатия */
+.rp-objs > li.rp-obj { padding-left: 0; }
+.rp-objs > li.rp-obj::before { content: none; }
+.rp-obj .rp-item { align-items: flex-start; padding: 4px; min-height: 32px; }
+.rp-obj .rp-pack { margin-top: 1px; }
+.rp-pack:disabled { opacity: .5; cursor: default; }
+.rp-obj .rp-pack:disabled + .grow { cursor: default; }
 .rp-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 46px; }
 @media (hover: hover) { .rp-qbtn:hover .rp-qname { color: var(--accent); } }
 
@@ -156,7 +163,7 @@
 .rp-ex-shared { --rp-fc: #4fa3d9; }
 .rp-ex-scav { --rp-fc: #d9b84a; }
 .rp-ex-title b { color: var(--rp-fc); font-family: var(--rp-head); font-size: 15px; font-weight: 600; letter-spacing: .3px; }
-.rp-ex-chips { margin: 6px 0 8px; flex-wrap: wrap; }
+.rp-ex-chips { margin: 6px 0 8px; flex-wrap: wrap; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
 .chip.rp-ex-chip { display: inline-flex; align-items: center; gap: 6px; cursor: default; color: var(--text); white-space: normal; text-align: left; }
 .chip.rp-ex-chip:active { transform: none; }
 .rp-ex-chip i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--rp-fc); }

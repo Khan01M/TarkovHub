@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Station, Task } from './api';
-import { builtLevel, computeNeeds, needSummary } from './needs';
+import { builtLevel, computeNeeds, needSummary, needVerdict, needWhere } from './needs';
 
 const RUB = '5449016a4bdc2d6f028b456f';
 
@@ -79,6 +79,36 @@ describe('computeNeeds', () => {
     expect(h.needs.bolts.total).toBe(2);
     expect(h.needs.gpu).toBeUndefined();
     expect(h.choices).toEqual([]);
+  });
+});
+
+describe('оружие и патроны в giveItem', () => {
+  // В needs.ts нет фильтра по типу предмета: квест «сдать оружие/патроны» считается как любой другой предмет.
+  // Раньше окно предмета само прятало блок для оружия и патронов — эти тесты держат расчёт, окно больше не прячет.
+  const gunTasks = [
+    task('gq', [{ oid: 'g1', items: ['ak74'], count: 1, fir: true }]),
+    task('aq', [{ oid: 'a1', items: ['ammo545bs'], count: 120 }]),
+  ];
+  it('оружие и патроны для сдачи попадают в потребность', () => {
+    const r = computeNeeds({ tasks: gunTasks, stations: [], done: {} });
+    expect(r.needs.ak74).toMatchObject({ total: 1, fir: 1 });
+    expect(r.needs.ammo545bs).toMatchObject({ total: 120, fir: 0 });
+    expect(needVerdict(r.needs.ak74)).toBe('Нужен ×1 для квестов (FiR 1)');
+    expect(needVerdict(r.needs.ammo545bs)).toBe('Нужен ×120 для квестов');
+  });
+  it('после выполнения квеста патроны больше не нужны', () => {
+    expect(computeNeeds({ tasks: gunTasks, stations: [], done: { aq: true } }).needs.ammo545bs).toBeUndefined();
+  });
+});
+
+describe('needVerdict и needWhere', () => {
+  it('для чего нужен', () => {
+    const r = computeNeeds({ tasks, stations, done: {}, scope: 'all' });
+    expect(needWhere(r.needs.bolts)).toBe('квестов и убежища');
+    expect(needWhere(r.needs.ledx)).toBe('убежища');
+    expect(needVerdict(r.needs.gpu)).toBe('Нужен ×4 для квестов и убежища (FiR 3)');
+    expect(needVerdict(undefined)).toBeNull();
+    expect(needVerdict({ id: 'x', total: 0, fir: 0, uses: [] })).toBeNull();
   });
 });
 

@@ -128,8 +128,8 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
   byId: Record<string, Item>; have: Record<string, number>; onItem: (it: Item) => void; disabled: boolean;
 }) {
   const [filter, setFilter] = useState('');
-  // Требования следующего уровня: на ПК раскрыты, на телефоне свёрнуты. Это только начальное состояние
-  // (без подписки на смену ширины) — дальше игрок сам открывает и закрывает, так и задумано
+  // Требования следующего уровня: на ПК раскрыты, на телефоне свёрнуты, кроме модулей «Можно строить».
+  // Ширина — только начальное состояние (без подписки на её смену) — дальше игрок сам открывает и закрывает, так и задумано
   const [wide] = useState(() => typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(min-width: 641px)').matches);
   const levelOf = (id: string) => (stationById[id] ? built(stationById[id]) : 0);
   const canBuild = (l?: HideoutLevel) => !!l && l.stations.every((r) => levelOf(r.id) >= r.level);
@@ -193,7 +193,7 @@ function Stations({ stations, stationById, built, setBuilt, byId, have, onItem, 
                 ))}
               </div>
               {next && (
-                <details className="hd-next" open={wide}>
+                <details className="hd-next" open={wide || st === 'can'}>
                   <summary className="small"><b>Что нужно для ур. {next.level}</b> <span className="muted">· {reqs} треб. · строится {hours(next.time)}</span></summary>
                   {(next.stations.length > 0 || next.traders.length > 0 || next.skills.length > 0) && (
                     <div className="hd-reqs">

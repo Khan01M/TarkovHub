@@ -12,6 +12,7 @@ import StoryNow from '../components/StoryNow';
 import TraderTimers from '../components/TraderTimers';
 import ServerStatus from '../components/ServerStatus';
 import RaidStats from '../components/RaidStats';
+import { toast } from '../components/Toast';
 import { ObjIcon } from '../icons';
 
 
@@ -48,6 +49,12 @@ export default function Overview() {
     [marksReady, data, progress.done]);
   const canSignIn = auth.status === 'signedOut' || (auth.status === 'error' && !auth.userId);
   const mapRows = useMemo(() => (data ? calcMapRows(data, current) : []), [data, current]);
+  // Галочка «выполнен» прямо в списке: квест сразу уходит из текущих, поэтому всегда тост с «Отменить»
+  // (побочные отметки «взят»/«провален» ставит и откатывает setMarksUndoable)
+  const markDone = (t: QuestTask) => {
+    const { undo } = progress.setMarksUndoable({ [t.id]: true });
+    toast(`Выполнен: ${t.name}`, undo ? { undo } : {});
+  };
 
   return (
     <section>
@@ -92,7 +99,7 @@ export default function Overview() {
           {openIds && (
             <>
               <Gunsmiths data={data} current={current} />
-              <CurrentList data={data} current={current} />
+              <CurrentList data={data} current={current} canEdit={progress.canEdit} onDone={markDone} />
             </>
           )}
         </>
@@ -448,7 +455,9 @@ function RaidHistory({ mode }: { mode: string }) {
 }
 
 // ---------- Текущие задания ----------
-function CurrentList({ data, current }: { data: QuestData; current: QuestTask[] }) {
+function CurrentList({ data, current, canEdit, onDone }: {
+  data: QuestData; current: QuestTask[]; canEdit: boolean; onDone: (t: QuestTask) => void;
+}) {
   const groups = useMemo(() => {
     const g: Record<string, QuestTask[]> = {};
     for (const t of current) {
@@ -461,7 +470,7 @@ function CurrentList({ data, current }: { data: QuestData; current: QuestTask[] 
   return (
     <div className="card ov-block" id="ov-current">
       <h3>Текущие задания ({current.length})</h3>
-      <p className="muted small">Отмечать выполненными — на странице <a className="link" href="#/quests">Квесты</a>. Точки заданий — на <a className="link" href="#/maps">Картах</a> (слой «Квесты»).</p>
+      <p className="muted small">Галочка слева — квест выполнен (ошиблись — «Отменить» во всплывающем сообщении). Цели по одной — на странице <a className="link" href="#/quests">Квесты</a>, точки заданий — на <a className="link" href="#/maps">Картах</a> (слой «Квесты»).</p>
       {current.length === 0 && <div className="muted small">Открытых заданий сейчас нет. Проверьте уровень выше и лояльность у торговцев на странице «Квесты» — возможно, следующие задания ждут повышения.</div>}
       {groups.map(([name, list]) => (
         <details key={name} open={groups.length <= 3}>
@@ -469,7 +478,12 @@ function CurrentList({ data, current }: { data: QuestData; current: QuestTask[] 
           <div className="cur-list">
             {list.map((t) => (
               <div key={t.id} className="cur-task">
-                <div className="title small">{t.name} <span className="muted">· {t.trader}{t.loyalty > 1 ? ` ЛЛ${t.loyalty}` : ''}</span></div>
+                <div className="cur-head">
+                  <label className="rp-check cur-check" title={canEdit ? 'Отметить выполненным' : 'Прогресс ещё загружается'}>
+                    <input type="checkbox" className="pg-check" checked={false} disabled={!canEdit} onChange={() => onDone(t)} aria-label={`Выполнен: ${t.name}`} />
+                  </label>
+                  <div className="title small">{t.name} <span className="muted">· {t.trader}{t.loyalty > 1 ? ` ЛЛ${t.loyalty}` : ''}</span></div>
+                </div>
                 <ul className="plain small">
                   {t.objectives.filter((o) => !o.optional).map((o) => (
                     <li key={o.id}><span className="obj-ico"><ObjIcon type={o.type} size={14} /></span>{o.description}{o.maps.length > 1 ? <span className="muted"> ({o.maps.map((m) => data.mapNames[m]).filter(Boolean).join(', ')})</span> : null}</li>
