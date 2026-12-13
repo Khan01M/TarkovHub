@@ -35,6 +35,7 @@ import './styles/r6-look.css';
 import './styles/r6-motion.css';
 // Переделанные под r6 страницы — после основы
 import './styles/keep-list.css';
+import './styles/collector.css';
 import './styles/raid-plan.css';
 import './styles/r6-page-quests.css';
 import './styles/r6-page-market.css';

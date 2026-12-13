@@ -1,0 +1,47 @@
+/* «Коллекционер» (pages/Collector.tsx): сетка предметов квеста Скупщика. Префикс cl-.
+   «Полевой планшет»: цвета — токены темы, движение — transform/opacity, выключается при reduced-motion. */
+.cl-page .r6-num { font-family: var(--font-head); font-variant-numeric: tabular-nums; }
+
+/* Полоса «найдено из» */
+.cl-bar { height: 6px; margin: 0 0 12px; background: var(--sunken); border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+.cl-bar span { display: block; height: 100%; background: var(--st-done); transform-origin: left; transition: transform var(--dur-3) var(--ease-out); }
+
+/* Условия квеста */
+.cl-req { display: grid; gap: 6px; padding: 10px 14px; margin-bottom: 12px; max-width: 860px; }
+.cl-req-line { line-height: 1.45; }
+.cl-ok, .cl-req-done { color: var(--st-done); }
+.cl-req-done { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+
+.cl-views { gap: 6px; }
+.cl-views .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 8px 6px 14px; }
+.cl-views .chip b { min-width: 26px; padding: 1px 6px; border-radius: 2px; text-align: center;
+  font: 600 13px/18px var(--font-head); font-variant-numeric: tabular-nums;
+  background: var(--sunken); color: var(--text); border: 1px solid var(--line); }
+.cl-views .chip.on b { background: var(--on-accent); color: var(--accent); border-color: transparent; }
+.cl-page .toolbar .search { min-height: 44px; }
+.cl-sum { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--st-warn); background: var(--panel); }
+.cl-sum b { color: var(--text); font-size: 15px; }
+
+/* Сетка карточек */
+.cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+.cl-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 10px 10px; text-align: center; }
+.cl-card.found { background: var(--st-done-bg); border-color: color-mix(in srgb, var(--st-done) 45%, var(--line)); }
+.cl-img { position: relative; display: grid; place-items: center; width: 84px; height: 84px; padding: 0;
+  background: var(--sunken); border: 1px solid var(--line); border-radius: var(--radius-s, 3px); cursor: pointer; }
+.cl-img:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cl-tick { position: absolute; right: -6px; top: -6px; display: grid; place-items: center; width: 22px; height: 22px;
+  border-radius: 50%; background: var(--st-done); color: var(--on-accent); }
+.cl-tick svg { width: 14px; height: 14px; }
+.cl-name { font-size: 14px; line-height: 1.25; min-height: 2.5em; }
+.cl-where, .cl-price { line-height: 1.3; }
+.cl-mark { margin-top: auto; width: 100%; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.cl-mark svg { width: 16px; height: 16px; }
+.cl-mark.on { color: var(--st-done); border-color: color-mix(in srgb, var(--st-done) 45%, var(--line)); }
+
+@media (max-width: 640px) {
+  .cl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cl-img { width: 72px; height: 72px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-bar span { transition: none; }
+}

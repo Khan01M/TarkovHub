@@ -2,7 +2,7 @@
 // брали отсюда без циклов импорта (страницы сами импортируют PageHeader).
 import type { IconName } from './icons';
 
-export type RouteId = 'home' | 'overview' | 'quests' | 'raid' | 'maps' | 'market' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'story' | 'terminal' | 'promo' | 'guides' | 'news';
+export type RouteId = 'home' | 'overview' | 'quests' | 'raid' | 'maps' | 'market' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'collector' | 'story' | 'terminal' | 'promo' | 'guides' | 'news';
 export type GroupId = 'progress' | 'raid' | 'useful';
 
 /** Группы разделов — как на Главной */
@@ -30,6 +30,8 @@ export const ROUTES: Route[] = [
   { id: 'market', label: 'Цены', icon: 'market', hint: 'Цены и кому выгоднее продать',
     card: 'Сколько стоит предмет и кому его выгоднее продать', group: 'raid', top: true, tab: true },
   { id: 'needs', label: 'Нужные предметы', short: 'Нужное', icon: 'keep', hint: 'Что не продавать: для квестов и убежища', group: 'progress', top: true },
+  { id: 'collector', label: 'Коллекционер', icon: 'collector', hint: 'Квест Скупщика: предметы стримеров, отметки найденного',
+    card: 'Предметы стримеров для Скупщика: что найдено, что осталось', group: 'progress' },
   { id: 'story', label: 'Сюжет', icon: 'story', hint: 'Все главы: прохождение, отметки, концовки',
     card: 'Все 10 глав: как начать, что делать, развилки и концовки', group: 'progress', top: true },
   { id: 'bosses', label: 'Боссы', icon: 'bosses', hint: 'Где появляются и с какой охраной',
