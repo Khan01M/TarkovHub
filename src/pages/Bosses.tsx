@@ -147,14 +147,23 @@ function useBosses() {
   const bosses = useMemo(() => {
     if (!data) return [];
     const spawns: Record<string, any[]> = {};
-    for (const m of data.maps || []) for (const b of m.bosses || []) {
-      const key = b.normalizedName; if (!key) continue;
+    const add = (key: string, map: string, s: any) => {
       const list = (spawns[key] ||= []);
       // на одной карте босс может быть описан несколько раз — оставляем самый вероятный вариант
-      const prev = list.find((x) => x.map === m.name);
-      if (prev && prev.chance >= b.spawnChance) continue;
+      const prev = list.find((x) => x.map === map);
+      if (prev && prev.chance >= s.chance) return;
       if (prev) list.splice(list.indexOf(prev), 1);
-      list.push({ map: m.name, chance: b.spawnChance, locs: b.spawnLocations || [], escorts: b.escorts || [] });
+      list.push({ map, ...s });
+    };
+    // охрана, у которой есть своя страница босса (Птичий Глаз, Большая Труба), — с картами и шансом главаря
+    const own = new Set((data.bosses || []).map((x: any) => x.normalizedName));
+    for (const m of data.maps || []) for (const b of m.bosses || []) {
+      const key = b.normalizedName; if (!key) continue;
+      const escorts = b.escorts || [];
+      add(key, m.name, { chance: b.spawnChance, locs: b.spawnLocations || [], escorts });
+      for (const e of escorts) if (e.normalizedName && e.normalizedName !== key && own.has(e.normalizedName)) {
+        add(e.normalizedName, m.name, { chance: b.spawnChance, locs: b.spawnLocations || [], escorts: [{ name: b.name, count: 1 }, ...escorts.filter((x: any) => x !== e)] });
+      }
     }
     return (data.bosses || [])
       .map((b: any) => ({ ...b, spawns: (spawns[b.normalizedName] || []).sort((x, y) => y.chance - x.chance), note: noteFor(b.normalizedName) }))

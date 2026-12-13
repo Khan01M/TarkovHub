@@ -424,7 +424,7 @@ export const loadItems = () => load<{ items: Item[] }>('items', async () => {
 export type MapInfo = {
   id: string; name: string; normalizedName: string; nameId: string; description: string;
   raidDuration?: number; players?: string; wiki?: string;
-  bosses: { mob: string; name: string; normalizedName: string; spawnChance: number; spawnLocations: { name: string; chance: number }[]; escorts: { name: string; count: number }[] }[];
+  bosses: { mob: string; name: string; normalizedName: string; spawnChance: number; spawnLocations: { name: string; chance: number }[]; escorts: { name: string; count: number; normalizedName?: string }[] }[];
   extracts: { name: string; faction: string; position?: { x: number; y: number; z: number } }[];
   spawns: { position: { x: number; y: number; z: number }; sides: string[] }[];
 };
@@ -457,6 +457,9 @@ function summarizeGear(equipment: any[]): Gear {
   }));
 }
 
+// Охрана, которая сама по себе босс: своя страница в «Боссах», карты и шанс — как у главаря
+const BOSS_ESCORTS = new Set(['followerBigPipe', 'followerBirdEye']);
+
 // Служебные и обучающие карты не показываем
 const HIDDEN_MAPS = new Set(['ground-zero-tutorial']);
 
@@ -473,14 +476,16 @@ export const loadMaps = () => load<{ maps: MapInfo[]; bosses: Boss[] }>('maps', 
         mob: b.mob, name: mobName(b.mob), normalizedName: mobs[b.mob]?.normalizedName || b.mob,
         spawnChance: b.spawnChance || 0,
         spawnLocations: (b.spawnLocations || []).map((l: any) => ({ name: tr(ru, l.name), chance: l.chance || 0 })),
-        escorts: (b.escorts || []).map((e: any) => ({ name: mobName(e.mob), count: Math.max(0, ...(e.amount || []).map((a: any) => a.count || 0)) })),
+        escorts: (b.escorts || []).map((e: any) => ({ name: mobName(e.mob), count: Math.max(0, ...(e.amount || []).map((a: any) => a.count || 0)), normalizedName: mobs[e.mob]?.normalizedName })),
       })),
       extracts: (m.extracts || []).map((e: any) => ({ name: tr(ru, e.name), faction: e.faction, position: e.position })),
       spawns: (m.spawns || []).filter((s: any) => s.position && (s.categories || []).includes('player'))
         .map((s: any) => ({ position: s.position, sides: s.sides || [] })),
     }));
-  // Боссы — мобы, которые где-то появляются как основной босс (не охрана)
+  // Боссы — мобы, которые где-то появляются как основной босс (не охрана),
+  // плюс участники группы, которые в данных записаны охраной (Гонщики: Птичий Глаз и Большая Труба при Рыцаре)
   const used = new Set(maps.flatMap((m) => m.bosses.map((b) => b.mob)));
+  for (const m of Object.values<any>(data.maps || {})) for (const b of m.bosses || []) for (const e of b.escorts || []) if (BOSS_ESCORTS.has(e.mob)) used.add(e.mob);
   const byName = new Map<string, Boss>();
   for (const id of used) {
     const mob = mobs[id];
