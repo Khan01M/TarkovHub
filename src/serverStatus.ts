@@ -3,7 +3,7 @@
 // Issues и Unstable — из описания статусов BSG/tarkov.dev, вживую не видел; всё прочее — нейтрально.
 export type Tone = 'ok' | 'warn' | 'bad' | 'maint' | 'unknown';
 export type Service = { name: string; tone: Tone; label: string };
-export type ServerStatusData = { general: { tone: Tone; label: string; message: string }; services: Service[] };
+export type ServerStatusData = { general: { tone: Tone; label: string; message: string; since?: string }; services: Service[] };
 
 const URL = 'https://json.tarkov.dev/status';
 export const POLL_MS = 2.5 * 60 * 1000;
@@ -39,7 +39,14 @@ export function parseStatus(json: any): ServerStatusData | null {
   const services: Service[] = (Array.isArray(d.currentStatuses) ? d.currentStatuses : [])
     .filter((s: any) => s && typeof s.name === 'string' && s.name !== 'Global') // «Global» дублирует общий статус
     .map((s: any) => { const t = toneOf(s.statusCode, s.status); return { name: serviceName(s.name), tone: t, label: LABEL[t] }; });
-  return { general: { tone, label: LABEL[tone], message: typeof g.message === 'string' ? g.message : '' }, services };
+  // Начало текущего сбоя — самое свежее нерешённое сообщение BSG (без solveTime)
+  let since: string | undefined;
+  if (tone !== 'ok') for (const m of Array.isArray(d.messages) ? d.messages : []) {
+    if (!m || m.solveTime || typeof m.time !== 'string' || isNaN(Date.parse(m.time))) continue;
+    if (!since || Date.parse(m.time) > Date.parse(since)) since = m.time;
+  }
+  const msg = typeof g.message === 'string' ? g.message : '';
+  return { general: { tone, label: LABEL[tone], message: msg, ...(since ? { since } : {}) }, services };
 }
 
 export async function fetchServerStatus(): Promise<ServerStatusData | null> {
@@ -49,4 +56,14 @@ export async function fetchServerStatus(): Promise<ServerStatusData | null> {
   // не показываем: ошибка → компонент пишет «нет данных»
   if (r.headers.get('X-TH-Cache') === '1') throw new Error('Нет сети: статус серверов неизвестен');
   return parseStatus(await r.json());
+}
+
+/** «с 13 дек., 22:08 (19 ч)» — по местному времени */
+export function sinceText(iso: string, now = Date.now()): string {
+  const t = Date.parse(iso);
+  const d = new Date(t);
+  const when = d.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const h = Math.floor((now - t) / 3600000);
+  const dur = h >= 48 ? `${Math.floor(h / 24)} дн.` : h >= 1 ? `${h} ч` : `${Math.max(1, Math.floor((now - t) / 60000))} мин`;
+  return `с ${when} (${dur})`;
 }
