@@ -32,3 +32,12 @@
   .ss-state { flex: 0 1 auto; margin-left: auto; text-align: right; }
 }
 
+
+/* Баннер сбоя серверов — над всеми страницами */
+.ss-alert { display: flex; align-items: flex-start; gap: 10px; margin: 8px auto 0; max-width: var(--maxw, 1200px); padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--warn, #d9a441); background: color-mix(in srgb, var(--warn, #d9a441) 12%, var(--panel, #1b1d1a)); font-size: 14px; line-height: 1.45; }
+.ss-alert-bad { border-color: var(--bad, #d05a4a); background: color-mix(in srgb, var(--bad, #d05a4a) 12%, var(--panel, #1b1d1a)); }
+.ss-alert .ss-dot { margin-top: 6px; flex-shrink: 0; }
+.ss-alert-text { flex: 1; }
+.ss-alert-x { flex-shrink: 0; padding: 0 4px; font-size: 16px; }
+@media (max-width: 560px) { .ss-alert { margin: 6px 8px 0; font-size: 13px; } }

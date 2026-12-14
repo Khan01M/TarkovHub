@@ -54,3 +54,17 @@ describe('fetchServerStatus: копия из кэша service worker', () => {
     await expect(fetchServerStatus()).rejects.toThrow();
   });
 });
+
+describe('since', () => {
+  it('берёт свежее нерешённое сообщение при сбое', async () => {
+    const { parseStatus, sinceText } = await import('./serverStatus');
+    const r = parseStatus({ data: { generalStatus: { status: 1, statusCode: 'Updating', message: '' }, currentStatuses: [],
+      messages: [{ time: '2026-12-13T20:08:13+03:00' }, { time: '2026-12-09T10:37:16+03:00', solveTime: '2026-12-09T13:29:43+03:00' }, { time: '2026-12-14T09:00:00+03:00', solveTime: 'x' }] } })!;
+    expect(r.general.since).toBe('2026-12-13T20:08:13+03:00');
+    expect(sinceText(r.general.since!, Date.parse('2026-12-14T15:08:13+03:00'))).toMatch(/\(19 ч\)$/);
+  });
+  it('нет since, когда всё работает', async () => {
+    const { parseStatus } = await import('./serverStatus');
+    expect(parseStatus({ data: { generalStatus: { status: 0, statusCode: 'OK' }, currentStatuses: [], messages: [{ time: '2026-12-13T20:08:13+03:00' }] } })!.general.since).toBeUndefined();
+  });
+});

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ServerAlert } from './components/ServerStatus';
 import { getGameMode, setGameMode, GameMode } from './api';
 import Home from './pages/Home';
 import Market from './pages/Market';
@@ -101,6 +102,7 @@ export default function App() {
       <ToastHost />
       {/* Слежение за папкой Logs: новые события применяются, пока открыт сайт, на любой странице */}
       <LogWatchApplier siteMode={mode} />
+      <ServerAlert />
       <main className="content" key={current.id + mode + visit}>
         <ErrorBoundary key={current.id + mode + visit}>
           <Page />
