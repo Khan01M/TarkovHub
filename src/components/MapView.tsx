@@ -129,6 +129,25 @@ function FsClose({ onClose }: { onClose: () => void }) {
 /** Особая точка на карте (например, переход на Терминал): ромб с подписью и, если есть, контур зоны */
 export type MapMark = { x: number; z: number; label: string; outline?: [number, number][] };
 
+/**
+ * Откуда прокрутка: колесо мыши (крупные целые шаги), щипок на тачпаде (ctrlKey) или два пальца на тачпаде
+ * (мелкие частые события, часто с deltaX). Раньше любое событие масштабировало карту на 20% — тачпад шлёт десятки
+ * событий в секунду, и карта «бегала» под курсором.
+ */
+export function wheelKind(e: Pick<WheelEvent, 'ctrlKey' | 'deltaX' | 'deltaY' | 'deltaMode'>): 'mouse' | 'pinch' | 'pan' {
+  if (e.ctrlKey) return 'pinch';
+  if (e.deltaMode !== 0) return 'mouse'; // строки/страницы — это колесо
+  if (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 40) return 'pan';
+  return 'mouse';
+}
+
+/** Множитель масштаба (>1 — отдалить): плавный, по величине прокрутки, не больше ±20% за событие */
+export function wheelZoom(e: Pick<WheelEvent, 'deltaY' | 'deltaMode'>, kind: 'mouse' | 'pinch' | 'pan'): number {
+  const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+  const f = Math.exp(dy * (kind === 'pinch' ? 0.01 : 0.0018));
+  return Math.min(1.2, Math.max(1 / 1.2, f));
+}
+
 export default function MapView({ map, track, show, quests = [], selected, onSelect, focus, marks = [], below, onFsChange, loot = [], selLoot = null, onLoot }: {
   map: any; track: Pos[]; show: Record<string, boolean>; quests?: QuestPin[];
   selected?: string | null; onSelect?: (id: string | null) => void; focus?: { n: number; pts: [number, number][] } | null;
@@ -186,7 +205,19 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
   useEffect(() => {
     const el = svgRef.current;
     if (!el) return;
-    const onWheel = (e: WheelEvent) => { e.preventDefault(); const [wx, wy] = toWorld(e.clientX, e.clientY); zoomAt(e.deltaY > 0 ? 1.2 : 1 / 1.2, wx, wy); };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const kind = wheelKind(e);
+      if (kind === 'pan') {
+        // Тачпад: два пальца двигают карту, а не масштабируют её на каждом мелком событии
+        const r = el.getBoundingClientRect();
+        const s = Math.min(r.width / vb.w, r.height / vb.h);
+        setVb((v) => ({ ...v, x: v.x + e.deltaX / s, y: v.y + e.deltaY / s }));
+        return;
+      }
+      const [wx, wy] = toWorld(e.clientX, e.clientY);
+      zoomAt(wheelZoom(e, kind), wx, wy);
+    };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   });
