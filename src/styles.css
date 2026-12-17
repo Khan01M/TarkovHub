@@ -887,3 +887,8 @@ a.section-card:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .st-steps input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--ok); flex-shrink: 0; }
 .st-steps li.done > label > span { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent); }
 .st-n { color: var(--muted); }
+
+/* Трансляция позиции ПК → телефон */
+.live-card summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.live-code { font: 600 28px/1.2 ui-monospace, monospace; letter-spacing: .2em; margin: 6px 0 10px; color: var(--accent); }
+.live-input { text-transform: uppercase; letter-spacing: .15em; max-width: 220px; }
