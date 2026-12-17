@@ -6,6 +6,7 @@ import { loadQuestData, useOpenTaskIds, QuestTask } from '../questdata';
 import { Img } from '../ui';
 import { rub } from '../api';
 import { desktop, parseScreenshotName, Pos } from '../position';
+import { connectLive, msgToPos, newCode, normCode, CODE_RE, type LiveConn, type LiveMsg } from '../livePos';
 import MapView, { hasMapImage, type MapMark } from '../components/MapView';
 import { loadLoot, LootPoint } from '../loot';
 import { loadTerminalTransits } from '../terminal';
@@ -184,6 +185,42 @@ export default function Maps() {
     setTrack((t) => [...t.slice(-19), p]); setManual(''); setHint('Позиция отмечена на карте.');
   };
 
+  // Трансляция «ПК → телефон»: ПК шлёт позицию, телефон/сайт с тем же кодом показывает её
+  const [liveCode, setLiveCode] = useState(() => {
+    const fromUrl = normCode((location.hash.match(/\/live\/([A-Za-z0-9]+)/) || [])[1] || '');
+    if (CODE_RE.test(fromUrl)) return fromUrl;
+    try {
+      const c = localStorage.getItem('liveCode') || (desktop ? newCode() : '');
+      if (c) localStorage.setItem('liveCode', c);
+      return c;
+    } catch { return desktop ? newCode() : ''; }
+  });
+  const [liveOn, setLiveOn] = useState(() => !desktop && /\/live\//.test(location.hash));
+  const [liveState, setLiveState] = useState<'on' | 'off' | 'error'>('off');
+  const [liveLast, setLiveLast] = useState<number | null>(null);
+  const liveConn = useRef<LiveConn | null>(null);
+  const onLiveMsg = useRef<(m: LiveMsg) => void>(() => {});
+  onLiveMsg.current = (m: LiveMsg) => {
+    setLiveLast(m.t);
+    const p = msgToPos(m);
+    if (m.map !== map?.normalizedName && maps.some((x: any) => x.normalizedName === m.map)) { pick(m.map); setHint('Карта переключилась по трансляции с ПК'); }
+    if (p) setTrack((t) => [...t.slice(-19), p]);
+  };
+  useEffect(() => {
+    if (!liveOn || !CODE_RE.test(liveCode)) return;
+    try { localStorage.setItem('liveCode', liveCode); } catch { /* ignore */ }
+    let alive = true;
+    connectLive(liveCode, (m) => onLiveMsg.current(m), (st) => alive && setLiveState(st))
+      .then((c) => { if (alive) liveConn.current = c; else c?.close(); });
+    return () => { alive = false; liveConn.current?.close(); liveConn.current = null; setLiveState('off'); };
+  }, [liveOn, liveCode]);
+  // ПК: отправляем каждую новую точку и смену карты
+  const lastPt = track[track.length - 1];
+  useEffect(() => {
+    if (!desktop || !liveOn || liveState !== 'on' || !map) return;
+    liveConn.current?.send({ map: map.normalizedName, ...(lastPt ? { x: lastPt.x, y: lastPt.y, z: lastPt.z, yaw: lastPt.yaw } : {}), t: Date.now() });
+  }, [liveOn, liveState, map?.normalizedName, lastPt]);
+
   return (
     <section className="ref-page rr-maps">
       <PageHeader route="maps" title="Карты локаций" sub="Выходы, точки квестов и боссы. Цвет выхода показывает, кому он доступен." />
@@ -333,6 +370,7 @@ export default function Maps() {
                 )}
                 {desktop && <DesktopSettings />}
               </WhereAmI>
+              <LiveCard code={liveCode} setCode={setLiveCode} on={liveOn} setOn={setLiveOn} state={liveState} last={liveLast} />
             </div>
           </div>
         </>
@@ -534,5 +572,45 @@ function Need({ id, data, note }: { id: string; data: any; note: string }) {
       <Img src={it?.icon} alt="" size={32} />
       <div className="small"><div>{it?.shortName || it?.name || id}</div><div className="muted">{note}{it?.price ? ` · ${rub(it.price)}` : ''}</div></div>
     </div>
+  );
+}
+
+/** Карточка трансляции: на ПК — «показывать на телефоне», на сайте/телефоне — «смотреть с ПК» */
+function LiveCard({ code, setCode, on, setOn, state, last }: {
+  code: string; setCode: (c: string) => void; on: boolean; setOn: (v: boolean) => void; state: 'on' | 'off' | 'error'; last: number | null;
+}) {
+  const [draft, setDraft] = useState(code);
+  const link = `${location.origin}${location.pathname}#/maps/live/${code}`;
+  const status = !on ? null
+    : state === 'on' ? <span className="badge ok">подключено</span>
+    : state === 'error' ? <span className="badge warn">нет связи</span>
+    : <span className="badge">подключение…</span>;
+  if (desktop) return (
+    <div className="card live-card">
+      <h3>Карта на телефоне {status}</h3>
+      <p className="small">Откройте на телефоне сайт → «Карты» → «Смотреть с ПК» и введите код. Точка и карта будут меняться вместе с вашими скриншотами в игре.</p>
+      <div className="live-code" aria-label="Код связи">{code}</div>
+      <div className="toolbar">
+        <button className={on ? 'btn' : 'btn primary'} onClick={() => setOn(!on)}>{on ? 'Остановить' : 'Начать трансляцию'}</button>
+        <button className="btn ghost small" onClick={() => navigator.clipboard?.writeText(link)}>Скопировать ссылку</button>
+        <button className="btn ghost small" onClick={() => { setOn(false); setCode(newCode()); }}>Новый код</button>
+      </div>
+      <p className="muted small">Код можно дать тиммейту — он тоже увидит, где вы. Смените код, чтобы закрыть доступ.</p>
+    </div>
+  );
+  const ok = CODE_RE.test(normCode(draft));
+  return (
+    <details className="card live-card" open={on}>
+      <summary><b>Смотреть с ПК</b> <span className="muted small">позиция в реальном времени</span> {status}</summary>
+      <p className="small">Запустите Tarkov Hub для ПК, откройте «Карты» и нажмите «Начать трансляцию». Введите здесь код с экрана ПК.</p>
+      <div className="toolbar">
+        <input className="search live-input" value={draft} maxLength={8} placeholder="Код, например K7MQ2X" aria-label="Код связи"
+          onChange={(e) => setDraft(normCode(e.target.value))} onKeyDown={(e) => e.key === 'Enter' && ok && (setCode(normCode(draft)), setOn(true))} />
+        {on
+          ? <button className="btn" onClick={() => setOn(false)}>Отключиться</button>
+          : <button className="btn primary" disabled={!ok} onClick={() => { setCode(normCode(draft)); setOn(true); }}>Подключиться</button>}
+      </div>
+      {on && <p className="muted small">{last ? `Последняя точка: ${new Date(last).toLocaleTimeString('ru-RU')}` : 'Ждём скриншот из игры — нажмите PrtSc в рейде.'}</p>}
+    </details>
   );
 }
