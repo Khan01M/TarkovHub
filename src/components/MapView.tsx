@@ -6,6 +6,8 @@ import type { Pos } from '../position';
 import { PinMark, QuestPin } from './Pin';
 import type { LootPoint } from '../loot';
 import { lootTier } from '../loot';
+import type { Poi } from '../mapLayers';
+import { POI_META } from '../mapLayers';
 import { useModalHistory } from '../modalHistory';
 
 type MapImage = {
@@ -148,7 +150,7 @@ export function wheelZoom(e: Pick<WheelEvent, 'deltaY' | 'deltaMode'>, kind: 'mo
   return Math.min(1.2, Math.max(1 / 1.2, f));
 }
 
-export default function MapView({ map, track, show, quests = [], selected, onSelect, focus, marks = [], below, onFsChange, loot = [], selLoot = null, onLoot }: {
+export default function MapView({ map, track, show, quests = [], selected, onSelect, focus, marks = [], below, onFsChange, loot = [], selLoot = null, onLoot, pois = [], selPoi = null, onPoi, myMarks = [], onMapClick }: {
   map: any; track: Pos[]; show: Record<string, boolean>; quests?: QuestPin[];
   selected?: string | null; onSelect?: (id: string | null) => void; focus?: { n: number; pts: [number, number][] } | null;
   marks?: MapMark[];
@@ -158,6 +160,10 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
   onFsChange?: (fs: boolean) => void;
   /** Точки возможного дорогого лута; selLoot — индекс выбранной */
   loot?: LootPoint[]; selLoot?: number | null; onLoot?: (i: number | null) => void;
+  /** Слои справки (боссы, схроны, ключи…); selPoi — индекс выбранной точки */
+  pois?: Poi[]; selPoi?: number | null; onPoi?: (i: number | null) => void;
+  /** Свои метки игрока; onMapClick — клик по пустому месту карты в игровых координатах (режим «поставить метку») */
+  myMarks?: { x: number; z: number; n: number }[]; onMapClick?: (x: number, z: number) => void;
 }) {
   const cfg = IMAGES[ALIAS[map.normalizedName] || map.normalizedName];
   const [floor, setFloor] = useState('');
@@ -169,6 +175,11 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
     const a = ((cfg?.rotation || 0) * Math.PI) / 180;
     const cos = Math.round(Math.cos(a)), sin = Math.round(Math.sin(a));
     return (x: number, z: number): [number, number] => [x * cos - z * sin, -(x * sin + z * cos)];
+  }, [cfg]);
+  const unproject = useMemo(() => {
+    const a = ((cfg?.rotation || 0) * Math.PI) / 180;
+    const c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
+    return (sx: number, sy: number): [number, number] => { const b = -sy; return [sx * c + b * sn, -sx * sn + b * c]; };
   }, [cfg]);
   const rect = useMemo(() => {
     if (!cfg) return { x: 0, y: 0, w: 1, h: 1 };
@@ -281,7 +292,12 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
     <div className={fs ? 'map-wrap map-fs' : 'map-wrap'} role={fs ? 'dialog' : undefined} aria-modal={fs || undefined} aria-label={fs ? `Карта ${map.name}` : undefined}>
       <svg ref={svgRef} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} className="map-svg map-real" role="img" aria-label={`Карта ${map.name}`}
         onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onUp} onPointerMove={onMove}
-        onClick={() => { if (!dragged.current && selected) onSelect?.(null); }}>
+        onClick={(e) => {
+          if (dragged.current) return;
+          if (onMapClick) { const [sx, sy] = toWorld(e.clientX, e.clientY); const [x, z] = unproject(sx, sy); onMapClick(x, z); return; }
+          if (selected) onSelect?.(null);
+          if (selPoi != null) onPoi?.(null);
+        }}>
         <rect x={rect.x - rect.w} y={rect.y - rect.h} width={rect.w * 3} height={rect.h * 3} className="map-sea" />
         {url && <image href={url} x={rect.x} y={rect.y} width={rect.w} height={rect.h} preserveAspectRatio="none" />}
         {loot.map((p, i) => {
@@ -292,6 +308,27 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
           return p.kind === 'container'
             ? <rect key={'l' + i} x={x - r} y={y - r} width={r * 2} height={r * 2} rx={1.5 * u} className={'loot-box' + (on ? ' on' : '')} strokeWidth={1.5 * u} onClick={pick}><title>{p.label}</title></rect>
             : <circle key={'l' + i} cx={x} cy={y} r={r} className={'loot-pt ' + lootTier(p.value) + (on ? ' on' : '')} strokeWidth={1.5 * u} onClick={pick}><title>{p.items[0]?.name}</title></circle>;
+        })}
+        {pois.map((p, i) => p.outline && (
+          <polygon key={'po' + i} className={'poi-zone poi-' + p.kind} strokeWidth={1.5 * u}
+            points={p.outline.map(([ox, oz]) => project(ox, oz).join(',')).join(' ')} />
+        ))}
+        {pois.map((p, i) => {
+          const [x, y] = project(p.x, p.z);
+          const on = selPoi === i;
+          const pick = (e: { stopPropagation(): void }) => { e.stopPropagation(); if (!dragged.current) onPoi?.(on ? null : i); };
+          if (p.kind === 'container') {
+            const r = (on ? 5 : 3) * u;
+            return <rect key={'p' + i} x={x - r} y={y - r} width={r * 2} height={r * 2} className={'poi-dot poi-container' + (on ? ' on' : '')} strokeWidth={1 * u} onClick={pick}><title>{p.label}</title></rect>;
+          }
+          const r = (on ? 9 : 7) * u;
+          return (
+            <g key={'p' + i} className={'poi poi-' + p.kind + (on ? ' on' : '')} onClick={pick}>
+              <title>{p.label}</title>
+              <circle cx={x} cy={y} r={r} strokeWidth={1.5 * u} />
+              <text x={x} y={y + 3.6 * u} style={{ fontSize: 10 * u }}>{POI_META[p.kind].glyph}</text>
+            </g>
+          );
         })}
         {spawns.map((s: any, i: number) => { const [x, y] = project(s.position.x, s.position.z); return <circle key={'s' + i} cx={x} cy={y} r={3 * u} fill="#bbb" opacity={0.75} />; })}
         {extracts.map((e: any, i: number) => {
@@ -318,6 +355,15 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
         {[...quests].sort((a, b) => (a.taskId === selected ? 1 : 0) - (b.taskId === selected ? 1 : 0)).map((q, i) => {
           const [x, y] = project(q.x, q.z);
           return <PinMark key={'q' + i} q={q} x={x} y={y} u={u} selected={selected} onSelect={(id) => { if (!dragged.current) onSelect?.(id); }} />;
+        })}
+        {myMarks.map((m) => {
+          const [x, y] = project(m.x, m.z); const r = 8 * u;
+          return (
+            <g key={'my' + m.n} className="my-mark">
+              <path d={`M${x} ${y}l${-r * 0.7} ${-r * 1.3}a${r * 0.8} ${r * 0.8} 0 1 1 ${r * 1.4} 0z`} strokeWidth={1.5 * u} />
+              <text x={x} y={y - r * 1.15} style={{ fontSize: 9 * u }}>{m.n}</text>
+            </g>
+          );
         })}
         {track.length > 1 && <polyline fill="none" stroke="#d9573b" strokeOpacity={0.6} strokeDasharray={`${4 * u} ${4 * u}`} strokeWidth={2 * u}
           points={track.map((p) => project(p.x, p.z).join(',')).join(' ')} />}

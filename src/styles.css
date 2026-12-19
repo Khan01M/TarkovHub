@@ -892,3 +892,33 @@ a.section-card:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .live-card summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .live-code { font: 600 28px/1.2 ui-monospace, monospace; letter-spacing: .2em; margin: 6px 0 10px; color: var(--accent); }
 .live-input { text-transform: uppercase; letter-spacing: .15em; max-width: 220px; }
+
+/* Слои справки на карте: боссы, схроны, ключи, мины… */
+.poi { cursor: pointer; }
+.poi circle { stroke: #0f1110; }
+.poi text { text-anchor: middle; fill: #0f1110; font-weight: 700; pointer-events: none; }
+.poi.on circle { stroke: #fff; }
+.poi-boss circle { fill: #e0533d; } .poi-boss text { fill: #fff; }
+.poi-sniper circle { fill: #b9534a; } .poi-sniper text { fill: #fff; }
+.poi-stash circle { fill: #d6b35a; }
+.poi-lock circle { fill: #e8c547; }
+.poi-hazard circle { fill: #f08a3c; }
+.poi-switch circle { fill: #7fd0c8; }
+.poi-transit circle { fill: #4fa3d9; } .poi-transit text { fill: #fff; }
+.poi-stationary circle { fill: #a7b0a7; }
+.poi-dot { cursor: pointer; fill: #9b8366; stroke: #0f1110; }
+.poi-dot.on { stroke: #fff; }
+.poi-zone { pointer-events: none; fill-opacity: .16; stroke-dasharray: 4 3; }
+.poi-zone.poi-hazard { fill: #f0503c; stroke: #f0503c; }
+.poi-zone.poi-transit { fill: #4fa3d9; stroke: #4fa3d9; }
+.poi-chip { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; line-height: 1; margin-right: 6px; color: #0f1110; background: #aaa; vertical-align: -3px; }
+.poi-chip.poi-boss, .poi-chip.poi-sniper, .poi-chip.poi-transit { color: #fff; }
+.poi-chip.poi-boss { background: #e0533d; } .poi-chip.poi-sniper { background: #b9534a; } .poi-chip.poi-stash { background: #d6b35a; }
+.poi-chip.poi-container { background: #9b8366; border-radius: 3px; } .poi-chip.poi-lock { background: #e8c547; } .poi-chip.poi-hazard { background: #f08a3c; }
+.poi-chip.poi-switch { background: #7fd0c8; } .poi-chip.poi-transit { background: #4fa3d9; } .poi-chip.poi-stationary { background: #a7b0a7; }
+.poi-chip.my { background: #c86bff; color: #fff; }
+.chip.r3-layer.ghost { opacity: .8; }
+.poi-sel-row { display: flex; gap: 10px; align-items: center; }
+.poi-sel-row .poi-chip { width: 28px; height: 28px; font-size: 15px; margin: 0; }
+.my-mark path { fill: #c86bff; stroke: #0f1110; }
+.my-mark text { text-anchor: middle; fill: #fff; font-weight: 700; pointer-events: none; }
