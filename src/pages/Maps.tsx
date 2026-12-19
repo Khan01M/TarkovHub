@@ -6,6 +6,7 @@ import { loadQuestData, useOpenTaskIds, QuestTask } from '../questdata';
 import { Img } from '../ui';
 import { rub } from '../api';
 import { desktop, parseScreenshotName, Pos } from '../position';
+import { loadPois, POI_META, POI_KINDS, type Poi, type PoiKind } from '../mapLayers';
 import { connectLive, msgToPos, newCode, normCode, CODE_RE, type LiveConn, type LiveMsg } from '../livePos';
 import MapView, { hasMapImage, type MapMark } from '../components/MapView';
 import { loadLoot, LootPoint } from '../loot';
@@ -166,6 +167,53 @@ export default function Maps() {
     </div>
   ) : null;
 
+  // Слои справки: боссы, схроны, ключи, мины… Включённые слои помним между визитами
+  const [poiOn, setPoiOn] = useState<Record<PoiKind, boolean>>(() => {
+    try { const v = JSON.parse(localStorage.getItem('mapPoi') || 'null'); if (v && typeof v === 'object') return v; } catch { /* ignore */ }
+    return { boss: true } as Record<PoiKind, boolean>;
+  });
+  const togglePoi = (k: PoiKind | 'all' | 'none') => setPoiOn((o) => {
+    const n = k === 'all' ? Object.fromEntries(POI_KINDS.map((x) => [x, true])) as Record<PoiKind, boolean>
+      : k === 'none' ? {} as Record<PoiKind, boolean> : { ...o, [k]: !o[k] };
+    try { localStorage.setItem('mapPoi', JSON.stringify(n)); } catch { /* ignore */ }
+    return n;
+  });
+  const [poiAll, setPoiAll] = useState<Record<string, Poi[]> | null>(null);
+  const [poiErr, setPoiErr] = useState('');
+  const [selPoi, setSelPoi] = useState<number | null>(null);
+  const anyPoi = POI_KINDS.some((k) => poiOn[k]);
+  useEffect(() => {
+    if (poiAll) return;
+    let alive = true;
+    loadPois().then((d) => { if (alive) setPoiAll(d); }).catch((e) => { if (alive) setPoiErr(String(e?.message || e)); });
+    return () => { alive = false; };
+  }, [poiAll]);
+  useEffect(() => setSelPoi(null), [map?.id, poiOn]);
+  const mapPois = (poiAll && map && poiAll[map.normalizedName]) || [];
+  const poiCount = useMemo(() => { const c: Partial<Record<PoiKind, number>> = {}; for (const p of mapPois) c[p.kind] = (c[p.kind] || 0) + 1; return c; }, [mapPois]);
+  const pois = useMemo(() => mapPois.filter((p) => poiOn[p.kind]), [mapPois, poiOn]);
+  const sp = selPoi != null ? pois[selPoi] : undefined;
+  const poiBox = sp ? (
+    <div className="map-sel poi-sel">
+      <div className="poi-sel-row">
+        {sp.icon ? <img src={sp.icon} alt="" width={32} height={32} loading="lazy" /> : <span className={'poi-chip poi-' + sp.kind}>{POI_META[sp.kind].glyph}</span>}
+        <div><b>{sp.label}</b><div className="muted small">{POI_META[sp.kind].label}{sp.sub ? ' · ' + sp.sub : ''}</div></div>
+      </div>
+      <button className="linkbtn small" onClick={() => setSelPoi(null)}>Закрыть</button>
+    </div>
+  ) : null;
+  // Свои метки на карте (как флажки на бумажной карте): по одной карте, хранятся на устройстве
+  const [myAll, setMyAll] = useState<Record<string, { x: number; z: number; n: number }[]>>(() => { try { return JSON.parse(localStorage.getItem('mapMyMarks') || '{}'); } catch { return {}; } });
+  const [marking, setMarking] = useState(false);
+  const myMarks = (map && myAll[map.normalizedName]) || [];
+  const saveMy = (v: typeof myAll) => { setMyAll(v); try { localStorage.setItem('mapMyMarks', JSON.stringify(v)); } catch { /* ignore */ } };
+  const addMy = (x: number, z: number) => {
+    if (!map) return;
+    const cur = myAll[map.normalizedName] || [];
+    saveMy({ ...myAll, [map.normalizedName]: [...cur, { x, z, n: (cur[cur.length - 1]?.n || 0) + 1 }].slice(-30) });
+  };
+  useEffect(() => setMarking(false), [map?.id]);
+
   const pick = (n: string) => { setSel(n); try { localStorage.setItem('map', n); } catch { /* ignore */ } setTrack([]); };
 
   // Интеграция с игрой (только в версии для ПК)
@@ -262,6 +310,25 @@ export default function Maps() {
                     <i className="loot-key" />Дорогой лут{show.loot && lootAll ? <b>{loot.length}</b> : null}
                   </button>
                 )}
+                {POI_KINDS.filter((k) => poiCount[k]).map((k) => (
+                  <button key={k} type="button" className={poiOn[k] ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={!!poiOn[k]}
+                    title={POI_META[k].hint} onClick={() => togglePoi(k)}>
+                    <span className={'poi-chip poi-' + k} aria-hidden="true">{POI_META[k].glyph}</span>{POI_META[k].label} <b>{poiCount[k]}</b>
+                  </button>
+                ))}
+                {!poiAll && !poiErr && <span className="muted small"><span className="spinner" /> Слои…</span>}
+                {poiErr && <span className="bad small">Слои не загрузились</span>}
+                {poiAll && <>
+                  <button type="button" className="chip r3-layer ghost" onClick={() => togglePoi('all')} title="Показать все слои справки">Все</button>
+                  {anyPoi && <button type="button" className="chip r3-layer ghost" onClick={() => togglePoi('none')} title="Скрыть слои справки">Скрыть</button>}
+                </>}
+                {hasMapImage(map.normalizedName) && (
+                  <button type="button" className={marking ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={marking}
+                    title="Нажимайте на карту, чтобы ставить свои метки (видны только вам)" onClick={() => setMarking(!marking)}>
+                    <span className="poi-chip my" aria-hidden="true">●</span>{marking ? 'Ставлю метки…' : 'Мои метки'}{myMarks.length ? <b>{myMarks.length}</b> : null}
+                  </button>
+                )}
+                {myMarks.length > 0 && <button type="button" className="chip r3-layer ghost" onClick={() => map && saveMy({ ...myAll, [map.normalizedName]: [] })}>Очистить метки</button>}
                 {(desktop || track.length > 0) && <span className="r3-layer-static small" title="Последняя отмеченная позиция"><i className="me" /> Вы</span>}
                 {marks.length > 0 && <a className="r3-layer-static small link" href="#/terminal" title="Зона, откуда можно перейти на карту «Терминал»"><i className="tm-mark" /> Терминал</a>}
               </div>
@@ -280,8 +347,9 @@ export default function Maps() {
                 </div>
               )}
               {hasMapImage(map.normalizedName)
-                ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} below={<>{selBox}{lootBox}</>} onFsChange={setMapFs}
-                    loot={loot} selLoot={selLoot} onLoot={setSelLoot} />
+                ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} below={<>{selBox}{lootBox}{poiBox}</>} onFsChange={setMapFs}
+                    loot={loot} selLoot={selLoot} onLoot={setSelLoot}
+                    pois={pois} selPoi={selPoi} onPoi={setSelPoi} myMarks={myMarks} onMapClick={marking ? addMy : undefined} />
                 : <>
                     <MapCanvas map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} />
                     {selBox}
