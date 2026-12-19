@@ -8,6 +8,21 @@
 .chip.r3-layer b { margin-left: 0; }
 .r3-layer-static { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); padding: 0 4px; }
 
+/* ---------- Карты: сцена (картинка + плашки выбранного поверх низа) ---------- */
+.map-stage { position: relative; }
+/* ПК и планшет: плашка выбранного квеста/лута/точки — поверх низа карты, карта не меняет размер при выборе */
+@media (min-width: 641px) {
+  .map-wrap:not(.map-fs) .map-over { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+    /* плашек может быть три сразу (квест, лут, точка) — вместе не выше 60 % карты, дальше прокрутка */
+    max-height: 60%; overflow: auto; }
+  .map-wrap:not(.map-fs) .map-over > * { pointer-events: auto; margin: 0; flex: none;
+    background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+}
+/* Выбран квест — остальные слои приглушены, булавки квеста читаются сразу */
+.map-real.has-sel :is(.poi, .poi-dot, .poi-zone, .loot-pt, .loot-box, .my-mark):not(.on) { opacity: .3; }
+.map-real.has-sel .pin.dim { opacity: .25; }
+
 /* ---------- Карты: кнопки карты ---------- */
 /* ПК: обёртка прозрачна, этажи и ＋/－ лежат поверх карты, как раньше (абсолютно внутри .map-wrap) */
 .map-bar { display: contents; }
@@ -35,6 +50,7 @@
 .map-wrap.map-fs { position: fixed; inset: 0; z-index: 900; background: var(--bg); display: flex; flex-direction: column; overflow: hidden;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) calc(8px + env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px); }
 /* overflow: visible — карта рисуется и за пределами своего viewBox, высокий экран не пустует */
+.map-fs .map-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .map-fs .map-svg.map-real { flex: 1 1 auto; min-height: 0; height: auto; max-height: none; aspect-ratio: auto; border-radius: 0;
   touch-action: none; overflow: visible; }
 .map-fs .map-bar { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0;
@@ -48,16 +64,21 @@
 /* Плашка выбранного квеста — между картой и кнопками */
 .map-fs .map-sel { flex: none; order: 1; margin: 8px 10px; position: relative; z-index: 1; }
 .map-fs .map-bar { order: 2; }
-.map-fs .map-loading { top: calc(12px + env(safe-area-inset-top, 0px)); }
+/* .map-loading теперь внутри .map-stage, а он уже ниже выреза (padding у .map-wrap) — safe-area второй раз не добавляем */
+.map-fs .map-loading { top: 12px; }
 
 /* ПК (две колонки): SVG-карта липкая в своей колонке и целиком влезает в окно (1366×768) */
 @media (min-width: 861px) {
   .map-main.r3-map-sticky { position: sticky; top: calc(var(--topbar-h) + 12px); display: flex; flex-direction: column;
     max-height: calc(100vh - var(--topbar-h) - 24px); overflow-y: auto; }
+  /* Рамка-уголки .card::before стоит на inset: -1px и в прокручиваемой карточке давала лишний пиксель:
+     полоса прокрутки висела всегда и отъедала ширину карты */
+  .map-main.r3-map-sticky::before { inset: 0; }
   .r3-map-sticky > * { flex: none; }
   .r3-map-sticky > .map-wrap:not(.map-fs) { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .r3-map-sticky .map-wrap:not(.map-fs) > * { flex: none; }
-  .r3-map-sticky .map-wrap:not(.map-fs) > .map-svg.map-real { flex: 0 1 auto; min-height: 200px; max-height: calc(100vh - var(--topbar-h) - 24px); }
+  .r3-map-sticky .map-wrap:not(.map-fs) > .map-stage { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .r3-map-sticky .map-stage > .map-svg.map-real { flex: 0 1 auto; min-height: 200px; max-height: calc(100vh - var(--topbar-h) - 24px); }
   /* sticky создаёт свой слой — полноэкранная карта (планшет) внутри него оказалась бы под верхней панелью */
   /* класс r3-map-fs ставит Maps.tsx; :has — запасной путь. Отдельными правилами: без поддержки :has
      браузер отбросил бы весь список селекторов */

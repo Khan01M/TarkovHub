@@ -233,8 +233,10 @@
   .rr-maps .rr-map-name::after { animation: rr-grow 600ms var(--ease-out, ease-out) 120ms both; }
   .rr-maps .rr-boss-row .rr-meter i { animation: rr-grow 700ms var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 60ms + 150ms); }
   .rr-maps .rr-extracts .chip.r3-ex { animation: rr-in var(--dur-3, 420ms) var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 25ms); }
-  /* Выбранная булавка квеста покачивается — её видно среди остальных */
-  .rr-maps .pin.on { transform-box: fill-box; transform-origin: 50% 100%; animation: rr-bob 1.6s var(--ease-in-out, ease-in-out) infinite; }
+  /* Выбранная булавка квеста один раз «щёлкает» масштабом. Раньше она покачивалась бесконечно через translateY(-3px),
+     но внутри SVG пиксели CSS — это единицы карты: на Заводе булавки прыгали на 30–100 экранных пикселей
+     и перерисовывали всю карту каждый кадр («двоится в глазах»). Масштаб от единиц не зависит */
+  .rr-maps .pin.on { transform-box: fill-box; transform-origin: 50% 100%; animation: rr-pop var(--dur-2, 220ms) var(--ease-out, ease-out); }
 
   /* Убежище: шкала заполняется, выбранный уровень «щёлкает» (лесенка модулей — у основы, .hd-grid) */
   .rr-hideout .rr-gauge i { animation: rr-grow 900ms var(--ease-out, ease-out) both; }
