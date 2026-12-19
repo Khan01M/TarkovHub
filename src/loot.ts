@@ -8,6 +8,8 @@ export type LootItem = { id: string; name: string; icon?: string; price: number 
 export type LootPoint = {
   kind: 'loose' | 'container';
   x: number; z: number;
+  /** Высота: по ней этаж */
+  y?: number;
   /** Самая дорогая вещь, которая может здесь появиться (₽) */
   value: number;
   /** Для россыпи — до 4 самых дорогих возможных вещей; для контейнера — пусто */
@@ -57,12 +59,12 @@ async function build(): Promise<Record<string, LootPoint[]>> {
       }
       if (!cand.length) continue;
       cand.sort((a, b) => b.price - a.price);
-      pts.push({ kind: 'loose', x: l.position.x, z: l.position.z, value: cand[0].price, items: cand.slice(0, 4), variants: cand.length });
+      pts.push({ kind: 'loose', x: l.position.x, z: l.position.z, y: l.position.y, value: cand[0].price, items: cand.slice(0, 4), variants: cand.length });
     }
     for (const c of m.lootContainers || []) {
       const name = contName[c.lootContainer];
       if (!c.position || !name || !VALUABLE_CONTAINERS.includes(name)) continue;
-      pts.push({ kind: 'container', x: c.position.x, z: c.position.z, value: 0, items: [], variants: 0, label: name });
+      pts.push({ kind: 'container', x: c.position.x, z: c.position.z, y: c.position.y, value: 0, items: [], variants: 0, label: name });
     }
     out[m.normalizedName] = pts;
   }

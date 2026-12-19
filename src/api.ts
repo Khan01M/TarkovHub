@@ -121,9 +121,9 @@ const MOB_RU: Record<string, string> = {
 // Где лежат: IndexedDB (база th-data), без неё — localStorage (см. dataCache.ts). Порядок «сначала кэш»:
 // сохранённая копия любой давности отдаётся сразу, а если ей больше TTL_MS — в фоне идёт обновление,
 // и useData (ui.tsx) перерисовывает страницу по onDataChange. Без копии — ждём сеть, как раньше.
-const CACHE_PREFIX = 'data:v8:';
+const CACHE_PREFIX = 'data:v9:';
 
-// Старые версии кэша (data:v2 … data:v7) никто не удаляет, а localStorage почти забит —
+// Старые версии кэша (data:v2 … data:v8) никто не удаляет, а localStorage почти забит —
 // чистим один раз при загрузке модуля. Трогаем только ключи data:*, пользовательские не трогаем.
 try {
   const old: string[] = [];

@@ -5,7 +5,7 @@ import { load, datasetRaw, getGameMode, loadTasks } from './api';
 import { useData } from './ui';
 import { openTaskIds } from './questAvail';
 
-export type Point = { x: number; z: number };
+export type Point = { x: number; z: number; y?: number }; // y — высота (по ней этаж)
 export type ItemRef = { id: string; name: string; shortName: string; icon?: string; price?: number; sellers: string[] };
 export type Objective = {
   id: string; type: string; description: string; optional: boolean; count?: number;
@@ -77,11 +77,11 @@ export const loadQuestData = () => load<QuestData>('questdata', async () => {
   for (const t of Object.values<any>(tasksD.data.tasks || {})) {
     const objectives: Objective[] = (t.objectives || []).map((o: any) => {
       const points: { map: string; pos: Point }[] = [];
-      for (const z of o.zones || []) if (z.position && z.map) points.push({ map: z.map, pos: { x: z.position.x, z: z.position.z } });
-      for (const l of o.possibleLocations || []) for (const p of l.positions || []) points.push({ map: l.map, pos: { x: p.x, z: p.z } });
-      // повторяющиеся точки убираем
+      for (const z of o.zones || []) if (z.position && z.map) points.push({ map: z.map, pos: { x: z.position.x, z: z.position.z, y: z.position.y } });
+      for (const l of o.possibleLocations || []) for (const p of l.positions || []) points.push({ map: l.map, pos: { x: p.x, z: p.z, y: p.y } });
+      // повторяющиеся точки убираем (с высотой: точки этаж над этажом — разные)
       const seen = new Set<string>();
-      const uniq = points.filter((p) => { const k = `${p.map}:${Math.round(p.pos.x)}:${Math.round(p.pos.z)}`; if (seen.has(k)) return false; seen.add(k); return true; });
+      const uniq = points.filter((p) => { const k = `${p.map}:${Math.round(p.pos.x)}:${Math.round(p.pos.z)}:${Math.round(p.pos.y ?? 0)}`; if (seen.has(k)) return false; seen.add(k); return true; });
       const keys = (o.requiredKeys || []).map((alts: string[]) => alts.map(ref));
       const plant = o.type === 'plantItem' ? (o.items || []).map(ref) : o.type === 'plantQuestItem' && o.questItem ? [ref(o.questItem)] : [];
       return {

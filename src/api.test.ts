@@ -26,7 +26,7 @@ function mockFetch() {
 }
 
 const saved = (name: string) => {
-  const s = localStorage.getItem(`data:v8:${name}:regular`);
+  const s = localStorage.getItem(`data:v9:${name}:regular`);
   return s ? JSON.parse(s).data : null;
 };
 
@@ -82,7 +82,7 @@ describe('cachePlan — отдать копию или ждать сеть', () 
   });
 });
 
-const K = (name: string) => `data:v8:${name}:regular`;
+const K = (name: string) => `data:v9:${name}:regular`;
 const nextChange = () => new Promise<void>((ok) => { const off = onDataChange(() => { off(); ok(); }); });
 const nextStatus = () => new Promise<void>((ok) => { const off = onStaleDataChange(() => { off(); ok(); }); });
 
@@ -176,56 +176,56 @@ describe('load: сначала кэш, обновление в фоне', () => 
   it('хранилище: без IndexedDB (здесь node) — localStorage', async () => {
     setDataStore(null);
     expect(await dataStoreKind()).toBe('local');
-    expect((await openDataStore('data:v8:')).kind).toBe('local');
+    expect((await openDataStore('data:v9:')).kind).toBe('local');
   });
 });
 
 describe('перенос наборов из localStorage', () => {
   const ls = () => (globalThis as any).localStorage as Storage;
 
-  it('data:v8:* переезжают в новое хранилище и удаляются из localStorage, прогресс не трогаем', async () => {
-    ls().setItem('data:v8:items:regular', JSON.stringify({ t: 5, data: { items: [1] } }));
-    ls().setItem('data:v8:tasks:pve', JSON.stringify({ t: 6, data: { tasks: [] } }));
+  it('data:v9:* переезжают в новое хранилище и удаляются из localStorage, прогресс не трогаем', async () => {
+    ls().setItem('data:v9:items:regular', JSON.stringify({ t: 5, data: { items: [1] } }));
+    ls().setItem('data:v9:tasks:pve', JSON.stringify({ t: 6, data: { tasks: [] } }));
     ls().setItem('done:regular', '{"q1":true}');
     ls().setItem('pending:regular', '[]');
     const to = memoryStore();
-    expect(await migrateLocal(ls(), to, 'data:v8:')).toBe(2);
-    expect(to.map.get('data:v8:items:regular')).toEqual({ t: 5, data: { items: [1] } });
-    expect(ls().getItem('data:v8:items:regular')).toBeNull();
-    expect(ls().getItem('data:v8:tasks:pve')).toBeNull();
+    expect(await migrateLocal(ls(), to, 'data:v9:')).toBe(2);
+    expect(to.map.get('data:v9:items:regular')).toEqual({ t: 5, data: { items: [1] } });
+    expect(ls().getItem('data:v9:items:regular')).toBeNull();
+    expect(ls().getItem('data:v9:tasks:pve')).toBeNull();
     expect(ls().getItem('done:regular')).toBe('{"q1":true}');
     expect(ls().getItem('pending:regular')).toBe('[]');
   });
 
   it('если запись не удалась — localStorage остаётся; свежая копия в хранилище не затирается старой', async () => {
-    ls().setItem('data:v8:items:regular', JSON.stringify({ t: 5, data: { items: [1] } }));
+    ls().setItem('data:v9:items:regular', JSON.stringify({ t: 5, data: { items: [1] } }));
     const broken: DataStore = { kind: 'memory', get: async () => null, set: async () => { /* квота */ }, clear: async () => {} };
-    expect(await migrateLocal(ls(), broken, 'data:v8:')).toBe(0);
-    expect(ls().getItem('data:v8:items:regular')).not.toBeNull();
-    const to = memoryStore({ 'data:v8:items:regular': { t: 9, data: { items: [2] } } });
-    await migrateLocal(ls(), to, 'data:v8:');
-    expect(to.map.get('data:v8:items:regular')?.t).toBe(9);
-    expect(ls().getItem('data:v8:items:regular')).toBeNull();
+    expect(await migrateLocal(ls(), broken, 'data:v9:')).toBe(0);
+    expect(ls().getItem('data:v9:items:regular')).not.toBeNull();
+    const to = memoryStore({ 'data:v9:items:regular': { t: 9, data: { items: [2] } } });
+    await migrateLocal(ls(), to, 'data:v9:');
+    expect(to.map.get('data:v9:items:regular')?.t).toBe(9);
+    expect(ls().getItem('data:v9:items:regular')).toBeNull();
   });
 
   it('битая строка в localStorage просто удаляется', async () => {
-    ls().setItem('data:v8:maps:regular', '{не json');
-    expect(await migrateLocal(ls(), memoryStore(), 'data:v8:')).toBe(0);
-    expect(ls().getItem('data:v8:maps:regular')).toBeNull();
+    ls().setItem('data:v9:maps:regular', '{не json');
+    expect(await migrateLocal(ls(), memoryStore(), 'data:v9:')).toBe(0);
+    expect(ls().getItem('data:v9:maps:regular')).toBeNull();
   });
 
   it('localStore: старый формат читается, при нехватке места освобождает наборы другого режима', async () => {
-    const st = localStore(ls(), 'data:v8:');
-    await st.set('data:v8:a:regular', { t: 1, data: { x: 1 } });
-    expect(await st.get('data:v8:a:regular')).toEqual({ t: 1, data: { x: 1 } });
-    ls().setItem('data:v8:b:pve', 'x');
+    const st = localStore(ls(), 'data:v9:');
+    await st.set('data:v9:a:regular', { t: 1, data: { x: 1 } });
+    expect(await st.get('data:v9:a:regular')).toEqual({ t: 1, data: { x: 1 } });
+    ls().setItem('data:v9:b:pve', 'x');
     const real = ls().setItem.bind(ls());
     let first = true;
-    (ls() as any).setItem = (k: string, v: string) => { if (first && k === 'data:v8:c:regular') { first = false; throw new Error('QuotaExceededError'); } real(k, v); };
-    await st.set('data:v8:c:regular', { t: 2, data: 1 });
+    (ls() as any).setItem = (k: string, v: string) => { if (first && k === 'data:v9:c:regular') { first = false; throw new Error('QuotaExceededError'); } real(k, v); };
+    await st.set('data:v9:c:regular', { t: 2, data: 1 });
     (ls() as any).setItem = real;
-    expect(ls().getItem('data:v8:b:pve')).toBeNull();
-    expect(await st.get('data:v8:c:regular')).toEqual({ t: 2, data: 1 });
+    expect(ls().getItem('data:v9:b:pve')).toBeNull();
+    expect(await st.get('data:v9:c:regular')).toEqual({ t: 2, data: 1 });
   });
 });
 
@@ -233,7 +233,7 @@ describe('перенос наборов из localStorage', () => {
 
 describe('ревизия кэша: P1', () => {
   afterEach(() => { setGameMode('regular'); setDataStore(null); vi.useRealTimers(); });
-  const KP = (name: string) => `data:v8:${name}:pve`;
+  const KP = (name: string) => `data:v9:${name}:pve`;
 
   it('п.1: режим сменился, пока открывалось хранилище, — данные другого режима не ложатся под старый ключ', async () => {
     const inner = memoryStore();
@@ -272,11 +272,11 @@ describe('ревизия кэша: P1', () => {
   it('п.2: «Сбросить кэш данных» чистит хранилище наборов и data:* в localStorage, прогресс не трогает', async () => {
     const store = memoryStore({ [K('c1')]: { t: 1, data: 1 } });
     setDataStore(store);
-    localStorage.setItem('data:v8:x:regular', '{}');
+    localStorage.setItem('data:v9:x:regular', '{}');
     localStorage.setItem('done:regular', '{"q":true}');
     await clearStoredData();
     expect(store.map.size).toBe(0);
-    expect(localStorage.getItem('data:v8:x:regular')).toBeNull();
+    expect(localStorage.getItem('data:v9:x:regular')).toBeNull();
     expect(localStorage.getItem('done:regular')).toBe('{"q":true}');
   });
 
@@ -355,12 +355,12 @@ describe('ревизия кэша: P2', () => {
   afterEach(() => setDataStore(null));
 
   it('п.6: зависшее открытие IndexedDB — через timeout работаем через localStorage', async () => {
-    const s = await openDataStore('data:v8:', (globalThis as any).localStorage, { open: () => new Promise(() => {}), timeout: 30 });
+    const s = await openDataStore('data:v9:', (globalThis as any).localStorage, { open: () => new Promise(() => {}), timeout: 30 });
     expect(s.kind).toBe('local');
   });
 
   it('п.6: открытие IndexedDB с ошибкой — тоже localStorage', async () => {
-    const s = await openDataStore('data:v8:', (globalThis as any).localStorage, { open: () => Promise.reject(new Error('SecurityError')), timeout: 30 });
+    const s = await openDataStore('data:v9:', (globalThis as any).localStorage, { open: () => Promise.reject(new Error('SecurityError')), timeout: 30 });
     expect(s.kind).toBe('local');
   });
 
