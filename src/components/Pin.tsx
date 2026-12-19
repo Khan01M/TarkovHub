@@ -9,7 +9,7 @@ const TYPE_RU: Record<string, string> = {
 };
 
 /** Булавка-указатель: остриё ровно в точке задания. При выделенном квесте над ним подпись. */
-export function PinMark({ q, x, y, u, selected, onSelect }: { q: QuestPin; x: number; y: number; u: number; selected?: string | null; onSelect?: (id: string | null) => void }) {
+export function PinMark({ q, x, y, u, selected, onSelect, showLabel = true }: { q: QuestPin; x: number; y: number; u: number; selected?: string | null; onSelect?: (id: string | null) => void; showLabel?: boolean }) {
   const on = selected === q.taskId;
   const dim = !!selected && !on;
   const s = (on ? 1.35 : 1) * u;
@@ -21,7 +21,7 @@ export function PinMark({ q, x, y, u, selected, onSelect }: { q: QuestPin; x: nu
       <svg x={x - 5.5 * s} y={y - 21.5 * s} width={11 * s} height={11 * s} viewBox="0 0 24 24" className="pin-ico" aria-hidden="true">
         {objIconPaths(q.type)}
       </svg>
-      {on && <text x={x} y={y - 29 * s} className="pin-label" style={{ fontSize: 11 * u, strokeWidth: 3 * u }}>{q.name}</text>}
+      {on && showLabel && <text x={x} y={y - 29 * s} className="pin-label" style={{ fontSize: 11 * u, strokeWidth: 3 * u }}>{q.name}</text>}
     </g>
   );
 }
