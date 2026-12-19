@@ -3,12 +3,13 @@
 // Поверх карты — выходы, спавны, точки квестов и ваша позиция. Колёсиком/щипком — масштаб, перетаскиванием — сдвиг.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Pos } from '../position';
-import { PinMark, QuestPin } from './Pin';
+import { PinMark, QuestPin, FloorBadge } from './Pin';
 import type { LootPoint } from '../loot';
 import { lootTier } from '../loot';
 import type { Poi } from '../mapLayers';
 import { POI_META } from '../mapLayers';
 import { useModalHistory } from '../modalHistory';
+import { floorOf, floorList, floorDef, floorsOf, mapKey } from '../mapFloors';
 
 /**
  * Растровая карта из плиток (как у tarkov.dev для Лаборатории и Лабиринта — SVG у них нет).
@@ -23,48 +24,32 @@ type Tiles = {
 
 type MapImage = {
   svg?: string;             // файл в https://assets.tarkov.dev/maps/svg/
-  base?: string;            // основной слой (id группы в SVG)
   tiles?: Tiles;            // вместо SVG — плитки
   rotation: number;         // поворот координат, как в tarkov.dev
   bounds: [[number, number], [number, number]]; // [[x1, z1], [x2, z2]] — какие игровые координаты покрывает картинка
-  /** Этажи: у SVG — id группы, у плиток — свой шаблон url (рисуется поверх основного слоя) */
-  floors?: { id: string; name: string; url?: string }[];
+  // Этажи (слои SVG, плитки Лаборатории, высоты) — в mapFloors.ts / mapFloorsData.ts
 };
 
 const LABS_TILES = 'https://assets.tarkov.dev/maps/labs_v4/';
 
 // Параметры взяты из открытого репозитория tarkov.dev (src/data/maps.json)
 const IMAGES: Record<string, MapImage> = {
-  customs: { svg: 'Customs.svg', base: 'Ground_Level', rotation: 180, bounds: [[698, -307], [-372, 237]],
-    floors: [{ id: 'Underground_Level', name: 'Подвалы' }, { id: 'First_Floor', name: '2 этаж' }, { id: 'Second_Floor', name: '3 этаж' }, { id: 'Third_Floor', name: '4 этаж' }] },
-  factory: { svg: 'Factory.svg', base: 'Ground_Floor', rotation: 90, bounds: [[77, -64.5], [-65.5, 67.4]],
-    floors: [{ id: 'Basement', name: 'Подвал' }, { id: 'Second_Floor', name: '2 этаж' }, { id: 'Third_Floor', name: '3 этаж' }] },
-  'ground-zero': { svg: 'GroundZero.svg', base: 'Ground_Level', rotation: 180, bounds: [[249, -124], [-99, 364]],
-    floors: [{ id: 'Underground_Level', name: 'Подземный уровень' }, { id: 'First_Floor', name: '2 этаж' }, { id: 'Second_Floor', name: '3 этаж' }, { id: 'Third_Floor', name: '4 этаж' }] },
-  interchange: { svg: 'Interchange.svg', base: 'Ground_Level', rotation: 180, bounds: [[598, -442], [-433, 426]],
-    floors: [{ id: 'First_Floor', name: '2 этаж' }, { id: 'Second_Floor', name: '3 этаж' }] },
-  lighthouse: { svg: 'Lighthouse.svg', base: 'Ground_Level', rotation: 180, bounds: [[515, -998], [-545, 725]] },
+  customs: { svg: 'Customs.svg', rotation: 180, bounds: [[698, -307], [-372, 237]] },
+  factory: { svg: 'Factory.svg', rotation: 90, bounds: [[77, -64.5], [-65.5, 67.4]] },
+  'ground-zero': { svg: 'GroundZero.svg', rotation: 180, bounds: [[249, -124], [-99, 364]] },
+  interchange: { svg: 'Interchange.svg', rotation: 180, bounds: [[598, -442], [-433, 426]] },
+  lighthouse: { svg: 'Lighthouse.svg', rotation: 180, bounds: [[515, -998], [-545, 725]] },
   // Границы — как в текущем maps.json tarkov.dev (старые [[289, -274], [-303, 272]] сдвигали точки по вертикали)
-  reserve: { svg: 'Reserve.svg', base: 'Ground_Level', rotation: 180, bounds: [[289, -293], [-303, 244]],
-    floors: [{ id: 'Bunkers', name: 'Бункеры' }] },
-  shoreline: { svg: 'Shoreline.svg', base: 'Ground_Level', rotation: 180, bounds: [[504, -415], [-1056, 618]],
-    floors: [{ id: 'Underground_Level', name: 'Подвалы' }, { id: 'First_Floor', name: '2 этаж' }, { id: 'Second_Floor', name: '3 этаж' }, { id: 'Third_Floor', name: '4 этаж' }] },
-  'streets-of-tarkov': { svg: 'StreetsOfTarkov.svg', base: 'Ground_Level', rotation: 180, bounds: [[323, -295], [-280, 532]],
-    floors: [{ id: 'Underground_Level', name: 'Подземный уровень' }, { id: 'First_Floor', name: '2 этаж' }, { id: 'Second_Floor', name: '3 этаж' }, { id: 'Third_Floor', name: '4 этаж' }, { id: 'Fourth_Floor', name: '5 этаж' }, { id: 'Fifth_Floor', name: '6 этаж' }] },
-  terminal: { svg: 'Terminal.svg', base: 'Ground_Level', rotation: 180, bounds: [[463, -580], [-433, 475]],
-    floors: [{ id: 'First_Floor', name: '2 этаж' }] },
-  woods: { svg: 'Woods.svg', base: 'Ground_Level', rotation: 180, bounds: [[646, -914], [-761, 442]] },
+  reserve: { svg: 'Reserve.svg', rotation: 180, bounds: [[289, -293], [-303, 244]] },
+  shoreline: { svg: 'Shoreline.svg', rotation: 180, bounds: [[504, -415], [-1056, 618]] },
+  'streets-of-tarkov': { svg: 'StreetsOfTarkov.svg', rotation: 180, bounds: [[323, -295], [-280, 532]] },
+  terminal: { svg: 'Terminal.svg', rotation: 180, bounds: [[463, -580], [-433, 475]] },
+  woods: { svg: 'Woods.svg', rotation: 180, bounds: [[646, -914], [-761, 442]] },
   // Плитки tarkov.dev (карта — Tarkov.dev). Ледокола здесь нет: у tarkov.dev для него границы-заглушка
   'the-lab': { rotation: 270, bounds: [[-80, -477], [-287, -193]],
-    tiles: { url: LABS_TILES + '1st/{z}/{x}/{y}.png', size: 175, min: 2, max: 6, transform: [0.575, 281.2, 0.575, 193.7] },
-    floors: [{ id: '2nd', name: '2 уровень', url: LABS_TILES + '2nd/{z}/{x}/{y}.png' }, { id: 'technical', name: 'Технический', url: LABS_TILES + 'technical/{z}/{x}/{y}.png' }] },
+    tiles: { url: LABS_TILES + '1st/{z}/{x}/{y}.png', size: 175, min: 2, max: 6, transform: [0.575, 281.2, 0.575, 193.7] } },
   'the-labyrinth': { rotation: 270, bounds: [[-52, -37], [53, 76]],
     tiles: { url: 'https://assets.tarkov.dev/maps/labyrinth/main/{z}/{x}/{y}.png', size: 256, min: 1, max: 6, transform: [2.115, 85.5, 2.115, 128] } },
-};
-// Варианты карт, у которых та же местность
-const ALIAS: Record<string, string> = {
-  'night-factory': 'factory', 'infected-factory': 'factory', 'ground-zero-21': 'ground-zero',
-  'the-lab-dark': 'the-lab', 'infected-lab': 'the-lab',
 };
 
 /** Какие плитки рисовать: уровень по экранной плотности, только те, что попадают в окно и в границы карты */
@@ -85,7 +70,7 @@ export function tilesFor(t: Tiles, view: { x: number; y: number; w: number; h: n
   return { z, list };
 }
 
-export function hasMapImage(normalizedName: string) { return !!IMAGES[ALIAS[normalizedName] || normalizedName]; }
+export function hasMapImage(normalizedName: string) { return !!IMAGES[mapKey(normalizedName)]; }
 
 // ---------- загрузка SVG ----------
 const svgText = new Map<string, Promise<string>>();
@@ -99,11 +84,13 @@ function fetchSvg(file: string) {
 }
 
 /**
- * Оставляет в SVG только основной слой и выбранный этаж (группы верхнего уровня с id).
+ * Убирает из SVG этажи, которые сейчас не показаны (группы верхнего уровня с этими id).
+ * Остальное — земля и интерьеры первых этажей (у Shebuka это, например, First_Floor на Таможне и Берегу) —
+ * остаётся всегда, как у tarkov.dev.
  * Работаем со строкой, а не через DOMParser: так браузер не применяет к разбору правила CSP страницы.
  * Картинка показывается через <image>, где скрипты не выполняются; на всякий случай вырезаем их и обработчики.
  */
-function keepLayers(svg: string, keep: string[]): string {
+export function dropLayers(svg: string, hide: string[]): string {
   let s = svg.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
     .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, '');
   const re = /<(\/?)(svg|g)\b[^>]*?(\/?)>/gi;
@@ -114,7 +101,7 @@ function keepLayers(svg: string, keep: string[]): string {
     if (!closing) {
       if (tag === 'g' && depth === 1) {
         const id = /\sid="([^"]*)"/.exec(m[0])?.[1];
-        drop = !!id && !keep.includes(id); start = m.index;
+        drop = !!id && hide.includes(id); start = m.index;
         if (selfClose) { if (drop) cut.push([start, re.lastIndex]); continue; }
       }
       if (!selfClose) depth++;
@@ -128,7 +115,8 @@ function keepLayers(svg: string, keep: string[]): string {
 }
 
 /** Готовит картинку карты и отдаёт blob-ссылку для <image>. */
-function useMapImage(cfg: MapImage | undefined, floor: string) {
+function useMapImage(cfg: MapImage | undefined, hide: string[]) {
+  const hideKey = hide.join(',');
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -137,12 +125,13 @@ function useMapImage(cfg: MapImage | undefined, floor: string) {
     let alive = true; let made: string | null = null;
     fetchSvg(cfg.svg).then((text) => {
       if (!alive) return;
-      const out = keepLayers(text, [cfg.base || '', floor]);
+      const out = dropLayers(text, hide);
       made = URL.createObjectURL(new Blob([out], { type: 'image/svg+xml' }));
       setUrl(made);
     }).catch(() => alive && setFailed(true));
     return () => { alive = false; if (made) URL.revokeObjectURL(made); };
-  }, [cfg, floor]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cfg, hideKey]);
   return { url, failed };
 }
 
@@ -193,7 +182,7 @@ export function wheelZoom(e: Pick<WheelEvent, 'deltaY' | 'deltaMode'>, kind: 'mo
   return Math.min(1.2, Math.max(1 / 1.2, f));
 }
 
-export default function MapView({ map, track, show, quests = [], selected, onSelect, focus, marks = [], below, onFsChange, loot = [], selLoot = null, onLoot, pois = [], selPoi = null, onPoi, myMarks = [], onMapClick }: {
+export default function MapView({ map, track, show, quests = [], selected, onSelect, focus, marks = [], below, onFsChange, loot = [], selLoot = null, onLoot, pois = [], selPoi = null, onPoi, myMarks = [], onMapClick, floor: floorProp, onFloor }: {
   map: any; track: Pos[]; show: Record<string, boolean>; quests?: QuestPin[];
   selected?: string | null; onSelect?: (id: string | null) => void; focus?: { n: number; pts: [number, number][] } | null;
   marks?: MapMark[];
@@ -207,11 +196,29 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
   pois?: Poi[]; selPoi?: number | null; onPoi?: (i: number | null) => void;
   /** Свои метки игрока; onMapClick — клик по пустому месту карты в игровых координатах (режим «поставить метку») */
   myMarks?: { x: number; z: number; n: number }[]; onMapClick?: (x: number, z: number) => void;
+  /** Выбранный этаж ('' — 1 этаж и улица). Если задан, этажом управляет страница (onFloor) */
+  floor?: string; onFloor?: (id: string) => void;
 }) {
-  const cfg = IMAGES[ALIAS[map.normalizedName] || map.normalizedName];
-  const [floor, setFloor] = useState('');
-  useEffect(() => setFloor(''), [map.id]);
-  const { url, failed } = useMapImage(cfg, floor);
+  const cfg = IMAGES[mapKey(map.normalizedName)];
+  const [ownFloor, setOwnFloor] = useState('');
+  useEffect(() => setOwnFloor(''), [map.id]);
+  const floor = floorProp ?? ownFloor;
+  const setFloor = (id: string) => { setOwnFloor(id); onFloor?.(id); };
+  const floors = useMemo(() => floorList(map.normalizedName), [map.normalizedName]);
+  const ground = floorsOf(map.normalizedName)?.ground || 'Уровень земли';
+  // В SVG прячем все этажи, кроме выбранного
+  const hide = useMemo(() => floors.filter((f) => f.svg && f.id !== floor).map((f) => f.id), [floors, floor]);
+  const { url, failed } = useMapImage(cfg, hide);
+  // Этаж без своей картинки (у tarkov.dev есть только высоты): карта остаётся первым этажом
+  const cur = floorDef(map.normalizedName, floor);
+  const noPlan = cur && !cur.svg && !cur.url ? cur.name : '';
+  // Этаж точки: метка на значке и «бледная», если выбран другой этаж. На «1 этаж и улица» точки других этажей
+  // не бледнеют — это обзор, их этаж и так виден по значку
+  const fl = (x: number, y: number | undefined, z: number) => {
+    const id = floorOf(map.normalizedName, x, y, z);
+    const def = floorDef(map.normalizedName, id);
+    return { id, short: def?.short, name: def?.name, off: !!floor && id !== floor };
+  };
 
   // Проекция игровых координат на картинку (как в tarkov.dev: поворот, затем «север вверх»)
   const project = useMemo(() => {
@@ -352,15 +359,26 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
     // Подложка — самый мелкий уровень целиком (пока грузятся крупные плитки, карта не пустая)
     const under = tilesFor(t, full, rect, 0, t.min);
     const sharp = tilesFor(t, seen, rect, ppu);
-    const floorUrl = cfg?.floors?.find((f) => f.id === floor)?.url;
+    const floorUrl = floorDef(map.normalizedName, floor)?.url;
     const layers = [{ key: 'u', url: t.url, ...under }];
     if (sharp.z !== under.z) layers.push({ key: 's', url: t.url, ...sharp });
     if (floorUrl) layers.push({ key: 'f', url: floorUrl, ...sharp });
     return layers;
-  }, [cfg, floor, vb, full, rect, box]);
+  }, [cfg, floor, vb, full, rect, box, map.normalizedName]);
   const hasSel = !!selected && quests.some((q) => q.taskId === selected);
+  // Сколько точек квестов на каждом этаже (у выбранного квеста — только его)
+  const questFloors = useMemo(() => {
+    const c = new Map<string, number>();
+    if (!floors.length) return c;
+    for (const q of quests) if (!hasSel || q.taskId === selected) { const id = floorOf(map.normalizedName, q.x, q.y, q.z); c.set(id, (c.get(id) || 0) + 1); }
+    return c;
+  }, [quests, hasSel, selected, floors, map.normalizedName]);
+  // Этаж в подписи выбранного квеста — если все его точки на одном этаже и это не земля
+  const selFloor = hasSel && questFloors.size === 1 ? floorDef(map.normalizedName, [...questFloors.keys()][0])?.name : undefined;
+  // Сверху — выбранный квест, а среди равных — точки выбранного этажа (точки этаж над этажом стоят в одном месте)
+  const rank = (q: QuestPin) => (q.taskId === selected ? 2 : 0) + (floor && floorOf(map.normalizedName, q.x, q.y, q.z) === floor ? 1 : 0);
+  const order = quests.map((q, i) => ({ q, i })).sort((a, b) => rank(a.q) - rank(b.q));
   // Подпись с названием квеста — одна, над самой верхней булавкой (раньше дублировалась над каждой)
-  const order = quests.map((q, i) => ({ q, i })).sort((a, b) => (a.q.taskId === selected ? 1 : 0) - (b.q.taskId === selected ? 1 : 0));
   let labelAt = -1;
   if (hasSel) { let top = Infinity; for (const { q, i } of order) if (q.taskId === selected) { const y = project(q.x, q.z)[1]; if (y < top) { top = y; labelAt = i; } } }
 
@@ -389,10 +407,18 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
           const [x, y] = project(p.x, p.z);
           const on = selLoot === i;
           const r = (on ? 7 : 4.5) * u;
-          const pick = (e: { stopPropagation(): void }) => { e.stopPropagation(); if (!dragged.current) onLoot?.(on ? null : i); };
-          return p.kind === 'container'
-            ? <rect key={'l' + i} x={x - r} y={y - r} width={r * 2} height={r * 2} rx={1.5 * u} className={'loot-box' + (on ? ' on' : '')} strokeWidth={1.5 * u} onClick={pick}><title>{p.label}</title></rect>
-            : <circle key={'l' + i} cx={x} cy={y} r={r} className={'loot-pt ' + lootTier(p.value) + (on ? ' on' : '')} strokeWidth={1.5 * u} onClick={pick}><title>{p.items[0]?.name}</title></circle>;
+          const f = fl(p.x, p.y, p.z);
+          const pick = (e: { stopPropagation(): void }) => { e.stopPropagation(); if (dragged.current) return; if (!on && f.id !== floor) setFloor(f.id); onLoot?.(on ? null : i); };
+          const off = f.off ? ' off' : '';
+          const where = f.name ? ` · ${f.name}` : '';
+          return (
+            <g key={'l' + i}>
+              {p.kind === 'container'
+                ? <rect x={x - r} y={y - r} width={r * 2} height={r * 2} rx={1.5 * u} className={'loot-box' + (on ? ' on' : '') + off} strokeWidth={1.5 * u} onClick={pick}><title>{p.label + where}</title></rect>
+                : <circle cx={x} cy={y} r={r} className={'loot-pt ' + lootTier(p.value) + (on ? ' on' : '') + off} strokeWidth={1.5 * u} onClick={pick}><title>{(p.items[0]?.name || '') + where}</title></circle>}
+              {on && f.short && <FloorBadge cx={x + r + 4 * u} cy={y - r - 2 * u} u={u} text={f.short} />}
+            </g>
+          );
         })}
         {pois.map((p, i) => p.outline && (
           <polygon key={'po' + i} className={'poi-zone poi-' + p.kind} strokeWidth={1.5 * u}
@@ -401,17 +427,25 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
         {pois.map((p, i) => {
           const [x, y] = project(p.x, p.z);
           const on = selPoi === i;
-          const pick = (e: { stopPropagation(): void }) => { e.stopPropagation(); if (!dragged.current) onPoi?.(on ? null : i); };
+          const f = fl(p.x, p.y, p.z);
+          const pick = (e: { stopPropagation(): void }) => { e.stopPropagation(); if (dragged.current) return; if (!on && f.id !== floor) setFloor(f.id); onPoi?.(on ? null : i); };
+          const title = p.label + (f.name ? ` · ${f.name}` : '');
           if (p.kind === 'container') {
             const r = (on ? 5 : 3) * u;
-            return <rect key={'p' + i} x={x - r} y={y - r} width={r * 2} height={r * 2} className={'poi-dot poi-container' + (on ? ' on' : '')} strokeWidth={1 * u} onClick={pick}><title>{p.label}</title></rect>;
+            return (
+              <g key={'p' + i}>
+                <rect x={x - r} y={y - r} width={r * 2} height={r * 2} className={'poi-dot poi-container' + (on ? ' on' : '') + (f.off ? ' off' : '')} strokeWidth={1 * u} onClick={pick}><title>{title}</title></rect>
+                {on && f.short && <FloorBadge cx={x + r + 4 * u} cy={y - r - 2 * u} u={u} text={f.short} />}
+              </g>
+            );
           }
           const r = (on ? 9 : 7) * u;
           return (
-            <g key={'p' + i} className={'poi poi-' + p.kind + (on ? ' on' : '')} onClick={pick}>
-              <title>{p.label}</title>
+            <g key={'p' + i} className={'poi poi-' + p.kind + (on ? ' on' : '') + (f.off ? ' off' : '')} onClick={pick}>
+              <title>{title}</title>
               <circle cx={x} cy={y} r={r} strokeWidth={1.5 * u} />
               <text x={x} y={y + 3.6 * u} style={{ fontSize: 10 * u }}>{POI_META[p.kind].glyph}</text>
+              {f.short && <FloorBadge cx={x + r * 0.85} cy={y - r * 0.85} u={u * 0.9} text={f.short} />}
             </g>
           );
         })}
@@ -439,7 +473,9 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
         {/* Выбранный квест рисуем последним, чтобы его булавки были сверху */}
         {order.map(({ q, i }) => {
           const [x, y] = project(q.x, q.z);
-          return <PinMark key={'q' + i + q.taskId} q={q} x={x} y={y} u={u} selected={selected} showLabel={i === labelAt} onSelect={(id) => { if (!dragged.current) onSelect?.(id); }} />;
+          const f = fl(q.x, q.y, q.z);
+          return <PinMark key={'q' + i + q.taskId} q={q} x={x} y={y} u={u} selected={selected} showLabel={i === labelAt} floor={f.short} floorName={f.name} labelFloor={selFloor} off={f.off}
+            onSelect={(id) => { if (dragged.current) return; if (id && f.id !== floor) setFloor(f.id); onSelect?.(id); }} />;
         })}
         {myMarks.map((m) => {
           const [x, y] = project(m.x, m.z); const r = 8 * u;
@@ -460,7 +496,9 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
             const dx = ax - x, dy = ay - y, len = Math.hypot(dx, dy) || 1;
             arrow = <line x1={x} y1={y} x2={x + (dx / len) * 24 * u} y2={y + (dy / len) * 24 * u} stroke="#d9573b" strokeWidth={4 * u} strokeLinecap="round" />;
           }
-          return <g>{arrow}<circle cx={x} cy={y} r={14 * u} fill="#d9573b" opacity={0.25} /><circle cx={x} cy={y} r={7 * u} fill="#d9573b" stroke="#fff" strokeWidth={2 * u} /></g>;
+          const f = fl(last.x, last.y, last.z);
+          return <g>{arrow}<circle cx={x} cy={y} r={14 * u} fill="#d9573b" opacity={0.25} /><circle cx={x} cy={y} r={7 * u} fill="#d9573b" stroke="#fff" strokeWidth={2 * u} />
+            {f.short && <FloorBadge cx={x + 11 * u} cy={y - 11 * u} u={u} text={f.short} />}<title>{'Вы здесь' + (f.name ? ` · ${f.name}` : '')}</title></g>;
         })()}
       </svg>
       {cfg?.svg && !url && !failed && <div className="map-loading small"><span className="spinner" /> Загружаю карту…</div>}
@@ -472,11 +510,16 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
       {/* На ПК кнопки и этажи лежат поверх карты (обёртка .map-bar прозрачна для раскладки),
           на телефоне и в полноэкранном режиме — полосой под картой */}
       <div className="map-bar">
-        {cfg?.floors && (
+        {floors.length > 0 && (
           <div className="map-floors">
-            <select value={floor} onChange={(e) => setFloor(e.target.value)} aria-label="Этаж" title="Этаж: подвалы и верхние этажи зданий">
-              <option value="">Уровень земли</option>
-              {cfg.floors.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            <select value={floor} onChange={(e) => setFloor(e.target.value)} aria-label="Этаж"
+              title={'Этаж: подвалы и верхние этажи зданий. В скобках — сколько там точек квестов' + (hasSel ? ' (выбранного)' : '') + '. Значок на метке — её этаж, «−1» — под землёй'}>
+              <option value="">{ground}{questFloors.get('') ? ` (${questFloors.get('')})` : ''}</option>
+              {floors.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}{questFloors.get(f.id) ? ` (${questFloors.get(f.id)})` : ''}
+                </option>
+              ))}
             </select>
           </div>
         )}
@@ -490,6 +533,7 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
         </div>
       </div>
       <div className="muted small map-note">
+        {noPlan && <>Плана «{noPlan}» нет — его точки яркие, остальные бледные.{' '}</>}
         {coarse
           ? 'На странице карта не двигается, чтобы не мешать листать. Двигать и масштабировать двумя пальцами — в режиме «На весь экран».'
           : 'Масштаб — колёсико мыши, два пальца или кнопки ＋/－; двигать — перетаскиванием.'}

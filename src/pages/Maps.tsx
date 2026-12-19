@@ -15,6 +15,7 @@ import { PinMark, QuestPin } from '../components/Pin';
 import { ObjIcon } from '../icons';
 import PageHeader from '../components/PageHeader';
 import { extractGroups } from '../raid';
+import { floorOf, floorName, floorSpread, floorsOf } from '../mapFloors';
 
 
 const FACTION: Record<string, { label: string; color: string; hint: string }> = {
@@ -64,6 +65,10 @@ export default function Maps() {
   const [mapFs, setMapFs] = useState(false);
   const [focus, setFocus] = useState<{ n: number; pts: [number, number][] } | null>(null);
   useEffect(() => { setSelTask(null); setFocus(null); }, [map?.id, questScope]);
+  // Этаж карты ('' — 1 этаж и улица): выбирают в списке на карте, а при выборе квеста — сами
+  const [floor, setFloor] = useState('');
+  useEffect(() => setFloor(''), [map?.id]);
+  const floorAt = (p: { x: number; y?: number; z: number }) => (map ? floorOf(map.normalizedName, p.x, p.y, p.z) : '');
 
   // Текущие — те же «открытые сейчас», что на странице «Квесты»
   const open = useOpenTaskIds(progress.done);
@@ -92,7 +97,7 @@ export default function Maps() {
     const out: QuestPin[] = [];
     if (!map) return out;
     for (const { task, objs } of mapQuests) for (const o of objs) {
-      for (const p of o.points) if (p.map === map.id) out.push({ x: p.pos.x, z: p.pos.z, taskId: task.id, name: task.name, label: o.description, type: o.type, done: !!progress.done[task.id] });
+      for (const p of o.points) if (p.map === map.id) out.push({ x: p.pos.x, z: p.pos.z, y: p.pos.y, taskId: task.id, name: task.name, label: o.description, type: o.type, done: !!progress.done[task.id] });
     }
     return out;
   }, [mapQuests, map, progress.done]);
@@ -106,7 +111,13 @@ export default function Maps() {
   const toMap = () => { if (window.matchMedia?.(ONE_COLUMN).matches) mapRef.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }); };
   const chooseTask = (id: string | null, fromList: boolean) => {
     setSelTask(id);
-    if (id && fromList) setFocus({ n: Date.now(), pts: questPoints.filter((p) => p.taskId === id).map((p) => [p.x, p.z]) });
+    if (id && fromList) {
+      const pts = questPoints.filter((p) => p.taskId === id);
+      setFocus({ n: Date.now(), pts: pts.map((p) => [p.x, p.z]) });
+      // Все точки на одном этаже — показываем этот этаж; на разных — общий вид, этаж каждой точки на её значке
+      const fs = new Set(pts.map(floorAt));
+      setFloor(fs.size === 1 ? [...fs][0] : '');
+    }
     if (id && fromList) toMap();
     // В полноэкранном режиме список под картой не прокручиваем — страница под слоем не должна уезжать
     if (id && !fromList && !mapFs) setTimeout(() => document.getElementById('mq-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
@@ -119,9 +130,23 @@ export default function Maps() {
   };
   // Плашка выбранного квеста: у SVG-карты рисуется внутри MapView (видна и в полноэкранном режиме)
   const selQuest = selTask ? mapQuests.find((x) => x.task.id === selTask) : undefined;
+  const selPts = selQuest ? questPoints.filter((p) => p.taskId === selTask) : [];
+  // Где точки по этажам: кнопки переключают карту на этот этаж. Все на земле — строки нет
+  const spread = selQuest && map ? floorSpread(map.normalizedName, selPts.map(floorAt)) : [];
   const selBox = selQuest ? (
     <div className="map-sel">
-      <b>{selQuest.task.name}</b> <span className="muted small">· {selQuest.task.trader} · точек на карте: {questPoints.filter((p) => p.taskId === selTask).length}</span>
+      <b>{selQuest.task.name}</b> <span className="muted small">· {selQuest.task.trader} · точек на карте: {selPts.length}</span>
+      {spread.some((f) => f.id) && (
+        <div className="map-sel-floors" role="group" aria-label="Этажи точек квеста">
+          <span className="muted small">{spread.length === 1 ? 'Точки:' : 'Точки по этажам:'}</span>
+          {spread.map((f) => (
+            <button key={f.id || 'g'} type="button" className={'chip' + (floor === f.id ? ' on' : '')} aria-pressed={floor === f.id} onClick={() => setFloor(f.id)}
+              title={'Показать на карте: ' + f.name}>
+              {f.name}{spread.length > 1 || f.n > 1 ? ` · ${f.n}` : ''}
+            </button>
+          ))}
+        </div>
+      )}
       <button className="linkbtn small" onClick={() => chooseTask(null, false)}>Снять выделение</button>
     </div>
   ) : null;
@@ -151,13 +176,20 @@ export default function Maps() {
     return (lootAll[map.normalizedName] || []).filter((p) => (p.kind === 'container' ? lootBoxes : p.value >= lootMin));
   }, [show.loot, lootAll, map, lootMin, lootBoxes]);
   const sl = selLoot != null ? loot[selLoot] : undefined;
+  // Этаж выбранной точки — словами (на земле не пишем)
+  const floorText = (p?: { x: number; y?: number; z: number }) => {
+    if (!p || !map || !floorsOf(map.normalizedName)) return '';
+    const id = floorAt(p);
+    return id ? ' · ' + floorName(map.normalizedName, id) : '';
+  };
+  const slFloor = floorText(sl);
   const lootBox = sl ? (
     <div className="map-sel loot-sel">
       {sl.kind === 'container' ? (
-        <><b>{sl.label}</b> <span className="muted small">· контейнер, в котором часто бывает ценное</span></>
+        <><b>{sl.label}</b> <span className="muted small">· контейнер, в котором часто бывает ценное{slFloor}</span></>
       ) : (
         <>
-          <div><b>Здесь может появиться</b> <span className="muted small">· вариантов: {sl.variants}, показаны самые дорогие</span></div>
+          <div><b>Здесь может появиться</b> <span className="muted small">· вариантов: {sl.variants}, показаны самые дорогие{slFloor}</span></div>
           <ul className="loot-items">
             {sl.items.map((it) => <li key={it.id}>{it.icon && <img src={it.icon} alt="" width={28} height={28} loading="lazy" />}<span className="grow">{it.name}</span><b>{rub(it.price)}</b></li>)}
           </ul>
@@ -197,7 +229,7 @@ export default function Maps() {
     <div className="map-sel poi-sel">
       <div className="poi-sel-row">
         {sp.icon ? <img src={sp.icon} alt="" width={32} height={32} loading="lazy" /> : <span className={'poi-chip poi-' + sp.kind}>{POI_META[sp.kind].glyph}</span>}
-        <div><b>{sp.label}</b><div className="muted small">{POI_META[sp.kind].label}{sp.sub ? ' · ' + sp.sub : ''}</div></div>
+        <div><b>{sp.label}</b><div className="muted small">{POI_META[sp.kind].label}{sp.sub ? ' · ' + sp.sub : ''}{floorText(sp)}</div></div>
       </div>
       <button className="linkbtn small" onClick={() => setSelPoi(null)}>Закрыть</button>
     </div>
@@ -349,7 +381,8 @@ export default function Maps() {
               {hasMapImage(map.normalizedName)
                 ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} below={<>{selBox}{lootBox}{poiBox}</>} onFsChange={setMapFs}
                     loot={loot} selLoot={selLoot} onLoot={setSelLoot}
-                    pois={pois} selPoi={selPoi} onPoi={setSelPoi} myMarks={myMarks} onMapClick={marking ? addMy : undefined} />
+                    pois={pois} selPoi={selPoi} onPoi={setSelPoi} myMarks={myMarks} onMapClick={marking ? addMy : undefined}
+                    floor={floor} onFloor={setFloor} />
                 : <>
                     <MapCanvas map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} />
                     {selBox}

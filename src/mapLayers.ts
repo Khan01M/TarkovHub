@@ -8,6 +8,8 @@ export type PoiKind = 'boss' | 'sniper' | 'stash' | 'container' | 'lock' | 'haza
 export type Poi = {
   kind: PoiKind;
   x: number; z: number;
+  /** Высота: по ней этаж */
+  y?: number;
   label: string;
   /** Подробности для панели: шанс босса, ключ от двери, что внутри контейнера */
   sub?: string;
@@ -50,7 +52,7 @@ export function buildPois(data: any, ru: Record<string, string> | null, byId: Re
   const out: Record<string, Poi[]> = {};
   for (const m of list(data.maps)) {
     const pts: Poi[] = [];
-    const pos = (p: any) => (p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z } : null);
+    const pos = (p: any) => (p && Number.isFinite(p.x) && Number.isFinite(p.z) ? { x: p.x, z: p.z, ...(Number.isFinite(p.y) ? { y: p.y } : {}) } : null);
     const outline = (o: any): [number, number][] | undefined => (Array.isArray(o) && o.length > 2 ? o.map((p: any) => [p.x, p.z] as [number, number]) : undefined);
     // Боссы: зона появления → точки с категорией boss из spawns
     const bossSpawns: Record<string, any[]> = {};

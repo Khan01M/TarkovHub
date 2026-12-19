@@ -22,6 +22,12 @@
 /* Выбран квест — остальные слои приглушены, булавки квеста читаются сразу */
 .map-real.has-sel :is(.poi, .poi-dot, .poi-zone, .loot-pt, .loot-box, .my-mark):not(.on) { opacity: .3; }
 .map-real.has-sel .pin.dim { opacity: .25; }
+/* Этажи: значок этажа у метки («2», «−1») и метки не с выбранного этажа — бледные */
+.floor-badge rect { fill: #0f1110; stroke: var(--accent, #ffd25a); }
+.floor-badge text { fill: #fff; text-anchor: middle; font-family: var(--font-head); font-weight: 600; pointer-events: none; }
+.map-real :is(.pin, .poi, .poi-dot, .loot-pt, .loot-box).off { opacity: .3; }
+.map-real .pin.on.off { opacity: .6; }
+.map-sel-floors { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 /* ---------- Карты: кнопки карты ---------- */
 /* ПК: обёртка прозрачна, этажи и ＋/－ лежат поверх карты, как раньше (абсолютно внутри .map-wrap) */
