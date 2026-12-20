@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useData, State, safeUrl } from '../ui';
+import { useData, State } from '../ui';
+import { wikiUrl } from '../wiki';
 import { loadMaps, getGameMode } from '../api';
 import { useProgress } from '../progress';
 import { loadQuestData, useOpenTaskIds, QuestTask } from '../questdata';
@@ -429,7 +430,7 @@ export default function Maps() {
                 )}
                 <div className="links">
                   <a className="link" href={`https://tarkov.dev/map/${encodeURIComponent(map.normalizedName)}`} target="_blank" rel="noreferrer">Подробная интерактивная карта ↗</a>
-                  {safeUrl(map.wiki) && <a className="link" href={safeUrl(map.wiki)} target="_blank" rel="noreferrer">Wiki ↗</a>}
+                  {wikiUrl(map.name, map.wiki) && <a className="link" href={wikiUrl(map.name, map.wiki)} target="_blank" rel="noreferrer">Wiki ↗</a>}
                 </div>
               </div>
 
@@ -654,7 +655,7 @@ function MapQuestList({ quests, data, selected, onSelect, scope, setScope, done,
                   )}
                   <div className="mq-actions">
                     <label className="small"><input type="checkbox" checked={!!done[task.id]} disabled={!canEdit} onChange={() => toggle(task.id)} /> Выполнено</label>
-                    {safeUrl(task.wikiLink) && <a className="link small" href={safeUrl(task.wikiLink)} target="_blank" rel="noreferrer">Гайд в Wiki ↗</a>}
+                    {wikiUrl(task.name, task.wikiLink) && <a className="link small" href={wikiUrl(task.name, task.wikiLink)} target="_blank" rel="noreferrer">Гайд в Wiki ↗</a>}
                   </div>
                 </div>
               )}

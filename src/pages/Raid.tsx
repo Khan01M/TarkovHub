@@ -1,7 +1,8 @@
 // «Рейд» — план на рейд по одной карте: мои квесты, что взяли тиммейты, шаги сюжета, что взять с собой,
 // боссы и выходы. Логика отбора — в raidPlan.ts (с тестами), здесь только отрисовка.
 import { useMemo, useState, type ReactNode } from 'react';
-import { useData, State, Img, safeUrl } from '../ui';
+import { useData, State, Img } from '../ui';
+import { wikiUrl } from '../wiki';
 import { getGameMode, loadMaps, loadTasks, type Task } from '../api';
 import { useProgress, useTeam } from '../progress';
 import { availabilityFor, forFaction } from '../questAvail';
@@ -233,7 +234,7 @@ function QuestRow({ t, taken, done, canEdit, onDone, onToggle, split, mapName }:
   // Цель отмечена своей галочкой или квестом целиком (как на «Квестах»: у выполненного квеста цели неактивны)
   const objOn = (id: string) => qDone || !!done['o:' + id];
   const left = split.here.filter((o) => !objOn(o.id)).length;
-  const wiki = safeUrl(t.wikiLink);
+  const wiki = wikiUrl(t.name, t.wikiLink);
   return (
     <li className={open ? 'rp-quest open' : 'rp-quest'}>
       <div className="rp-qhead">

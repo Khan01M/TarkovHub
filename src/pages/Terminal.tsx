@@ -1,7 +1,8 @@
 // Терминал — финал сюжета 1.0: как попасть, пропуска, убежище, главы и готовность команды.
 // Логика и разбор данных — в ../terminal.ts. Отметки игрока — в общем прогрессе (ключи «t:…»).
 import { useState } from 'react';
-import { useData, State, Img, safeUrl } from '../ui';
+import { useData, State, Img } from '../ui';
+import { wikiUrl } from '../wiki';
 import { getGameMode, rub } from '../api';
 import { useProgress, useTeam } from '../progress';
 import { signIn } from '../auth';
@@ -302,7 +303,7 @@ function Passes({ data }: { data: TerminalData }) {
                 <Img src={it.icon} alt="" size={48} />
                 <div className="grow">
                   <div className="title">{it.name}</div>
-                  {safeUrl(it.wiki) && <a className="link small" href={safeUrl(it.wiki)} target="_blank" rel="noreferrer">Wiki ↗</a>}
+                  {wikiUrl(it.name, it.wiki) && <a className="link small" href={wikiUrl(it.name, it.wiki)} target="_blank" rel="noreferrer">Wiki ↗</a>}
                 </div>
               </div>
               {it.buy.length > 0 && (

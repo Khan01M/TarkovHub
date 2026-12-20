@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { useProgress as UseProgress } from '../progress';
 import type { Item, Offer } from '../api';
 import { rub, num, loadTasks, loadHideout, getGameMode } from '../api';
-import { Img, safeUrl, useData } from '../ui';
+import { Img, useData } from '../ui';
+import { wikiUrl } from '../wiki';
 import { caliberName, penClass } from '../pages/Weapons';
 import { useProgress } from '../progress';
 import { MONEY, computeNeeds, needSummary, needVerdict } from '../needs';
@@ -269,7 +270,7 @@ export default function ItemModal({ item, allItems, needs, onClose, onOpen }: {
               </div>
             </>
           )}
-          {safeUrl(item.wikiLink) && <a className="link" href={safeUrl(item.wikiLink)} target="_blank" rel="noreferrer">Подробнее в Wiki ↗</a>}
+          {wikiUrl(item.name, item.wikiLink) && <a className="link" href={wikiUrl(item.name, item.wikiLink)} target="_blank" rel="noreferrer">Подробнее в Wiki ↗</a>}
         </div>
       </div>
     </div>

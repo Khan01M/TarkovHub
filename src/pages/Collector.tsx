@@ -2,6 +2,7 @@
 // Список — из самого квеста (tarkov.dev), отметка — цель квеста `o:<id>`, расчёт — collector.ts.
 import { useMemo, useState } from 'react';
 import { useData, State, Search, norm, Img } from '../ui';
+import { wikiUrl } from '../wiki';
 import { loadTasks, loadItems, getGameMode, rub } from '../api';
 import type { Item } from '../api';
 import { useProgress } from '../progress';
@@ -111,7 +112,7 @@ export default function Collector() {
                   </button>
                   <button className="title cl-name linkbtn" onClick={() => it && setOpen(it)}>{name}</button>
                   <div className="small muted cl-where">
-                    {hint ? <>Где: {hint}</> : it?.wikiLink ? <a className="link" href={it.wikiLink} target="_blank" rel="noreferrer">Где искать — вики ↗</a> : 'Место не уточнено'}
+                    {hint ? <>Где: {hint}</> : wikiUrl(it?.name, it?.wikiLink) ? <a className="link" href={wikiUrl(it?.name, it?.wikiLink)} target="_blank" rel="noreferrer">Где искать — вики ↗</a> : 'Место не уточнено'}
                   </div>
                   {p > 0 && <div className="small muted cl-price">≈ {rub(p)}</div>}
                   <button className={r.found ? 'btn cl-mark on' : 'btn cl-mark'} aria-pressed={r.found}
