@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useData, State, Search, norm, safeUrl } from '../ui';
+import { useData, State, Search, norm } from '../ui';
+import { wikiUrl } from '../wiki';
 import { num, loadTasks, getGameMode, GameMode } from '../api';
 import { useProgress, useTeam, Teammate, readLegacy, archiveLegacy, addLocal, readLocal, uploadMarks, useLazyNumber } from '../progress';
 import { signIn } from '../auth';
@@ -214,7 +215,7 @@ export default function Quests() {
       t.loyalty > 1 ? `нужен ЛЛ${t.loyalty} у ${t.trader}` : '',
       t.traderReqs.length ? `ещё: ${t.traderReqs.join(', ')}` : '',
     ].filter(Boolean);
-    const wiki = safeUrl(t.wikiLink);
+    const wiki = wikiUrl(t.name, t.wikiLink);
     return (
     <div key={t.id} className={`card quest ${done[t.id] ? 'done' : ''} ${dim ? 'q-held' : ''}`}>
       <div className="row-main" onClick={() => setOpen(open === t.id ? null : t.id)}>

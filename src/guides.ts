@@ -390,6 +390,7 @@ export const GUIDES: Guide[] = [
       { h: 'Справочники и инструменты' },
       { links: [
         ['tarkov.dev — цены, квесты, карты, боссы (наши данные отсюда)', 'https://tarkov.dev/'],
+        ['Вики Escape from Tarkov на русском', 'https://escapefromtarkov.fandom.com/ru/wiki/Escape_from_Tarkov_Wiki'],
         ['Вики Escape from Tarkov (английская, самая полная)', 'https://escapefromtarkov.fandom.com/wiki/Escape_from_Tarkov_Wiki'],
         ['Tarkov Market / Tarkov Pilot — цены, карты, ивенты', 'https://tarkov-market.com/ru/'],
         ['v-tarkov.ru — квесты, локации, сюжет на русском', 'https://v-tarkov.ru/'],

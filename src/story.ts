@@ -262,5 +262,5 @@ export const STORY_ENDINGS: Block[] = [
 export const STORY_SOURCES: [string, string][] = [
   ['tarkovkit: главы, выборы и концовки', 'https://tarkovkit.com/en/quests/story-chapters'],
   ['Полное прохождение сюжета (VK, на русском)', 'https://m.vk.ru/@metadvij-polnoe-prohozhdenie-suzheta-escape-from-tarkov'],
-  ['Вики Escape from Tarkov', 'https://escapefromtarkov.fandom.com/wiki/Escape_from_Tarkov_Wiki'],
+  ['Вики Escape from Tarkov (на русском)', 'https://escapefromtarkov.fandom.com/ru/wiki/Escape_from_Tarkov_Wiki'],
 ];

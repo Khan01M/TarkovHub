@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useData, State, Img, safeUrl } from '../ui';
+import { useData, State, Img } from '../ui';
+import { wikiUrl } from '../wiki';
 import { getGameMode, rub } from '../api';
 import { storedLevel, levelChanges } from '../questAvail';
 import { readRaids, locName } from '../logimport';
@@ -293,7 +294,7 @@ function GunsmithCard({ g, data, task, initiallyOpen }: { g: Gunsmith; data: Que
               </tbody></table>
             ) : <div className="muted small">Особых требований нет.</div>}
             <p className="muted small">Характеристики собранного оружия видно в игре при сборке у Механика. Эргономику поднимают рукоятки, приклады и цевья, отдачу снижают дульные устройства и приклады.</p>
-            {safeUrl(task?.wikiLink) && <a className="link small" href={safeUrl(task?.wikiLink)} target="_blank" rel="noreferrer">Гайд по сборке в Wiki ↗</a>}
+            {wikiUrl(task?.name, task?.wikiLink) && <a className="link small" href={wikiUrl(task?.name, task?.wikiLink)} target="_blank" rel="noreferrer">Гайд по сборке в Wiki ↗</a>}
           </div>
         </div>
       )}
