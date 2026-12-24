@@ -88,8 +88,7 @@ export default function Hideout() {
         <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Пока он не загружен, отметки менять нельзя.
           <button className="btn small" onClick={progress.reload}>Повторить</button></div>
       )}
-      {progress.source === 'account' && progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
-      <State loading={hideout.loading || (heavy && (tasks.loading || items.loading))} error={hideout.error || tasks.error || items.error} />
+      <State loading={hideout.loading || (heavy && (tasks.loading || items.loading))} error={hideout.error || tasks.error || items.error || w.traders.error} />
 
       {hideout.data && (tab === '' || tab === 'list') && (
         <div className="hs-status">
@@ -125,7 +124,7 @@ export default function Hideout() {
         </details>
       )}
       {station && (
-        <StationPanel s={station} v={v} crafts={crafts.data?.crafts || null} craftsError={crafts.error} list={items.data?.items || null} player={w.player} ll={ll}
+        <StationPanel s={station} v={v} crafts={crafts.data?.crafts || null} craftsError={crafts.error} list={items.data?.items || null} player={w.player} dataError={items.error || tasks.error || w.traders.error} ll={ll}
           covered={!!w.open} onStation={setPicked} onClose={() => setPicked(null)} />
       )}
       {w.open && <ItemModal item={w.open} allItems={items.data?.items} needs={w.modalNeeds} onClose={() => w.setOpen(null)} onOpen={w.setOpen} />}

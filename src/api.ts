@@ -391,7 +391,8 @@ async function traderNames(): Promise<Record<string, string>> {
 }
 
 // ---------- предметы ----------
-export type Offer = { priceRUB: number; vendor: { name: string } };
+/** level и task — только у покупки у торговца: нужная лояльность и id квеста, без которого товара нет */
+export type Offer = { priceRUB: number; vendor: { name: string }; level?: number; task?: string };
 export type Currency = 'RUB' | 'USD' | 'EUR';
 /** Продажа за деньги у торговца: trader — id, level — нужный ЛЛ, task — id квеста, без которого товара нет */
 export type CashOffer = { trader: string; price: number; currency: Currency; priceRUB: number; level: number; task?: string; buyLimit?: number };
@@ -429,7 +430,7 @@ export const loadItems = () => load<{ items: Item[] }>('items', async () => {
     const fleaBuy = it.avg24hPrice ?? it.lastLowPrice;
     if (canFlea && fleaBuy) buyFor.push({ priceRUB: fleaBuy, vendor: { name: flea } });
     for (const o of it.buyFromTrader || []) {
-      buyFor.push({ priceRUB: o.priceRUB, vendor: { name: `${traders[o.trader] || '?'}${o.minTraderLevel ? ` (ур. ${o.minTraderLevel})` : ''}` } });
+      buyFor.push({ priceRUB: o.priceRUB, vendor: { name: traders[o.trader] || '?' }, level: o.minTraderLevel || undefined, task: o.taskUnlock || undefined });
     }
     const p = it.properties || {};
     const item: Item = {

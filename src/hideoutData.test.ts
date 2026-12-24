@@ -71,7 +71,7 @@ describe('загрузчики живого убежища', () => {
     const gun = items.find((i) => i.id === 'gun')!, pack = items.find((i) => i.id === 'pack')!;
     expect(gun).toMatchObject({ slug: 'the-gun', basePrice: 500, stack: undefined, fleaCount: undefined });
     expect(gun.offers).toEqual([{ trader: 'tr0', price: 10, currency: 'USD', priceRUB: 1200, level: 2, task: 'q1', buyLimit: 3 }]);
-    expect(gun.buyFor).toEqual([{ priceRUB: 1200, vendor: { name: 'Миротворец (ур. 2)' } }]);
+    expect(gun.buyFor).toEqual([{ priceRUB: 1200, vendor: { name: 'Миротворец' }, level: 2, task: 'q1' }]);
     expect(pack).toMatchObject({ stack: 60, fleaCount: 9, offers: undefined, basePrice: undefined });
   });
 

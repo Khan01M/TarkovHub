@@ -1,7 +1,7 @@
 // Кнопка «Назад» в браузере закрывает окно, а не уходит со страницы.
 // При открытии кладём запись в историю (URL и хэш те же — хэш-роутер hashchange не получит),
 // «Назад» её снимает (popstate) — окно закрывается. ✕/Esc/фон — шаг назад по истории.
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 
 const KEY = 'thModal';
 let seq = 0;
@@ -68,4 +68,22 @@ export function useModalHistory(onClose: () => void) {
     return () => { c.dispose(); if (ctl.current === c) ctl.current = null; };
   }, []);
   return useCallback(() => { if (ctl.current) ctl.current.close(); else onCloseRef.current(); }, []);
+}
+
+const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),select,summary,[tabindex="0"]';
+/** Tab ходит по кругу внутри окна, после закрытия фокус возвращается туда, откуда окно открыли.
+ *  Вызывать раньше эффекта, который ставит фокус внутрь: иначе «откуда» — уже само окно */
+export function useModalFocus(box: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const from = document.activeElement as HTMLElement | null;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.defaultPrevented || !box.current) return;
+      const f = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent);
+      if (!f.length) return;
+      const a = document.activeElement, last = f[f.length - 1];
+      if (!box.current.contains(a) || (e.shiftKey ? a === f[0] : a === last)) { e.preventDefault(); (e.shiftKey ? last : f[0]).focus(); }
+    };
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('keydown', key); if (from?.isConnected) from.focus({ preventScroll: true }); };
+  }, [box]);
 }

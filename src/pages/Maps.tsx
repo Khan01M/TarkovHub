@@ -72,9 +72,9 @@ export default function Maps() {
 
   // Текущие — те же «открытые сейчас», что на странице «Квесты»
   const open = useOpenTaskIds(progress.done);
-  const openIds = open.ids;
+  const openIds = progress.loadError ? null : open.ids; // без прогресса числа были бы как у новичка
   // Пока текущие не посчитаны — загрузка или ошибка вместо «текущих квестов нет»
-  const openWait = { loading: open.loading || progress.loading, error: open.error || (progress.loadError && `прогресс не загрузился: ${progress.loadError}`) || null, retry: progress.loadError ? progress.reload : undefined };
+  const openWait = { loading: open.loading || progress.loading, error: open.error, noMarks: !!progress.loadError };
   // Квесты этой карты — то же правило и число, что в «Рейде», «Квестах» и на Главной
   const tasksD = useData(loadTasks);
   const onMap = useMemo(() => {
@@ -333,6 +333,10 @@ export default function Maps() {
     <section className="ref-page rr-maps ux-maps">
       <PageHeader route="maps" actions={<Tabs label="Рейд на карте" value="maps" items={[{ id: 'raid', label: 'План', href: '#/raid' }, { id: 'maps', label: 'Схема', href: '#/maps' }]} />} />
       <SharedAlert what="Метки на карте" state={myState} />
+      {progress.loadError && (
+        <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Пока его нет, открытые сейчас квесты не посчитать.{' '}
+          <button className="btn small" onClick={progress.reload}>Повторить</button></div>
+      )}
       <State loading={loading} error={error} onRetry={reload} />
       {map && (
         <>
@@ -346,7 +350,7 @@ export default function Maps() {
                 </button>
                 <button type="button" className={layerCls(show.quests)} aria-pressed={show.quests} onClick={() => setShow((s) => ({ ...s, quests: !s.quests }))}
                   title="Точки заданий: что найти, отметить или заложить">
-                  Квесты <b>{onMap ? onMap.length : '…'}</b>
+                  Квесты <b>{onMap ? onMap.length : progress.loadError ? '—' : '…'}</b>
                 </button>
                 <button type="button" className={layerCls(!!poiOn.boss && !noBosses)} aria-pressed={!!poiOn.boss && !noBosses} disabled={noBosses} onClick={() => togglePoi('boss')}
                   title={noBosses ? 'На этой схеме точек боссов нет' : POI_META.boss.hint}>
@@ -612,9 +616,9 @@ const SHORT = 8;
 function MapQuestList({ quests, total, noPoint, data, selected, onSelect, scope, setScope, done, toggle, canEdit, wait }: {
   quests: { task: QuestTask; objs: QuestTask['objectives'] }[]; total: number | null; noPoint: { id: string; name: string; trader: string }[]; data: any; selected: string | null; onSelect: (id: string | null) => void;
   scope: 'current' | 'all'; setScope: (v: 'current' | 'all') => void; done: Record<string, boolean>; toggle: (id: string) => void; canEdit: boolean;
-  wait: { loading: boolean; error: string | null; retry?: () => void };
+  wait: { loading: boolean; error: string | null; noMarks: boolean };
 }) {
-  const waiting = (scope === 'current' || total === null) && (wait.loading || !!wait.error);
+  const waiting = (scope === 'current' || total === null) && (wait.loading || !!wait.error || wait.noMarks);
   // Длинный список не прокручивается внутри страницы: первые восемь, остальное по кнопке.
   // Квест выбрали булавкой на схеме, а он ниже — раскрываем весь список
   const [all, setAll] = useState(false);
@@ -622,7 +626,7 @@ function MapQuestList({ quests, total, noPoint, data, selected, onSelect, scope,
   return (
     <Section title={`Квесты на карте: ${total ?? '…'}${total ? ` · на схеме ${quests.length}` : ''}`}>
       <Seg label="Какие квесты показать" items={[['current', 'Открытые сейчас'], ['all', 'Все']]} value={scope} onChange={setScope} />
-      {waiting && <State loading={wait.loading} error={wait.error} onRetry={wait.retry} />}
+      {waiting && (wait.noMarks && scope === 'current' ? <p className="k-note">Прогресс не загрузился. Все квесты карты покажет кнопка «Все».</p> : <State loading={wait.loading} error={wait.error} />)}
       {quests.length === 0 && !waiting && <p className="k-note">{total ? 'Точек этих квестов на схеме нет.' : scope === 'current' ? 'Открытых сейчас квестов на этой карте нет. Все квесты карты покажет кнопка «Все».' : 'Квестов на этой карте нет.'}</p>}
       {quests.length > 0 && <p className="k-note">Нажмите на квест, и схема покажет его точки.</p>}
       {noPoint.length > 0 && (

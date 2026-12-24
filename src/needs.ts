@@ -9,7 +9,7 @@ export type Use = { label: string; count: number; fir: boolean; kind: 'quest' | 
 export type Need = { id: string; total: number; fir: number; uses: Use[] };
 /** Цель «сдать любой из списка» — в общий счёт не идёт */
 export type Choice = { key: string; label: string; text: string; count: number; fir: boolean; items: string[] };
-export type NeedsResult = { needs: Record<string, Need>; choices: Choice[]; money: Record<string, number>; /** фракция, по которой считали; пусто — обе */ faction: string };
+export type NeedsResult = { needs: Record<string, Need>; choices: Choice[]; money: Record<string, number>; /** фракция, по которой считали; пусто — обе */ faction: string; /** отметки, по которым считали */ done?: Record<string, true> };
 
 export type NeedsInput = {
   tasks: Task[];
@@ -62,7 +62,7 @@ export function computeNeeds({ tasks, stations, done, faction = '', src = 'all',
       }
     }
   }
-  return { needs, choices, money, faction };
+  return { needs, choices, money, faction, done };
 }
 
 /** Для чего нужен: «квестов», «убежища» или «квестов и убежища» */

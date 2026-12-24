@@ -8,12 +8,13 @@ import type { RouteId } from './routes';
 /** Дополнительные слова, по которым находится раздел (кроме названия и подсказки) */
 export const ROUTE_WORDS: Partial<Record<RouteId, string>> = {
   home: 'обзор, текущие задания, куда идти, что делать сейчас',
-  hideout: 'крафт крафты скрафтить производство',
+  hideout: 'крафт крафты скрафтить производство, верстак, станция, станции, уровень убежища, круг сектантов, генератор, медблок, кухня',
   market: 'что продать, кому продать, барахолка',
   needs: 'что оставить, что не продавать',
   raid: 'друзья, команда, тиммейты',
   maps: 'выходы, эвакуация',
-  traders: 'торговец, ассортимент, бартер',
+  traders: 'торговец, ассортимент, бартер, лояльность, уровень лояльности',
+  quests: 'уровень ЧВК, мой уровень',
 };
 
 /** Что сделать после перехода (или вместо него). Выполняет components/GlobalSearch.tsx */
@@ -47,16 +48,19 @@ const ACTIONS: Action[] = [
   { id: 'theme', title: 'Тема оформления', sub: 'Открыть выбор темы', icon: 'more',
     words: 'тема, настройки, цвета, оформление', act: { type: 'theme' } },
   { id: 'goons', title: 'Кочевники: Рыцарь, Птичий Глаз, Большая Труба', sub: 'Где их искать', icon: 'bosses',
-    words: 'кочевники, гуны, гоны, гонщики, goons', href: '#/bosses/knight' },
+    words: 'кочевники, гуны, гунны, гоны, гонщики, goons', href: '#/bosses/knight' },
   ...PEN_CHIPS.map((c): Action => ({
     id: 'pen' + c, title: `Патроны: пробивает ${c} класс`, sub: 'Оружие и патроны → «Патроны»', icon: 'weapons',
     words: `пробитие, пробить броню ${c} класса, патрон`, href: '#/weapons', act: { type: 'pen', cls: c }, need: ['проб', 'клас'],
   })),
 ];
 
-/** Все пункты-действия; выходы — по одному на карту, когда карты загружены */
-export const actions = (maps: { id: string; name: string }[] = []): Action[] => [
+/** Все пункты-действия; выходы — по одному на карту, торговцы — по имени, когда данные загружены */
+export const actions = (maps: { id: string; name: string }[] = [], traders: { id: string; name: string; slug?: string }[] = []): Action[] => [
   ...ACTIONS,
+  ...traders.map((t): Action => ({
+    id: 'trader-' + t.id, title: t.name, sub: 'Торговец: что продаёт и что вам доступно', icon: 'market', words: '', href: `#/traders/${t.slug || t.id}`,
+  })),
   ...maps.map((m): Action => ({
     id: 'exits-' + m.id, title: `Выходы: ${m.name}`, sub: 'Схема карты с выходами', icon: 'maps',
     words: `выходы на карте, эвакуация, выход на ${m.name}`, href: '#/maps', act: { type: 'map', id: m.id }, need: ['выход', 'эвакуац'],

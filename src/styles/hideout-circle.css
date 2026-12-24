@@ -1,7 +1,7 @@
 /* Круг сектантов (Circle.tsx): тёмная комната, свечи загораются по мере суммы. --lit — доля горящих, 0…1. */
 .ci { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr); gap: 24px 32px; align-items: start;
   --fire: color-mix(in srgb, var(--st-warn) 78%, var(--accent2)); --stone: color-mix(in srgb, var(--muted) 26%, var(--sunken)); }
-.ci-main { min-width: 0; }
+.ci-main { min-width: 0; scroll-margin-top: calc(var(--topbar-h, 0px) + 8px); }
 .ci-stage { position: relative; aspect-ratio: 8 / 5; overflow: clip; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--sunken); }
 .ci-room { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ci-room .wall { fill: color-mix(in srgb, var(--stone) 42%, var(--sunken)); }

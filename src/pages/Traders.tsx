@@ -1,5 +1,5 @@
 // Торговцы: что продают и меняют, что из этого доступно и что сделать, чтобы открыть остальное.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData, State, Img, norm } from '../ui';
 import { loadBarters, num, rub } from '../api';
 import type { Item, Trader } from '../api';
@@ -12,7 +12,7 @@ import TraderTimers from '../components/TraderTimers';
 import PageHeader, { plural } from '../components/PageHeader';
 import RefEmpty from '../components/RefEmpty';
 import MoreButton from '../components/MoreButton';
-import { LevelPicker, Reqs, Seg, Status } from '../components/kit';
+import { Fold, LevelPicker, Reqs, Seg, Status, bringUp } from '../components/kit';
 import { accessReqs, cash, traderHref, useWorld } from '../components/hideout/data';
 import { subPath } from '../components/hideout/view';
 
@@ -43,6 +43,10 @@ export default function Traders() {
   const [limit, setLimit] = useState(STEP);
   const nq = norm(q.trim());
   useEffect(() => setLimit(STEP), [slug, nq, show, kind]);
+  // Телефон: список торговцев и фильтры выше товаров, без прокрутки кажется, что нажатие не сработало
+  const shown = useRef('');
+  const ready = !!w.traders.data && !!items.data && !!barters.data && !!player;
+  useEffect(() => { if (ready && shown.current !== slug) { shown.current = slug; bringUp('.tr-head'); } }, [slug, ready]);
 
   // Ассортимент каждого торговца; торговцев без товаров (Скупщик, Смотритель) в списке нет
   const stock = useMemo(() => {
@@ -58,15 +62,14 @@ export default function Traders() {
   const groups = (nq ? stock || [] : cur ? [cur] : []).map((x) => ({ t: x.t, list: x.list.filter(pass) })).filter((x) => x.list.length > 0);
   const total = groups.reduce((a, g) => a + g.list.length, 0);
   const reset = () => { setQ(''); setShow('all'); setOnly(false); setKind('all'); };
-  const setLL = (t: Trader, n: number) => progress.setMarks((m) => llChanges(m, t.name, n)).catch(() => { /* saveError покажем ниже */ });
+  const setLL = (t: Trader, n: number) => progress.setMarks((m) => llChanges(m, t.name, n)).catch(() => { /* о сбое скажет общая плашка */ });
   let left = limit;
 
   return (
     <section className="tr">
       <PageHeader route="traders" sub="Что продают и меняют, что вам доступно и как открыть остальное." />
-      <TraderTimers />
+      <div className="tr-timers"><Fold head={<span className="k-grow">Когда обновится ассортимент</span>}><TraderTimers /></Fold></div>
       {progress.loadError && <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. <button className="btn small" onClick={progress.reload}>Повторить</button></div>}
-      {progress.source === 'account' && progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
       <State loading={items.loading || tasks.loading || barters.loading || w.traders.loading} error={items.error || tasks.error || barters.error || w.traders.error} />
       {stock && player && cur && (
         <div className="tr-cols">
@@ -83,8 +86,8 @@ export default function Traders() {
           <div className="tr-main">
             <div className="k-row tr-tools">
               <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найти товар у всех торговцев" aria-label="Найти товар у всех торговцев" />
-              <Seg label="Доступность" value={show} onChange={(v) => { setShow(v); setOnly(v === 'locked'); }} items={[['all', 'Все'], ['ok', 'Доступно мне'], ['locked', 'Закрыто']]} />
-              <Seg label="Как купить" value={kind} onChange={setKind} items={[['all', 'Любые'], ['cash', 'За деньги'], ['barter', 'Обмен']]} />
+              <Seg label="Доступность" value={show} onChange={(v) => { setShow(v); setOnly(v === 'locked'); bringUp('.tr-tools'); }} items={[['all', 'Все'], ['ok', 'Доступно мне'], ['locked', 'Закрыто']]} />
+              <Seg label="Как купить" value={kind} onChange={(v) => { setKind(v); bringUp('.tr-tools'); }} items={[['all', 'Любые'], ['cash', 'За деньги'], ['barter', 'Обмен']]} />
             </div>
             {!nq && <TraderHead t={cur.t} player={player} level={storedLL(progress.done, cur.t.name)} disabled={!progress.canEdit} onLevel={(n) => setLL(cur.t, n)} />}
             {total === 0 && (show === 'ok' && !nq
@@ -115,7 +118,7 @@ function TraderHead({ t, player, level, disabled, onLevel }: { t: Trader; player
         <h2>{t.name}</h2>
         <p>{level ? `Ваша лояльность ${level}.` : min > 1 ? `Лояльность не указана. По квестам она не ниже ${min}.` : 'Выберите свою лояльность, чтобы увидеть, что вам доступно.'}</p>
       </div>
-      {t.levels.length > 1 && <LevelPicker name={`${t.name}: ваша лояльность`} level={level} max={t.levels.length} labelOf={llName} disabled={disabled} onChange={onLevel} />}
+      {t.levels.length > 1 && <div className="tr-ll"><span aria-hidden="true">Ваша лояльность</span><LevelPicker name={`${t.name}: ваша лояльность`} level={level} max={t.levels.length} labelOf={llName} disabled={disabled} onChange={onLevel} /></div>}
       {task && <Reqs list={accessReqs([{ kind: 'quest', ok: false, id: task.id, name: task.name, active: false, onStart: false, opensTrader: true }], player)} />}
     </div>
   );

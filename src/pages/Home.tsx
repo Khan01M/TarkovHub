@@ -61,7 +61,7 @@ export default function Home() {
   // (побочные отметки «взят»/«провален» ставит и откатывает setMarksUndoable)
   const markDone = (t: QuestTask) => {
     const { undo, saved } = progress.setMarksUndoable({ [t.id]: true });
-    saved.catch(() => { /* ошибку сохранения показывает плашка над разделами */ });
+    saved.catch(() => { /* о сбое скажет общая плашка MarksAlert */ });
     toast(`Выполнен: ${t.name}`, undo ? { undo } : {});
   };
 
@@ -76,7 +76,7 @@ export default function Home() {
   }, [startN]);
 
   const busy = loading || progress.loading || open.loading || tasks.loading;
-  const known = !!openIds && !!data && !!tasks.data && !progress.loading;
+  const known = !!openIds && !!data && !!tasks.data && !progress.loading && !progress.loadError;
   const fail = error || open.error || tasks.error;
 
   return (
@@ -89,7 +89,7 @@ export default function Home() {
 
       {progress.loadError && (
         <div className="alert ux-home-alert" role="alert">
-          <span>Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Список ниже может быть неточным.</span>
+          <span>Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Пока его нет, текущие квесты не посчитать.</span>
           <button type="button" className="btn small" onClick={progress.reload}>Повторить</button>
         </div>
       )}
@@ -124,10 +124,10 @@ export default function Home() {
         {fail && <State loading={false} error={`список квестов не загрузился (${fail}), поэтому текущие задания не посчитать`} />}
         <div className="ux-home-cols">
           <div className="ux-home-main">
-            <section aria-labelledby="ux-home-go">
+            {!progress.loadError && <section aria-labelledby="ux-home-go">
               <h2 id="ux-home-go">Куда идти</h2>
               <RaidHeader rows={known ? mapRows : null} busy={busy} goMap={cur.pick} />
-            </section>
+            </section>}
             {known && <Taken taken={taken} openN={current.length} canEdit={progress.canEdit} onDone={markDone} />}
           </div>
           <div className="ux-home-side"><StoryNow /></div>

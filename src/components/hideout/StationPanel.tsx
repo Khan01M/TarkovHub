@@ -16,8 +16,10 @@ import Crafts from './Crafts';
 /** Лояльность торговца для стройки: ok — хватает, false — указана меньше, null — игрок её не указал */
 export type LlCheck = (trader: string, level: number) => boolean | null;
 
-export default function StationPanel({ s, v, crafts, craftsError, list, player, ll, covered, onStation, onClose }: {
+export default function StationPanel({ s, v, crafts, craftsError, list, player, dataError, ll, covered, onStation, onClose }: {
   s: Station; v: HideoutView; crafts: Craft[] | null; craftsError: string | null; list: Item[] | null; player: Player | null; ll: LlCheck;
+  /** Предметы, квесты или торговцы не загрузились: без них доступ к крафтам не посчитать */
+  dataError: string | null;
   covered: boolean; onStation: (id: string) => void; onClose: () => void;
 }) {
   const b = v.built(s), next = v.next(s), max = s.levels.length;
@@ -37,7 +39,7 @@ export default function StationPanel({ s, v, crafts, craftsError, list, player, 
       {craftsError && !crafts && <div className="alert">Крафты не загрузились: {craftsError}</div>}
       {cur === 'crafts' && (list && player
         ? <Crafts key={s.id} station={s} crafts={own} list={list} items={v.items} player={player} onItem={v.onItem} />
-        : <State loading error={null} />)}
+        : <State loading={!dataError} error={dataError} />)}
       {cur === 'next' && <NextLevel s={s} v={v} ll={ll} onStation={onStation} title={!hasCrafts} />}
     </Sheet>
   );

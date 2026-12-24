@@ -14,7 +14,7 @@ import type { Player } from '../../traderStock';
 import { toast } from '../Toast';
 import RefEmpty from '../RefEmpty';
 import MoreButton from '../MoreButton';
-import { ItemTile, Seg, Section, Status } from '../kit';
+import { ItemTile, Seg, Section, Status, bringUp } from '../kit';
 import { CIRCLE } from './rooms';
 import { hours } from './view';
 import type { HideoutView } from './view';
@@ -75,7 +75,7 @@ export default function Circle({ v, mode, list, tasks, done, faction, player }: 
           ) : res.recipe ? <Match m={res.recipe} v={v} /> : (
             <div className="ci-verdict">
               <b>{res.hours == null ? 'Круг это не оценит' : res.sixHourChance ? <>Ритуал 6 или {res.hours} ч</> : <>Ритуал {res.hours} ч</>}</b>
-              <p>{res.hours == null ? 'У этих предметов нет базовой цены.'
+              <p>{res.hours == null ? (res.problems.some((p) => p.kind === 'notAccepted') ? 'Эти предметы в сумму не идут, причина указана ниже.' : 'У этих предметов нет базовой цены.')
                 : res.sixHourChance ? `С шансом ${res.sixHourChance * 100} % ритуал займёт 6 часов и даст вещи для взятых квестов и следующих уровней убежища. Это шанс ритуала, а не конкретной вещи.`
                   : res.rare ? <>Сумма для редких вещей набрана. До шанса на 6-часовой ритуал не хватает {rub(res.toSixHour?.base)} базовой цены.</>
                     : <>До редких вещей не хватает {rub(res.toRare?.base)} базовой цены, до шанса на 6-часовой ритуал {rub(res.toSixHour?.base)}.</>}</p>
@@ -109,7 +109,7 @@ export default function Circle({ v, mode, list, tasks, done, faction, player }: 
 
       <div className="ci-side">
         <Seg label="Что вы хотите сделать" value={tab} onChange={setTab} items={[['put', 'Кладу это'], ['want', 'Хочу вещь'], ['recipes', 'Рецепты']]} />
-        {tab === 'put' && <PutTab v={v} list={list} mode={mode} amulet={amulet} player={player} onAdd={(it) => change(it.id, 1)} onPlan={(p) => setPut(p.items.map(({ id, count }) => ({ id, count })))} />}
+        {tab === 'put' && <PutTab v={v} list={list} mode={mode} amulet={amulet} player={player} onAdd={(it) => change(it.id, 1)} onPlan={(p) => { setPut(p.items.map(({ id, count }) => ({ id, count }))); bringUp('.ci-main'); }} />}
         {tab === 'want' && <WantTab v={v} list={list} mode={mode} tasks={tasks} done={done} faction={faction} onPut={putRecipe} onHigh={() => setTab('put')} />}
         {tab === 'recipes' && <RecipesTab v={v} mode={mode} onPut={putRecipe} />}
         <p className="k-note">{built ? '' : 'Круг у вас не построен, но считать можно уже сейчас. '}Пороги и составы рецептов собрали игроки: сама игра их не публикует.</p>

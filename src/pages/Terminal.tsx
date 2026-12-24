@@ -156,7 +156,6 @@ export default function Terminal() {
           {progress.source === 'account' ? <>Отметки сохраняются в аккаунте <b>{auth.name}</b> — друзья видят их в разделе «Команда».</> : <>Отметки сохраняются на этом устройстве.</>}
         </div>
       </div>
-      {progress.source === 'account' && progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
       {progress.loadError && <div className="alert">Не удалось загрузить прогресс: {progress.loadError}. Пока он не загружен, отметки менять нельзя. <button className="btn small" onClick={progress.reload}>Повторить</button></div>}
 
       <nav className="chips pg-toc tm-toc" aria-label="Разделы страницы">
@@ -320,7 +319,7 @@ function Passes({ data }: { data: TerminalData }) {
                 </div>
               </div>
               {it.buy.length > 0 && (
-                <div className="small">{it.buy.map((b, i) => <div key={i} className="kv"><span>Купить: {b.vendor.replace(/ур\. (\d)/, 'уровень $1')}</span><b>{rub(b.price)}</b></div>)}</div>
+                <div className="small">{it.buy.map((b, i) => <div key={i} className="kv"><span>Купить: {b.vendor}</span><b>{rub(b.price)}</b></div>)}</div>
               )}
               {isLetter && <div className="small muted">Лимит — 2 шт. за сброс торговца.{'\u00a0'}<Unverified text="по гайдам" /></div>}
               {recipes.map((c) => (

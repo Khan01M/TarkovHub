@@ -10,7 +10,7 @@
 .ux-maps .page-head .k-tabs { margin: 0; border-bottom: 0; }
 .ux-maps .page-head .k-tabs a { padding: 0 4px; }
 .ux-maps-pick { margin-bottom: 12px; }
-.ux-maps-pick .chip b { color: inherit; opacity: .8; }
+.ux-maps-pick .chip b { color: inherit; }
 
 /* ---------- слои над схемой ---------- */
 .ux-maps-layers { display: flex; gap: 6px; margin: 0 0 8px; }

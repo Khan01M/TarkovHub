@@ -800,10 +800,6 @@ function ProgressPanel({ progress }: { progress: Progress }) {
         <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Пока он не загружен, отметки менять нельзя.
           <button className="btn small" onClick={progress.reload}>Повторить</button></div>
       )}
-      {source === 'account' && progress.saveError && (
-        <div className="alert">Не удалось сохранить отметок: {Object.keys(progress.unsaved).length}. Они остались на экране, но в аккаунт не попали. ({progress.saveError})
-          <button className="btn small" onClick={progress.retry}>Повторить</button></div>
-      )}
       {progress.rejected > 0 && (
         <div className="alert">Не удалось сохранить отметок: {progress.rejected} — сервер их не принимает ({progress.rejectError}). Повтор не поможет; если повторяется — сообщите администратору.</div>
       )}

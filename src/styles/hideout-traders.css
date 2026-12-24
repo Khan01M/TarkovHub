@@ -14,6 +14,14 @@
 .tr-head p { margin: 2px 0 0; color: var(--muted); }
 .tr-head .k-reqs { flex: 1 1 100%; }
 .tr-head .k-levels button { width: 48px; flex: 0 0 auto; }
+.tr-head, .tr-tools { scroll-margin-top: calc(var(--topbar-h) + 8px); }
+.tr-ll { display: grid; gap: 4px; }
+.tr-ll > span { color: var(--muted); font-size: 14px; }
+.tr-timers { margin: 0 0 12px; }
+.tr-timers .k-fold { border-bottom: 1px solid var(--line); }
+.tr-timers .k-fold-head { min-height: 48px; }
+.tr-timers .tt-card { padding: 0; border: 0; background: none; box-shadow: none; }
+.tr-timers .tt-card .title { display: none; }
 .tr-shelf { margin-top: 28px; }
 .tr-shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding-bottom: 8px; border-bottom: 5px solid color-mix(in srgb, var(--st-warn) 26%, var(--sunken)); }
 .tr-shelf-head :is(h2, h3) { margin: 0; font-family: var(--font-head); font-weight: 500; font-size: 20px; }
@@ -43,7 +51,7 @@ span.tr-price b { color: var(--text); font-weight: 500; }
   .tr-rail { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 0 8px; }
   .tr-head { margin-top: 16px; }
   .tr-goods { grid-template-columns: minmax(0, 1fr); }
-  .tr-head .k-levels { flex: 1 1 100%; }
+  .tr-ll { flex: 1 1 100%; }
   .tr-head .k-levels button { flex: 1 1 44px; }
 }
 /* Телефон: имена в три колонки без подписи, чтобы товары были ближе; лояльность видна ниже у выбранного */

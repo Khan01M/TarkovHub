@@ -72,7 +72,6 @@ export default function Collector() {
         <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}.
           <button className="btn small" onClick={progress.reload}>Повторить</button></div>
       )}
-      {progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
       <State loading={loading} error={tasks.error || items.error} />
       {!loading && tasks.data && !task && <RefEmpty text="Квест «Коллекционер» не найден в данных" hint="Данные tarkov.dev могли измениться, загляните позже." />}
       {task && (

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { loadItems, loadTasks, loadMaps } from '../api';
+import { loadItems, loadTasks, loadMaps, loadTraders } from '../api';
 import type { Item } from '../api';
 import { GUIDES } from '../guides';
 import { ROUTES } from '../routes';
 import { Icon, IconName, ICON_NAMES } from '../icons';
 import { Img } from '../ui';
-import { useModalHistory } from '../modalHistory';
+import { useModalFocus, useModalHistory } from '../modalHistory';
 import { K } from '../storage';
 import { searchAll, flatHits, MIN_QUERY, Hit, SearchSource } from '../search';
 import type { Act } from '../searchWords';
@@ -72,7 +72,7 @@ type Src = { data: Loaded; items: Item[] | null; loading: boolean };
 function useSearchData(active: boolean): Src {
   const [d, setD] = useState<Loaded>({ guides: GUIDES });
   const [items, setItems] = useState<Item[] | null>(null);
-  const [pending, setPending] = useState(3);
+  const [pending, setPending] = useState(4);
   const [started, setStarted] = useState(false);
   if (active && !started) setStarted(true);
   useEffect(() => {
@@ -82,6 +82,11 @@ function useSearchData(active: boolean): Src {
     // Данные грузятся при первом открытии окна (предметы тяжёлые, при старте сайта их не тянем); дальше — из кэша api.ts
     loadItems().then((r) => { if (alive) { setItems(r.items); setD((x) => ({ ...x, items: r.items })); } }).catch((e) => console.warn('search items:', e)).finally(done);
     loadTasks().then((r) => { if (alive) setD((x) => ({ ...x, quests: r.tasks })); }).catch((e) => console.warn('search tasks:', e)).finally(done);
+    // Только торговцы с товаром: у Скупщика и Смотрителя страницы нет
+    Promise.all([loadTraders(), loadItems()]).then(([t, r]) => {
+      const sells = new Set(r.items.flatMap((i) => (i.offers || []).map((o) => o.trader)));
+      if (alive) setD((x) => ({ ...x, traders: t.traders.filter((v) => sells.has(v.id)) }));
+    }).catch((e) => console.warn('search traders:', e)).finally(done);
     loadMaps().then((r) => { if (alive) setD((x) => ({ ...x, maps: r.maps, bosses: r.bosses })); }).catch((e) => console.warn('search maps:', e)).finally(done);
     return () => { alive = false; };
   }, [started]);
@@ -111,6 +116,8 @@ function SearchDialog({ src, initial, onClose, onItem, onQuery }: {
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useModalFocus(box);
   const { data, items, loading } = src;
   const groups = useMemo(() => searchAll(q, { routes: ROUTES, ...data }), [q, data]);
   const hits = useMemo(() => flatHits(groups), [groups]);
@@ -161,7 +168,7 @@ function SearchDialog({ src, initial, onClose, onItem, onQuery }: {
   let i = -1;
   return (
     <div className="gs-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="gs-dialog" role="dialog" aria-modal="true" aria-label="Поиск по сайту">
+      <div ref={box} className="gs-dialog" role="dialog" aria-modal="true" aria-label="Поиск по сайту">
         <div className="gs-field">
           <SearchGlyph size={20} />
           <input ref={input} className="gs-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}

@@ -108,7 +108,7 @@ export default function Needs() {
             q={q} setQ={setQ} sort={sort} setSort={setSort} hideGot={hideGot} setHideGot={setHideGot}
             active={scoped && scope === 'next' ? 1 : 0} onReset={() => setScope('all')}
             filters={scoped && <label className="k-check"><input type="checkbox" checked={scope === 'next'} onChange={(e) => setScope(e.target.checked ? 'next' : 'all')} />Убежище: только следующий уровень</label>}
-            empty={<RefEmpty icon={<CheckIcon />} text="Ничего не нужно" hint={view === 'all' ? 'Все квесты выполнены и убежище построено, можно продавать.' : 'Для этого среза предметы не нужны.'}
+            empty={<RefEmpty icon={<CheckIcon />} text="Ничего не нужно" hint={view === 'all' ? (scope === 'next' ? 'Для квестов и следующих уровней убежища предметы не нужны. Уровни дальше сейчас не посчитаны.' : 'Все квесты выполнены и убежище построено, можно продавать.') : 'Для этого среза предметы не нужны.'}
               onReset={view === 'all' ? undefined : () => setView('all')} resetLabel="Показать все" />} />
         </>
       )}

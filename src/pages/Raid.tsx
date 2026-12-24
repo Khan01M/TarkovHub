@@ -6,10 +6,11 @@ import { wikiUrl } from '../wiki';
 import { loadMaps, loadTasks, type Task } from '../api';
 import { useTeam } from '../progress';
 import { availabilityFor, forFaction } from '../questAvail';
-import { canonMap } from '../mapQuests';
+import { canonMap, questMaps } from '../mapQuests';
+import { ANY_MAP } from '../questFilters';
 import { locName } from '../logimport';
 import { extractGroups, type ExtractFaction } from '../raid';
-import { useStored } from '../storage';
+import { K, useStored } from '../storage';
 import {
   bossRows, giveList, mapChoices, myQuests, pct, raidKit, splitObjectives, storySteps, teamQuests,
 } from '../raidPlan';
@@ -46,9 +47,9 @@ export default function Raid() {
   const choices = useMemo(() => mapChoices(maps.map((m) => m.name)), [maps]);
   // Вариант карты (ночной Завод) здесь — основная карта
   const map = cur.name;
-  const counts = useMemo(() => (openIds && tasksD.data
+  const counts = useMemo(() => (openIds && tasksD.data && !progress.loadError
     ? Object.fromEntries([...choices.map((m) => [m, 0]), ...mapRows.map((r) => [r.name, r.tasks])]) as Record<string, number>
-    : undefined), [openIds, tasksD.data, choices, mapRows]);
+    : undefined), [openIds, tasksD.data, choices, mapRows, progress.loadError]);
 
   // Карта и её варианты (ночной Завод, Эпицентр 21+): id — для целей из questdata, основная — для боссов и выходов
   const variants = useMemo(() => maps.filter((m) => canonMap(m.name) === map), [maps, map]);
@@ -59,6 +60,9 @@ export default function Raid() {
   const tasks = useMemo(() => forFaction(all, faction), [all, faction]);
   const avail = useMemo(() => availabilityFor(tasks, done), [tasks, done]);
   const mine = useMemo(() => myQuests(tasks, avail, map), [tasks, avail, map]);
+
+  // Открытые квесты без привязки к карте: в числа карт не входят, но делать их можно в любом рейде
+  const anyCount = useMemo(() => tasks.filter((t) => avail[t.id]?.state === 'open' && !questMaps(t).length).length, [tasks, avail]);
 
   const meMarks = useMemo(() => new Set(Object.keys(done).filter((k) => done[k])), [done]);
   const mates = team.team.filter((t) => !t.me);
@@ -98,6 +102,8 @@ export default function Raid() {
   const loading = (!tasksD.data && tasksD.loading) || (!mapsD.data && mapsD.loading);
   const error = tasksD.error || mapsD.error;
   const ready = !!tasksD.data && !!mapsD.data && !!map;
+  // Без прогресса план вышел бы как для новичка: оставляем только то, что от него не зависит
+  const plan = !progress.loadError;
   // Куда идти, если здесь пусто: карта с наибольшим числом открытых квестов
   const best = mapRows.find((r) => r.name !== map);
   const anchorCounts = [!qd && qdLoading && mine.length > 0 ? '…' : kitCount, mine.length, bosses.length, exitCount];
@@ -114,16 +120,16 @@ export default function Raid() {
       {ready && fromLogs && <p className="ux-raid-hint">«{map}» — карта вашего последнего рейда по логам игры.</p>}
 
       {progress.loadError && (
-        <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Список квестов может быть неточным.
+        <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Без него план был бы неверным, поэтому ниже только боссы и выходы.
           <button className="btn small" onClick={progress.reload}>Повторить</button></div>
       )}
       <State loading={loading} error={error} />
 
       {ready && (
         <>
-          <Anchors counts={anchorCounts} />
+          <Anchors key={String(plan)} counts={anchorCounts} skip={plan ? 0 : 2} />
           <div className="rp-grid">
-            <div className="rp-main">
+            {plan && <div className="rp-main">
               <div id="raid-take" className="ux-raid-block" tabIndex={-1}>
                 <Kit key={map} kit={kit} give={give} items={qd?.items} busy={qdLoading} failed={!!qdError} empty={!mine.length} />
               </div>
@@ -149,9 +155,12 @@ export default function Raid() {
                       </div>
                     </div>
                   )}
+                  {anyCount > 0 && (
+                    <p className="small rp-note"><a className="link" href="#/quests" onClick={showAnyMap}>Ещё {anyCount} {plural(anyCount, ['открытый квест', 'открытых квеста', 'открытых квестов'])} на любой карте →</a></p>
+                  )}
                 </Section>
               </div>
-            </div>
+            </div>}
 
             <div className="rp-side">
               <div id="raid-bosses" className="ux-raid-block" tabIndex={-1}>
@@ -188,7 +197,7 @@ export default function Raid() {
             </div>
           </div>
 
-          <div className="ux-raid-folds">
+          {plan && <div className="ux-raid-folds">
             {story.length > 0 && (
               <Fold head={<span className="ux-raid-head"><b>Сюжет на этой карте</b><span className="muted small">{story.length} {plural(story.length, ['шаг', 'шага', 'шагов'])}</span></span>}>
                 <ul className="rp-list rp-steps">
@@ -228,16 +237,16 @@ export default function Raid() {
                 <RaidItems bare data={qd} current={current} done={done} chosen={cur.chosen ? cur.name : ''} pick={cur.pick} />
               </Fold>
             )}
-          </div>
+          </div>}
         </>
       )}
     </section>
   );
 }
 
-/** Липкие якоря под шапкой. Кнопки, а не ссылки: адрес после # занят разделом */
-function Anchors({ counts }: { counts: (number | string)[] }) {
-  const [on, setOn] = useState<string>(ANCHORS[0].id);
+/** Липкие якоря под шапкой. Кнопки, а не ссылки: адрес после # занят разделом. skip — сколько первых блоков сейчас не показано */
+function Anchors({ counts, skip }: { counts: (number | string)[]; skip: number }) {
+  const [on, setOn] = useState<string>(ANCHORS[skip].id);
   const bar = useRef<HTMLElement>(null);
   useSpy(bar, setOn);
   const go = (id: string) => {
@@ -248,7 +257,7 @@ function Anchors({ counts }: { counts: (number | string)[] }) {
   };
   return (
     <nav className="ux-raid-anchors" aria-label="Разделы плана" ref={bar}>
-      {ANCHORS.map((x, i) => (
+      {ANCHORS.map((x, i) => i >= skip && (
         <button type="button" key={x.id} aria-current={x.id === on ? 'location' : undefined} onClick={() => go(x.id)}>
           {x.label} <span className="k-num">{counts[i]}</span>
         </button>
@@ -307,6 +316,16 @@ function QuestRow({ t, taken, done, canEdit, onDone, onToggle, split, mapName }:
   );
 }
 
+/** «Квесты» с фильтром «Любая карта»: открытые сейчас у всех торговцев, без прочих фильтров */
+function showAnyMap() {
+  try {
+    sessionStorage.setItem(K.quests.map, ANY_MAP);
+    for (const k of [K.quests.q, K.quests.kappa, K.quests.hideDone, K.quests.friendsDone]) sessionStorage.removeItem(k);
+    localStorage.setItem('questsScope', 'open');
+    localStorage.setItem('questsTrader', '');
+  } catch { /* хранилище недоступно — просто откроем «Квесты» */ }
+}
+
 type ItemRef = { name: string; icon?: string };
 function Kit({ kit, give, items, busy, failed, empty }: {
   kit: ReturnType<typeof raidKit> | null; give: ReturnType<typeof giveList>; items?: Record<string, ItemRef>; busy: boolean; failed: boolean;
@@ -328,6 +347,7 @@ function Kit({ kit, give, items, busy, failed, empty }: {
   if (note) return <Section title="Взять с собой"><p className="muted small">{note}</p></Section>;
   return (
     <Section title="Взять с собой" aside={<>в рюкзаке <b className="r6-num">{packed.size}</b> из {count}</>}>
+      {!kit && failed && <p className="small rp-note" role="status">Ключи и метки не загрузились, список неполный. Обновите страницу, когда появится сеть.</p>}
       {kit && kit.keys.length > 0 && (
         <>
           <h4 className="rp-h">Ключи</h4>

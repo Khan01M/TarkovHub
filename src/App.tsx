@@ -24,6 +24,7 @@ import GlobalSearch, { REMOUNT_EVENT } from './components/GlobalSearch';
 import { useAuth, signIn, signOut, recheckAuth } from './auth';
 import { ownerLock } from './account';
 import { useSaveState } from './progress';
+import { failText } from './failText';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
 import { Icon } from './icons';
 import { ROUTES, Route, RouteId, menuId, moreGroups, moreRoutes, resolveHash, routeById, shortName } from './routes';
@@ -109,7 +110,7 @@ export default function App() {
       <ToastHost />
       {/* Слежение за папкой Logs: новые события применяются, пока открыт сайт, на любой странице */}
       <LogWatchApplier siteMode={mode} />
-      <MarksAlert mode={mode} />
+      <MarksAlert mode={mode} own={current.id === 'promo'} />
       <ServerAlert />
       <main className="content" key={current.id + mode + visit}>
         <ErrorBoundary key={current.id + mode + visit}>
@@ -192,11 +193,29 @@ function logout() {
     (e) => { console.warn('signOut:', e); toast('Не удалось выйти — проверьте сеть и попробуйте ещё раз'); });
 }
 
-/** Почему отметки сейчас не меняются или не сохранились — на любой странице */
-function MarksAlert({ mode }: { mode: GameMode }) {
+/** Почему отметки сейчас не меняются или не сохранились — на любой странице.
+ *  own — страница сама говорит о сбое записи (Промокоды: там отметки сразу двух режимов) */
+function MarksAlert({ mode, own }: { mode: GameMode; own: boolean }) {
   const a = useAuth();
   const lock = ownerLock(a);
   const local = useSaveState(mode, null);
+  const account = useSaveState(mode, a.status === 'allowed' ? a.userId : null);
+  const failed = a.status === 'allowed' && !!a.userId && !!account.unsaved && !!account.error;
+  // Плашка вверху, а отметку ставят и внизу страницы: один раз на сбой говорим ещё и сообщением.
+  // «Отменить» не затираем — ждём, пока погаснет
+  const told = useRef(false);
+  useEffect(() => { if (!account.unsaved) told.current = false; }, [account.unsaved]);
+  useEffect(() => {
+    if (!failed || told.current) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const say = () => {
+      if (hasUndoToast()) { t = setTimeout(say, 500); return; }
+      told.current = true;
+      toast('Отметки не сохранились в аккаунт. Подробности вверху страницы', { ms: 7000 });
+    };
+    say();
+    return () => clearTimeout(t);
+  }, [failed]);
   const [slow, setSlow] = useState(false); // обычная проверка входа длится доли секунды — не мигаем
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -208,7 +227,7 @@ function MarksAlert({ mode }: { mode: GameMode }) {
   if (lock && a.status === 'loading') return slow ? <div className="alert info" role="status">{lock}.</div> : null;
   if (lock) {
     return (
-      <div className="alert" role="status">{lock}. Причина: {a.error}. Проверяем снова сами, пока сайт открыт.{' '}
+      <div className="alert" role="status">{lock}. Причина: {failText(a.error)}. Проверяем снова сами, пока сайт открыт.{' '}
         <button className="btn small" disabled={busy} onClick={() => { setBusy(true); recheckAuth().finally(() => setBusy(false)); }}>{busy ? 'Проверяем…' : 'Повторить'}</button></div>
     );
   }
@@ -216,6 +235,12 @@ function MarksAlert({ mode }: { mode: GameMode }) {
     return (
       <div className="alert" role="alert">Отметки не сохранились ({local.unsaved}): {local.error}. Они пропадут, если закрыть вкладку.{' '}
         <button className="btn small" onClick={local.retry}>Повторить</button></div>
+    );
+  }
+  if (failed && !own) {
+    return (
+      <div className="alert" role="alert">Отметки не сохранились в аккаунт ({account.unsaved}): {account.error}. На этом устройстве они целы.{' '}
+        <button className="btn small" onClick={account.retry}>Повторить</button></div>
     );
   }
   return null;
@@ -270,7 +295,7 @@ function SaveDot({ mode, userId }: { mode: GameMode; userId: string }) {
   const on = !!unsaved && !!(error || late);
   // Первый раз за сессию объясняем, что это за точка
   useEffect(() => {
-    if (!on || hasUndoToast()) return; // не затираем «Отменить»; подскажем при следующем появлении точки
+    if (!on || error || hasUndoToast()) return; // о сбое скажет MarksAlert, «Отменить» не затираем
     try { if (sessionStorage.getItem(DOT_HINT)) return; sessionStorage.setItem(DOT_HINT, '1'); } catch { /* без sessionStorage — подсказываем каждый раз */ }
     toast('Отметки не сохранены — нажмите на точку, чтобы повторить');
   }, [on]);

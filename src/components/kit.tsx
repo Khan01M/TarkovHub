@@ -205,6 +205,14 @@ export function LevelPicker({ name, level, max, disabled, onChange, labelOf = (n
   );
 }
 
+/** На узком экране подвести к результату действия, если он выше или ниже видимой части.
+ *  Таймер: переход по адресу сам прокручивает страницу наверх, ждём, пока он закончит */
+export const bringUp = (selector: string) => setTimeout(() => {
+  const el = innerWidth <= 860 ? document.querySelector(selector) : null;
+  const top = el?.getBoundingClientRect().top;
+  if (el && top !== undefined && (top < 0 || top > innerHeight * 0.4)) el.scrollIntoView({ block: 'start' });
+}, 60);
+
 export function Section({ title, aside, children }: { title: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return <section className="k-sec"><div className="k-sec-head"><h3>{title}</h3>{aside && <span className="k-sub">{aside}</span>}</div>{children}</section>;
 }
