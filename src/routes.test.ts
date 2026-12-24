@@ -72,8 +72,8 @@ describe('меню — правило трёх кликов', () => {
 describe('дочерние разделы (parent)', () => {
   const children = ROUTES.filter((r) => r.parent);
 
-  it('«Коллекционер» — в «Нужном», «Терминал» — в «Сюжете», «Обзор» пока у Главной', () => {
-    expect(Object.fromEntries(children.map((r) => [r.id, r.parent]))).toEqual({ overview: 'home', collector: 'needs', terminal: 'story' });
+  it('«Коллекционер» — в «Нужном», «Терминал» — в «Сюжете»', () => {
+    expect(Object.fromEntries(children.map((r) => [r.id, r.parent]))).toEqual({ collector: 'needs', terminal: 'story' });
   });
 
   it('в меню и в «Ещё» их нет, родитель существует и сам не дочерний', () => {
@@ -96,7 +96,6 @@ describe('адреса', () => {
   // Все адреса, которые были на сайте до нового меню: ссылки у игроков, закладки, ярлыки приложения
   it.each([
     ['', 'home'], ['#', 'home'], ['#/', 'home'], ['#/home', 'home'],
-    ['#/overview', 'overview'], // W3-A включит ALIASES.overview и поменяет ожидание на home
     ['#/quests', 'quests'], ['#/raid', 'raid'], ['#/maps', 'maps'], ['#/market', 'market'], ['#/traders', 'traders'],
     ['#/weapons', 'weapons'], ['#/bosses', 'bosses'], ['#/hideout', 'hideout'], ['#/needs', 'needs'],
     ['#/collector', 'collector'], ['#/story', 'story'], ['#/terminal', 'terminal'], ['#/promo', 'promo'],
@@ -105,6 +104,12 @@ describe('адреса', () => {
     ['#quests', 'quests'],
   ])('%s открывает %s, адрес не меняется', (hash, id) => {
     expect(resolveHash(hash)).toEqual({ id });
+  });
+
+  it('«Обзор» растворён в Главной: старый адрес открывает её и меняется на новый', () => {
+    expect(resolveHash('#/overview')).toEqual({ id: 'home', redirect: '#/home' });
+    expect(resolveHash('#overview')).toEqual({ id: 'home', redirect: '#/home' });
+    expect(ROUTES.map((r) => r.id)).not.toContain('overview');
   });
 
   it('неизвестный адрес — Главная, хэш не трогаем (в нём может быть ответ входа)', () => {

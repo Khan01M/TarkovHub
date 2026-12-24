@@ -114,6 +114,11 @@ describe('searchAll — обычные слова игрока', () => {
     expect(first(q).href).toBe(href);
   });
 
+  it('«обзор» — раздел растворён, ведёт на Главную', () => {
+    expect(first('обзор')).toMatchObject({ kind: 'route', id: 'home', href: '#/home' });
+    expect(first('куда идти')).toMatchObject({ kind: 'route', id: 'home' });
+  });
+
   it('действие выше предметов с тем же словом', () => {
     const items = [{ id: 'x', name: 'Модуль памяти сервера', shortName: 'Сервер' }];
     expect(flatHits(searchAll('сервер', { routes: ROUTES, items })).map((h) => h.id)).toEqual(['servers', 'x']);

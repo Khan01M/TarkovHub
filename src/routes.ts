@@ -2,7 +2,7 @@
 // брали отсюда без циклов импорта (страницы сами импортируют PageHeader).
 import type { IconName } from './icons';
 
-export type RouteId = 'home' | 'overview' | 'quests' | 'raid' | 'maps' | 'market' | 'traders' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'collector' | 'story' | 'terminal' | 'promo' | 'guides' | 'news';
+export type RouteId = 'home' | 'quests' | 'raid' | 'maps' | 'market' | 'traders' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'collector' | 'story' | 'terminal' | 'promo' | 'guides' | 'news';
 export type GroupId = 'progress' | 'raid' | 'useful';
 
 /** Группы разделов: title и text — на Главной, menu — короткая подпись в «Ещё» на телефоне */
@@ -23,10 +23,7 @@ export const TOP_MAX = 8;
 export const TAB_MAX = 5;
 export const ROUTES: Route[] = [
   // Главная: на компьютере — логотип в шапке, на телефоне — первая вкладка
-  { id: 'home', label: 'Главная', icon: 'home', hint: 'С чего начать и все разделы', tab: true },
-  // «Обзор» из меню ушёл, его блоки разбирают Главная и «Рейд»; пока страница жива — дочерняя у Главной
-  { id: 'overview', label: 'Обзор', icon: 'overview', hint: 'Что делать сейчас: задания, куда идти, торговцы, команда',
-    card: 'Текущие задания: на какую карту идти и что взять с собой', group: 'progress', parent: 'home' },
+  { id: 'home', label: 'Главная', icon: 'home', hint: 'Что делать сейчас: куда идти и какие квесты взяты', tab: true },
   { id: 'raid', label: 'Рейд', icon: 'raid', hint: 'План на карту: квесты, команда, сюжет, боссы, выходы', group: 'raid', top: true, tab: true },
   { id: 'quests', label: 'Квесты', icon: 'quests', hint: 'Задания торговцев, отметки выполненного',
     card: 'Все задания торговцев. Здесь отмечаете выполненное', group: 'progress', top: true, tab: true },
@@ -57,8 +54,8 @@ export const ROUTES: Route[] = [
 ];
 
 /** Старый адрес → раздел, который его заменил: `#/старый/хвост` открывает `#/новый/хвост`, адрес в строке меняется
- *  без новой записи в истории (App.tsx). Пакет W3-A добавит сюда `overview: 'home'`, когда растворит страницу. */
-export const ALIASES: Record<string, RouteId> = {};
+ *  без новой записи в истории (App.tsx). «Обзор» растворён в Главной: его адрес остался в закладках и ярлыках. */
+export const ALIASES: Record<string, RouteId> = { overview: 'home' };
 
 /** Какой раздел открывает хэш. redirect — новый хэш, если адрес старый; неизвестный адрес — Главная, хэш не трогаем. */
 export function resolveHash(hash: string, aliases: Record<string, RouteId> = ALIASES): { id: RouteId; redirect?: string } {

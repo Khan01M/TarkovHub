@@ -6,10 +6,10 @@ import { plural } from './PageHeader';
 import { usePromo, promoCounts } from '../promoData';
 
 /** Быстрые действия на Главной: частые задачи — в один клик, без поиска по меню */
-type Action = { title: string; text: string; icon: IconName; href?: string; onClick?: () => void; main?: boolean };
+type Action = { title: string; text: string; icon: IconName; href?: string; onClick?: () => void };
 const ACTIONS: Action[] = [
-  { title: 'План на рейд', text: 'Карта, квесты, команда, боссы и выходы', icon: 'raid', href: '#/raid', main: true },
-  { title: 'Мои задания сейчас', text: 'Что делать и куда идти', icon: 'overview', href: '#/overview' },
+  { title: 'План на рейд', text: 'Карта, квесты, команда, боссы и выходы', icon: 'raid', href: '#/raid' },
+  { title: 'Все квесты', text: 'Отметить выполненное и взятое', icon: 'quests', href: '#/quests' },
   { title: 'Цена и нужен ли предмет', text: 'Поиск по названию', icon: 'market', onClick: () => openSearch() },
   { title: 'Что не продавать', text: 'Для квестов и убежища', icon: 'keep', href: '#/needs' },
   { title: 'Выходы и боссы', text: 'Схемы карт', icon: 'maps', href: '#/maps' },
@@ -27,7 +27,7 @@ export default function QuickActions() {
   const { active, check } = promoCounts(data.codes);
   const actions = [...ACTIONS, promoAction(active, check)];
   return (
-    <section className="nv-quick" aria-labelledby="nv-quick-h">
+    <section className="nv-quick ux-home-quick" aria-labelledby="nv-quick-h">
       <h2 id="nv-quick-h" className="nv-quick-h">Быстро</h2>
       <div className="nv-quick-grid nv-quick-grid-6">
         {actions.map((a) => {
@@ -40,7 +40,7 @@ export default function QuickActions() {
               </span>
             </>
           );
-          const cls = `card nv-quick-act${a.main ? ' nv-quick-main' : ''}`;
+          const cls = 'card nv-quick-act';
           return a.href
             ? <a key={a.href} className={cls} href={a.href}>{inner}</a>
             : <button key={a.title} type="button" className={cls} onClick={a.onClick} aria-haspopup="dialog">{inner}</button>;

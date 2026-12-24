@@ -11,7 +11,6 @@ import ResetFilters from '../components/ResetFilters';
 import MoreButton from '../components/MoreButton';
 import PageHeader from '../components/PageHeader';
 
-
 const CATS: [string, string][] = [
   ['', 'Все'], ['barter', 'Бартер'], ['keys', 'Ключи'], ['ammo', 'Патроны'], ['gun', 'Оружие'],
   ['mods', 'Модули'], ['meds', 'Медицина'], ['provisions', 'Еда/вода'], ['armor', 'Броня'],
@@ -61,6 +60,11 @@ export default function Market() {
     return r.sort(by[sort]);
   }, [data, q, cat, sort]);
 
+  // «Дорогой лут» (раньше лента на Главной): барахло, которое выгоднее нести из рейда, — по цене за клетку.
+  // Цена за клетку здесь — лучшая из барахолки и торговца, то есть столько за предмет и правда дадут.
+  const loot = cat === 'barter' && sort === 'slot' && !q;
+  const toggleLoot = () => { setQ(''); setCat(loot ? '' : 'barter'); setSort(loot ? 'flea' : 'slot'); setLimit(60); };
+
   const reset = () => { setQ(''); setCat(''); setLimit(60); };
   const filtered = !!q || !!cat;
 
@@ -74,6 +78,10 @@ export default function Market() {
           {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
+      <button type="button" className="mk-loot" aria-pressed={loot} onClick={toggleLoot}>
+        <b className="mk-loot-name">Дорогой лут</b>
+        <span className="mk-loot-text">{loot ? 'Показан по цене за клетку. Нажмите, чтобы вернуть весь список' : 'Что выгоднее нести из рейда: цена за клетку рюкзака'}</span>
+      </button>
       <div className="chips mk-cats">
         {CATS.map(([v, l]) => <button key={v} className={cat === v ? 'chip on' : 'chip'} onClick={() => { setCat(v); setLimit(60); }}>{l}</button>)}
       </div>

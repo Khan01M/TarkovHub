@@ -1,4 +1,4 @@
-// «Статистика рейдов» на «Обзоре»: всё, что честно есть в логах игры (raidStats.ts).
+// «Статистика рейдов» — свёрнутый блок Главной (заголовок у него снаружи): всё, что честно есть в логах игры (raidStats.ts).
 // Исход рейда и убийцу игра в логи не пишет — блок говорит об этом прямо, без догадок.
 import { useMemo, type CSSProperties } from 'react';
 import type { GameMode } from '../api';
@@ -25,8 +25,7 @@ export default function RaidStats({ mode }: { mode: GameMode }) {
   const modeLabel = mode === 'pve' ? 'PvE' : 'PvP';
 
   if (!s.total) return (
-    <div className="card ov-block rs">
-      <h3>Статистика рейдов</h3>
+    <div className="rs">
       <div className="muted small">Пока пусто. Импортируйте логи игры на странице <a className="link" href="#/quests">Квесты</a> —
         здесь появятся рейды по картам и дням и время в рейде ({modeLabel}).</div>
     </div>
@@ -36,8 +35,8 @@ export default function RaidStats({ mode }: { mode: GameMode }) {
   const maxDay = Math.max(1, ...s.days.map((d) => d.n));
   const untimed = s.total - s.timed;
   return (
-    <div className="card ov-block rs" role="region" aria-label="Статистика рейдов">
-      <h3>Статистика рейдов <span className="muted small">· {modeLabel}, по логам игры</span></h3>
+    <div className="rs" role="region" aria-label="Статистика рейдов">
+      <div className="muted small">Режим {modeLabel}, по логам игры.</div>
 
       <div className="rs-tiles r6-reveal">
         <div className="rs-tile"><b className="r6-num"><Num value={s.total} /></b><span>{plural(s.total, 'рейд', 'рейда', 'рейдов')} всего</span></div>

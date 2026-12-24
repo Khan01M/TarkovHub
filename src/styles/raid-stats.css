@@ -1,4 +1,4 @@
-/* «Обзор» → «Статистика рейдов» (components/RaidStats.tsx). Токены темы и основы r6; шрифт ≥ 12 px.
+/* Главная → «Статистика рейдов» (components/RaidStats.tsx). Токены темы и основы r6; шрифт ≥ 13 px.
    Анимации: цифры набегают (useCountUp), плитки встают лесенкой (.r6-reveal), полосы растут (r6-fill) —
    всё только под prefers-reduced-motion: no-preference. */
 
@@ -24,7 +24,7 @@
 .rs-day-col { flex: 1; width: 100%; max-width: 34px; display: flex; align-items: flex-end;
   background: color-mix(in srgb, var(--line) 40%, transparent); border-radius: 1px; }
 .rs-day-col i { display: block; width: 100%; background: var(--accent); border-radius: 1px; transform-origin: bottom; }
-.rs-day-l { font-size: 12px; color: var(--muted); text-transform: capitalize; }
+.rs-day-l { font-size: 13px; color: var(--muted); text-transform: capitalize; }
 .rs-day.zero .rs-day-l { opacity: .7; }
 
 /* Карты: название · число · полоса · среднее время */
@@ -35,7 +35,7 @@
 .rs-map-n { text-align: right; color: var(--text); }
 .rs-bar { height: 8px; background: color-mix(in srgb, var(--line) 40%, transparent); border-radius: 1px; overflow: hidden; }
 .rs-bar i { display: block; height: 100%; background: var(--accent); border-radius: 1px; transform-origin: left; }
-.rs-map-avg { font-size: 12px; text-align: right; white-space: nowrap; }
+.rs-map-avg { font-size: 13px; text-align: right; white-space: nowrap; }
 
 .rs-last li { display: grid; grid-template-columns: minmax(0, 1fr) auto 5.5em; gap: 10px; align-items: center;
   min-height: 30px; font-size: 14px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
