@@ -5,7 +5,8 @@ import { rub } from '../../api';
 import type { QuestData, QuestTask, Gunsmith } from '../../questdata';
 
 // ---------- Оружейник ----------
-export default function Gunsmiths({ data, current }: { data: QuestData; current: QuestTask[] }) {
+/** bare — без своей рамки и заголовка: раскрывает страница, здесь только содержимое */
+export default function Gunsmiths({ data, current, bare }: { data: QuestData; current: QuestTask[]; bare?: boolean }) {
   const [showAll, setShowAll] = useState(false);
   const curIds = new Set(current.map((t) => t.id));
   const names = new Map(data.tasks.map((t) => [t.id, t]));
@@ -15,6 +16,18 @@ export default function Gunsmiths({ data, current }: { data: QuestData; current:
   const taken = data.gunsmith.filter((g) => curIds.has(g.taskId));
   const takenNames = taken.map((g) => names.get(g.taskId)?.name.replace(/^Оружейник\.?\s*/, '')).filter(Boolean);
   const sum = taken.length ? `сейчас ${taken.length}: ${takenNames.join(', ')}` : 'сейчас нет взятых частей';
+  const body = (
+    <>
+      <div className="ov-head">
+        <button className={showAll ? 'chip on' : 'chip'} aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Показаны все части' : 'Показать все части'}</button>
+      </div>
+      {!showAll && list.length === 0 && <div className="muted small">Сейчас у вас нет взятых частей «Оружейника». Нажмите «Показать все части», чтобы посмотреть любую сборку.</div>}
+      <div className="gs-list">
+        {list.map((g, i) => <GunsmithCard key={g.taskId + g.weapon} g={g} data={data} task={names.get(g.taskId)} initiallyOpen={i === 0} />)}
+      </div>
+    </>
+  );
+  if (bare) return body;
   return (
     <div className="card ov-block">
       <h3 className="ov-fold-h">
@@ -24,17 +37,7 @@ export default function Gunsmiths({ data, current }: { data: QuestData; current:
           <span className="ov-fold-act">{open ? 'Скрыть' : 'Показать'} <span aria-hidden="true">{open ? '▾' : '▸'}</span></span>
         </button>
       </h3>
-      {open && (
-        <>
-          <div className="ov-head">
-            <button className={showAll ? 'chip on' : 'chip'} onClick={() => setShowAll(!showAll)}>{showAll ? 'Показаны все части' : 'Показать все части'}</button>
-          </div>
-          {!showAll && list.length === 0 && <div className="muted small">Сейчас у вас нет взятых частей «Оружейника». Нажмите «Показать все части», чтобы посмотреть любую сборку.</div>}
-          <div className="gs-list">
-            {list.map((g, i) => <GunsmithCard key={g.taskId + g.weapon} g={g} data={data} task={names.get(g.taskId)} initiallyOpen={i === 0} />)}
-          </div>
-        </>
-      )}
+      {open && body}
     </div>
   );
 }
