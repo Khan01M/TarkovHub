@@ -3,6 +3,8 @@ import { PARTS, PART_RU, PMC, PMC_TOTAL, hpOf, ratio, colorFor, total } from '..
 import { useData, State, Search, norm, Img } from '../ui';
 import { num, rub, loadMaps, loadItems } from '../api';
 import RefEmpty from '../components/RefEmpty';
+import GoonTracker from '../components/now/GoonTracker';
+import { loadQuestData } from '../questdata';
 import PageHeader, { plural } from '../components/PageHeader';
 import { useSession, K, saveScroll, takeScroll, useRestoreScroll } from '../storage';
 import { Icon } from '../icons';
@@ -194,11 +196,15 @@ function BossList({ bosses, error, loading }: { bosses: any[]; error: string | n
   const [q, setQ] = useSession(K.bosses.q, '');
   const nq = norm(q);
   const list = bosses.filter((b: any) => !nq || norm(b.name).includes(nq) || b.spawns.some((s: any) => norm(s.map).includes(nq)));
-  // Вернулись со страницы босса — на то же место списка (BossPage сам прокручивает себя наверх)
-  useRestoreScroll(SCROLL_ID, !loading && bosses.length > 0);
+  // Кочевники — сверху списка; не загрузились — список работает без них
+  const quests = useData(loadQuestData);
+  // Вернулись со страницы босса — на то же место списка (BossPage сам прокручивает себя наверх).
+  // Ждём и блок Кочевников: появившись позже, он сдвинул бы список
+  useRestoreScroll(SCROLL_ID, !loading && !quests.loading && bosses.length > 0);
   return (
     <section className="ref-page rr-bosses">
       <PageHeader route="bosses" sub="Где появляются, с какой охраной и как с ними справиться." />
+      {quests.data && <GoonTracker data={quests.data} />}
       <div className="toolbar rr-find"><Search value={q} onChange={setQ} placeholder="Имя босса или карта…" /></div>
       <div className="tip ref-boss-tip rr-brief">
         <b>Новичку:</b> босс крепче обычного бойца и почти всегда ходит с охраной. Полоса у карты — шанс, что босс будет в рейде.

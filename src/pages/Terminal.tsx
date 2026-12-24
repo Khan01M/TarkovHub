@@ -8,11 +8,13 @@ import { useProgress, useTeam } from '../progress';
 import { signIn } from '../auth';
 import { STORY_CHAPTERS } from '../guides';
 import PageHeader from '../components/PageHeader';
+import { Tabs } from '../components/kit';
+import { STORY_TABS, chapterTitle } from './Story';
 import { Face } from '../components/TeamPlan';
 import {
   loadTerminal, SHORELINE_MAP_ID, HIDEOUT_REQS, ROUTES, PASS_KEY, chapterKey, routeOf, routeChanges, chaptersDone,
-  personalSteps, summarize, teamReadiness, stationOrFallback, builtLevel, hoursText, chaptersBeforeText, groupIds, inGroup,
-  ALL_CHAPTERS_DONE, currentChapter, currentChapterIndex, chapterChanges, chaptersOutOfOrder, chapterStatusText,
+  personalSteps, summarize, teamReadiness, stationOrFallback, builtLevel, hoursText, groupIds, inGroup,
+  ALL_CHAPTERS_DONE, currentChapter, currentChapterIndex, chapterChanges, chaptersOutOfOrder, CHAPTERS_BEFORE,
   linearChapterCount, fillChapterGaps,
   type TerminalData, type PassRule, type RouteId, type Member, type Step,
 } from '../terminal';
@@ -60,6 +62,16 @@ const ROUTE_TEXT: Record<RouteId, string> = {
   survivor: 'Отказаться от предложения Кермана и заплатить Прапору крупную сумму (по гайдам — сотни миллионов рублей).',
 };
 
+// Те же подписи, что в terminal.ts (chapterStatusText, chaptersBeforeText), но с русскими названиями глав
+function statusRu(done: Parameters<typeof chaptersDone>[0]) {
+  if (!chaptersDone(done)) return 'не отмечено';
+  const c = STORY_CHAPTERS[currentChapterIndex(done)];
+  return c ? `на главе ${chapterTitle(c)}` : 'сюжет пройден';
+}
+// Названия глав в строках из terminal.ts — по-русски, оригинал в скобках
+const withRu = (text: string) => STORY_CHAPTERS.reduce((s, c) => s.replace(c.name, chapterTitle(c)), text);
+const beforeRu = () => STORY_CHAPTERS.filter((c) => CHAPTERS_BEFORE.includes(c.slug)).map(chapterTitle).join(', ');
+
 export default function Terminal() {
   const mode = getGameMode();
   const { data, error, loading } = useData(loadTerminal);
@@ -87,7 +99,7 @@ export default function Terminal() {
   const openSpoilers = () => { setSpoilers(true); setTimeout(() => goTo('pg-tm-route'), 0); };
   const gapsHint = gaps && (
     <div className="small pg-gaps">
-      Отмечены поздние главы, а {STORY_CHAPTERS.slice(0, lin).map((c) => c.name).join(' → ')} пройдены не все.{' '}
+      Отмечены поздние главы, а {STORY_CHAPTERS.slice(0, lin).map(chapterTitle).join(' → ')} пройдены не все.{' '}
       {Object.keys(fill).length > 0 && <button className="btn small" disabled={locked} onClick={() => setMarks(fill).catch(noop)}>Отметить пропущенные</button>}
     </div>
   );
@@ -95,13 +107,14 @@ export default function Terminal() {
   return (
     <section className="terminal r6s-term">
       <PageHeader route="terminal" sub="Финал сюжета 1.0: что осталось до Терминала и готовы ли друзья." />
+      <Tabs label="Разделы сюжета" value="terminal" items={STORY_TABS} />
 
       <div className="card tm-summary pg-me">
         <div className="r6s-ready">
           <div className="r6s-count r6-num" aria-hidden="true"><b>{sum.done}</b><span>/{sum.total}</span></div>
           <div className="r6s-now">
             <div className="r6s-now-label">{sum.next ? 'Следующий шаг' : 'Готовность'}</div>
-            <div className="r6s-now-name">{sum.next ? sum.next.label : 'Можно идти на Терминал'}</div>
+            <div className="r6s-now-name">{sum.next ? withRu(sum.next.label) : 'Можно идти на Терминал'}</div>
           </div>
           {!sum.next && <span className="r6-stamp r6s-stamp r6s-stamp-ok" aria-hidden="true">готов</span>}
         </div>
@@ -109,17 +122,17 @@ export default function Terminal() {
           <span className="pg-where-label">Где я сейчас:</span>
           <select value={cur} disabled={locked} onChange={(e) => pick(e.target.value)}>
             <optgroup label="По порядку">
-              {STORY_CHAPTERS.slice(0, lin).map((c, i) => <option key={c.slug} value={c.slug}>глава {i + 1}. {c.name}</option>)}
+              {STORY_CHAPTERS.slice(0, lin).map((c, i) => <option key={c.slug} value={c.slug}>глава {i + 1}. {chapterTitle(c)}</option>)}
             </optgroup>
-            <optgroup label="После The Ticket, в любом порядке">
-              {STORY_CHAPTERS.slice(lin).map((c, i) => <option key={c.slug} value={c.slug}>глава {lin + i + 1}. {c.name}</option>)}
+            <optgroup label="После «Билета», в любом порядке">
+              {STORY_CHAPTERS.slice(lin).map((c, i) => <option key={c.slug} value={c.slug}>глава {lin + i + 1}. {chapterTitle(c)}</option>)}
             </optgroup>
             <option value={ALL_CHAPTERS_DONE}>весь сюжет пройден</option>
           </select>
         </label>
         <details className="small muted tm-more">
           <summary>Подробнее</summary>
-          Выберите главу, которую проходите сейчас, — предыдущие отметятся пройденными. После The Ticket главы идут параллельно:
+          Выберите главу, которую проходите сейчас, — предыдущие отметятся пройденными. После «Билета» главы идут параллельно:
           выбор такой главы не трогает остальные, их отмечайте по одной в разделе <button className="linkbtn" onClick={() => goTo('pg-tm-story')}>«Сюжет»</button>.
           Игра не пишет главы в логи — отмечаете вы.
         </details>
@@ -133,7 +146,7 @@ export default function Terminal() {
           {steps.map((s, i) => (
             <li key={s.key} className={s.done ? 'ok' : s === sum.next ? 'next' : ''} style={{ ['--i' as string]: i }}>
               <span className="pg-mark" aria-hidden="true">{s.done ? '✓' : s === sum.next ? '→' : '○'}</span>
-              <span className="grow">{s.label}<span className="pg-sr">{s.done ? ' — сделано' : ' — не сделано'}</span></span>
+              <span className="grow">{withRu(s.label)}<span className="pg-sr">{s.done ? ' — сделано' : ' — не сделано'}</span></span>
               {!s.done && <StepLink step={s} onRoute={openSpoilers} />}
             </li>
           ))}
@@ -195,23 +208,23 @@ export default function Terminal() {
       <h2 id="pg-tm-story" className="pg-anchor">Сюжет и концовка</h2>
       <div className="card">
         <div className="small">
-          Сейчас: <b>{!chaptersDone(done) ? 'не отмечено' : STORY_CHAPTERS[curIdx] ? `на главе ${STORY_CHAPTERS[curIdx].name}` : 'сюжет пройден'}</b> · пройдено глав {chaptersDone(done)} из {STORY_CHAPTERS.length}.
+          Сейчас: <b>{!chaptersDone(done) ? 'не отмечено' : STORY_CHAPTERS[curIdx] ? `на главе ${chapterTitle(STORY_CHAPTERS[curIdx])}` : 'сюжет пройден'}</b> · пройдено глав {chaptersDone(done)} из {STORY_CHAPTERS.length}.
         </div>
-        <div className="small muted">До Терминала нужно пройти {chaptersBeforeText()}; следующая глава, The Ticket, и ведёт на Терминал. Главы после неё идут параллельно, в любом порядке, — отмечайте их по одной.</div>
+        <div className="small muted">До Терминала нужно пройти {beforeRu()}; следующая глава, «Билет», и ведёт на Терминал. Главы после неё идут параллельно, в любом порядке, — отмечайте их по одной.</div>
         <details className="pg-chapters" open={gaps || undefined}>
           <summary>Отметить главы по одной</summary>
           <div className="tm-chapters">
             {STORY_CHAPTERS.map((c, i) => (
               <label key={c.slug} className={done[chapterKey(c.slug)] ? 'done' : i === curIdx ? 'pg-cur' : ''}>
                 <input type="checkbox" checked={!!done[chapterKey(c.slug)]} disabled={locked} onChange={() => toggle(chapterKey(c.slug))} />
-                <span>{i + 1}. {c.name}{i === curIdx && <span className="badge open">сейчас</span>}{c.note ? <span className="muted small"> — {c.note}</span> : null}</span>
+                <span>{i + 1}. {chapterTitle(c)}{i === curIdx && <span className="badge open">сейчас</span>}{c.note ? <span className="muted small"> — {c.note}</span> : null}</span>
               </label>
             ))}
           </div>
         </details>
 
         <h3 id="pg-tm-route" className="pg-anchor">Мой путь</h3>
-        <div className="small muted">Концовок четыре, путь выбирается решениями в главе The Ticket. Отметьте, к какой идёте, — так команда увидит, кто определился. Названия путей — спойлер.</div>
+        <div className="small muted">Концовок четыре, путь выбирается решениями в главе «Билет». Отметьте, к какой идёте, — так команда увидит, кто определился. Названия путей — спойлер.</div>
         {spoilers ? (
           <div className="chips pg-wrap">
             {ROUTES.map((r) => (
@@ -226,7 +239,7 @@ export default function Terminal() {
         {spoilers && (
           <div className="tm-spoiler">
             <div className="tip warn">Всё ниже — по сторонним гайдам, данными игры не подтверждено. Версии патча в источниках разные (от 1.2.5 до 1.3.6) — проверяйте в игре.</div>
-            <p>Глава The Ticket начинается после Falling Skies, нужен Разведцентр 1. Главное решение — предложение Кермана: отказ ведёт только к «Выжившему», согласие — к «Спасителю», «Должнику» или «Павшему».</p>
+            <p>Глава «Билет» начинается после главы «Небеса в огне», нужен Разведцентр 1. Главное решение — предложение Кермана: отказ ведёт только к «Выжившему», согласие — к «Спасителю», «Должнику» или «Павшему».</p>
             <h4>Концовки</h4>
             <ul>{ROUTES.map((r) => <li key={r.id}><b>{r.name}.</b> {ROUTE_TEXT[r.id]}</li>)}</ul>
             <h4>Точки невозврата</h4>
@@ -307,7 +320,7 @@ function Passes({ data }: { data: TerminalData }) {
                 </div>
               </div>
               {it.buy.length > 0 && (
-                <div className="small">{it.buy.map((b, i) => <div key={i} className="kv"><span>Купить: {b.vendor}</span><b>{rub(b.price)}</b></div>)}</div>
+                <div className="small">{it.buy.map((b, i) => <div key={i} className="kv"><span>Купить: {b.vendor.replace(/ур\. (\d)/, 'уровень $1')}</span><b>{rub(b.price)}</b></div>)}</div>
               )}
               {isLetter && <div className="small muted">Лимит — 2 шт. за сброс торговца.{'\u00a0'}<Unverified text="по гайдам" /></div>}
               {recipes.map((c) => (
@@ -380,7 +393,7 @@ function TeamBlock({ progress, team, rule, setRule, spoilers }: {
           : team.error ? <><span className="down">Не удалось загрузить команду: {team.error}</span> <button className="btn small" onClick={team.reload}>Повторить</button></>
           : !all.length ? <span className="tm-verdict-empty">В команде пока никого нет. Друзья появятся здесь, когда войдут через Discord на сайте.</span>
           : st.ready ? <>Команда готова <span className="muted small">(считали так: {ruleText})</span></>
-          : <>Ждём: {st.waiting.join('; ')} <span className="muted small">(считали так: {ruleText})</span></>}
+          : <>Ждём: {withRu(st.waiting.join('; '))} <span className="muted small">(считали так: {ruleText})</span></>}
       </div>
       <div className="small">Пропуск нужен:{'\u00a0'}<Unverified text="не проверено" /></div>
       <div className="chips">
@@ -400,10 +413,10 @@ function TeamBlock({ progress, team, rule, setRule, spoilers }: {
                   <tr key={id} className={m ? '' : 'tm-out'}>
                     <td><input type="checkbox" checked={!!m} disabled={t.me} onChange={() => flip(id)} aria-label={`${t.name} в группе`} /></td>
                     <td>{t.me ? 'Я' : t.name}</td>
-                    <td title={`Пройдено глав: ${chaptersDone(done)} из ${STORY_CHAPTERS.length}`}>{chapterStatusText(done)}</td>
+                    <td title={`Пройдено глав: ${chaptersDone(done)} из ${STORY_CHAPTERS.length}`}>{statusRu(done)}</td>
                     <td>{done.has(PASS_KEY) ? <span aria-label="есть">✓</span> : <span aria-label="нет">✗</span>}</td>
                     <td>{routeName(routeOf(done))}</td>
-                    <td className={!m ? 'muted' : m.missing.length ? 'down' : 'up'}>{!m ? 'не в группе' : m.missing.length ? m.missing.join(', ') : 'готов'}</td>
+                    <td className={!m ? 'muted' : m.missing.length ? 'down' : 'up'}>{!m ? 'не в группе' : m.missing.length ? withRu(m.missing.join(', ')) : 'готов'}</td>
                   </tr>
                 );
               })}
@@ -425,13 +438,13 @@ function TeamBlock({ progress, team, rule, setRule, spoilers }: {
                 </label>
                 <Face p={{ name: t.name, avatar: av }} size={32} />
                 <div className="grow tm-pcard-body">
-                  <div><b>{t.me ? 'Я' : t.name}</b> <span className="muted small">· {chapterStatusText(done)}</span></div>
+                  <div><b>{t.me ? 'Я' : t.name}</b> <span className="muted small">· {statusRu(done)}</span></div>
                   <div className="small">
                     {done.has(PASS_KEY) ? <span className="up">✓ пропуск</span> : <span className="muted">✗ пропуска нет</span>}
                     <span className="muted"> · путь: </span>{routeName(routeOf(done))}
                   </div>
                   <div className={`small ${!m ? 'muted' : m.missing.length ? 'down' : 'up'}`}>
-                    {!m ? 'не в группе' : m.missing.length ? `не хватает: ${m.missing.join(', ')}` : 'готов'}
+                    {!m ? 'не в группе' : m.missing.length ? `не хватает: ${withRu(m.missing.join(', '))}` : 'готов'}
                   </div>
                 </div>
               </li>
@@ -440,7 +453,7 @@ function TeamBlock({ progress, team, rule, setRule, spoilers }: {
         </ul>
       )}
       <div className="small muted">
-        Готовность — только по отмеченным «в группе» (выбор хранится на этом устройстве). Каждому нужны главы {chaptersBeforeText()} и выбранный путь; пропуск — по правилу выше, сейчас он есть у {st.passHolders}.
+        Готовность — только по отмеченным «в группе» (выбор хранится на этом устройстве). Каждому нужны главы {beforeRu()} и выбранный путь; пропуск — по правилу выше, сейчас он есть у {st.passHolders}.
         {' '}<button className="linkbtn small" onClick={team.reload} disabled={team.loading}>{team.loading ? 'Загружаю…' : 'Обновить'}</button>
       </div>
     </div>

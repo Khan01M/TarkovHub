@@ -10,9 +10,19 @@ import { STORY_CHAPTERS } from '../guides';
 import { CHAPTER_INFO, STORY_ENDINGS, STORY_SOURCES, stepKey } from '../story';
 import { chapterKey, chaptersDone, currentChapterIndex } from '../terminal';
 import PageHeader from '../components/PageHeader';
+import { Tabs } from '../components/kit';
 import { GuideBlocks } from './Guides';
 
 const noop = () => { /* ошибку сохранения показывает плашка над разделами */ };
+
+/** Вкладки «Главы · Финал»: общие для «Сюжета» (#/story) и «Терминала» (#/terminal) */
+export const STORY_TABS = [{ id: 'story', href: '#/story', label: 'Главы' }, { id: 'terminal', href: '#/terminal', label: 'Финал' }];
+
+/** «Тур (Tour)»: русское название, оригинал в скобках; нет русского в данных — только оригинал */
+export function chapterTitle(c: { slug: string; name: string }) {
+  const ru = CHAPTER_INFO[c.slug]?.ru;
+  return ru && ru !== c.name ? `${ru} (${c.name})` : c.name;
+}
 
 export default function Story() {
   const mode = getGameMode();
@@ -44,13 +54,14 @@ export default function Story() {
     <section className="ref-page story r6s-story">
       <PageHeader route="story" sub="Все главы сюжета 1.0: как начать, что делать и что дают. Отмечайте шаги — когда все сделаны, глава засчитается сама. Развилки и концовки — внизу, под спойлером."
         meta={[<><b>{n}</b> из {total} глав пройдено</>]} />
+      <Tabs label="Разделы сюжета" value="story" items={STORY_TABS} />
 
       <div className="card st-sum r6s-hero">
         <div className="r6s-hero-top">
           <div className="r6s-count r6-num" aria-hidden="true"><b>{n}</b><span>/{total}</span></div>
           <div className="r6s-now">
             <div className="r6s-now-label">{n === total ? 'Сюжет пройден' : n ? 'Текущая глава' : 'С чего начать'}</div>
-            <div className="r6s-now-name">{n === total ? 'Все главы отмечены' : curCh?.name}</div>
+            <div className="r6s-now-name">{n === total ? 'Все главы отмечены' : curCh && chapterTitle(curCh)}</div>
           </div>
           {curCh && <button className="btn r6s-go" onClick={goCurrent}>{n ? 'Открыть главу' : 'Начать с первой главы'}</button>}
         </div>
@@ -67,7 +78,7 @@ export default function Story() {
           <span style={{ width: `${(n / total) * 100}%` }} />
         </div>
         <div className="small">
-          {n === total ? <b>Сюжет пройден.</b> : n ? <>Сейчас: <b>{curCh?.name}</b>.</> : <>Ещё ничего не отмечено — начните с «Тура».</>}{' '}
+          {n === total ? <b>Сюжет пройден.</b> : n ? <>Сейчас: <b>{curCh && chapterTitle(curCh)}</b>.</> : <>Ещё ничего не отмечено — начните с «Тура».</>}{' '}
           Первые три главы идут по порядку, остальные — параллельно, в любом порядке.
         </div>
         <div className="small muted">
@@ -102,14 +113,14 @@ export default function Story() {
             <article key={c.slug} id={`st-${c.slug}`} className={`card st-ch${ok ? ' done' : ''}${i === cur && !ok ? ' cur' : ''}`}>
               <div className="st-head">
                 <label className="st-check" title={ok ? 'Снять отметку' : 'Отметить главу пройденной'}>
-                  <input type="checkbox" checked={ok} disabled={locked} aria-label={`Глава ${c.name} пройдена`}
+                  <input type="checkbox" checked={ok} disabled={locked} aria-label={`Глава ${chapterTitle(c)} пройдена`}
                     onChange={() => save(ok ? { [chapterKey(c.slug)]: false }
                       : { [chapterKey(c.slug)]: true, ...Object.fromEntries((info?.steps || []).map((_, j) => [stepKey(c.slug, j), true])) })} />
                 </label>
                 <button className="st-title" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [c.slug]: !isOpen })}>
                   <span className="st-num">{i + 1}</span>
                   <span>
-                    <b>{c.name}</b>{info?.ru && info.ru !== c.name && <span className="muted"> · {info.ru}</span>}
+                    <b>{chapterTitle(c)}</b>
                     <span className="st-tags">
                       <span className={`badge${info?.kind === 'main' ? ' open' : ''}`}>{info?.kind === 'main' ? 'основная' : 'побочная'}</span>
                       {steps.length > 0 && <span className={`badge${stepsDone === steps.length ? ' open' : ''}`}>шаги {stepsDone}/{steps.length}</span>}

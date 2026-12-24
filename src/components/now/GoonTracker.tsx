@@ -14,7 +14,7 @@ export default function GoonTracker({ data }: { data: QuestData }) {
   // Без свежих сообщений — одна строка вместо большой пустой карточки
   if (!last) return (
     <div className="card ov-block ov-line ov-goon-empty small">
-      <span className="grow"><b>Кочевники</b> <span className="muted">· свежих сообщений нет в этом режиме</span></span>
+      <span className="grow"><b>Кочевники:</b> <span className="muted">свежих сообщений нет в этом режиме</span></span>
       <a className="link small" href="#/bosses/knight">Страница Рыцаря →</a>
     </div>
   );
