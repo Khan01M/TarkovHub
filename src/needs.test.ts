@@ -38,7 +38,7 @@ describe('builtLevel', () => {
 });
 
 describe('computeNeeds', () => {
-  it('суммирует квесты и следующий уровень модулей, FiR отдельно', () => {
+  it('суммирует квесты и следующий уровень модулей, найденное в рейде отдельно', () => {
     const r = computeNeeds({ tasks, stations, done: {} });
     expect(r.needs.gpu).toMatchObject({ total: 3, fir: 2 });
     expect(r.needs.gpu.uses.map((u) => u.label)).toEqual(['Квест q1', 'Квест q2']);
@@ -93,7 +93,7 @@ describe('оружие и патроны в giveItem', () => {
     const r = computeNeeds({ tasks: gunTasks, stations: [], done: {} });
     expect(r.needs.ak74).toMatchObject({ total: 1, fir: 1 });
     expect(r.needs.ammo545bs).toMatchObject({ total: 120, fir: 0 });
-    expect(needVerdict(r.needs.ak74)).toBe('Нужен ×1 для квестов (FiR 1)');
+    expect(needVerdict(r.needs.ak74)).toBe('Нужен ×1 для квестов (найдено в рейде: 1)');
     expect(needVerdict(r.needs.ammo545bs)).toBe('Нужен ×120 для квестов');
   });
   it('после выполнения квеста патроны больше не нужны', () => {
@@ -106,7 +106,7 @@ describe('needVerdict и needWhere', () => {
     const r = computeNeeds({ tasks, stations, done: {}, scope: 'all' });
     expect(needWhere(r.needs.bolts)).toBe('квестов и убежища');
     expect(needWhere(r.needs.ledx)).toBe('убежища');
-    expect(needVerdict(r.needs.gpu)).toBe('Нужен ×4 для квестов и убежища (FiR 3)');
+    expect(needVerdict(r.needs.gpu)).toBe('Нужен ×4 для квестов и убежища (найдено в рейде: 3)');
     expect(needVerdict(undefined)).toBeNull();
     expect(needVerdict({ id: 'x', total: 0, fir: 0, uses: [] })).toBeNull();
   });
@@ -115,7 +115,7 @@ describe('needVerdict и needWhere', () => {
 describe('needSummary', () => {
   it('строка для окна предмета', () => {
     expect(needSummary(undefined)).toBeNull();
-    expect(needSummary({ id: 'x', total: 3, fir: 2, uses: [] })).toBe('Нужно: 3 шт. (FiR 2)');
+    expect(needSummary({ id: 'x', total: 3, fir: 2, uses: [] })).toBe('Нужно: 3 шт. (найдено в рейде: 2)');
     expect(needSummary({ id: 'x', total: 1, fir: 0, uses: [] })).toBe('Нужно: 1 шт.');
   });
 });

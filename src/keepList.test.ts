@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Station, Task } from './api';
-import { computeKeepList, purposeLabel, rowPrice, sortRows, summarizeRows, viewRow, viewRows } from './keepList';
+import { assignHave, computeKeepList, purposeLabel, rowLeft, rowPrice, rowWhen, sortRows, summarizeRows, viewRow, viewRows } from './keepList';
+import { computeNeeds } from './needs';
 import type { KeepRow } from './keepList';
 
 const RUB = '5449016a4bdc2d6f028b456f';
@@ -34,7 +35,7 @@ const stations = [
 const row = (r: KeepRow[], key: string) => r.find((x) => x.key === key);
 
 describe('computeKeepList', () => {
-  it('суммирует квесты и все непостроенные уровни, FiR отдельно', () => {
+  it('суммирует квесты и все непостроенные уровни, найденное в рейде отдельно', () => {
     const { rows } = computeKeepList({ tasks, stations, done: {} });
     expect(row(rows, 'gpu')).toMatchObject({ items: ['gpu'], total: 4, fir: 3 });
     expect(row(rows, 'bolts')).toMatchObject({ total: 3, fir: 0 });
@@ -130,7 +131,7 @@ describe('computeKeepList', () => {
 describe('viewRow — вкладки', () => {
   const { rows } = computeKeepList({ tasks, stations, done: {} });
   const gpu = row(rows, 'gpu')!;
-  it('квесты, убежище, FiR, Каппа — счётчики пересчитаны', () => {
+  it('квесты, убежище, найдено в рейде, Каппа — счётчики пересчитаны', () => {
     expect(viewRow(gpu, 'all')).toBe(gpu);
     expect(viewRow(gpu, 'quests')).toMatchObject({ total: 3, fir: 2 });
     expect(viewRow(gpu, 'hideout')).toMatchObject({ total: 1, fir: 1 });
@@ -166,5 +167,82 @@ describe('цена и сортировка', () => {
     expect(sortRows(rows, 'count', name, price).map((r) => r.key)).toEqual(['gpu', 'g:o4', 'bolts', 'bear', 'ledx']);
     expect(sortRows(rows, 'price', name, price).map((r) => r.key).slice(0, 3)).toEqual(['ledx', 'gpu', 'g:o4']);
     expect(sortRows(rows, 'name', name, price).map((r) => r.key)).toEqual(['g:o4', 'bolts', 'gpu', 'bear', 'ledx']);
+  });
+});
+
+describe('один расчёт на «Нужное» и вкладку убежища', () => {
+  const slice = (done: Record<string, true>, scope?: 'next' | 'all') =>
+    viewRows(computeKeepList({ tasks, stations, done, hideoutScope: scope }).rows, 'hideout');
+
+  it('hideoutScope: next — только следующий уровень, по умолчанию все', () => {
+    expect(slice({}, 'next').map((r) => r.key)).toEqual(['bolts']);
+    expect(slice({ 'h:m1': true }, 'next').map((r) => r.key)).toEqual(['gpu']);
+    expect(slice({}).map((r) => r.key).sort()).toEqual(['bolts', 'gpu', 'ledx']);
+    // деньги — тоже только следующего уровня
+    expect(computeKeepList({ tasks, stations, done: { 'h:m1': true }, hideoutScope: 'next' }).money.hideout).toEqual({});
+    // квесты от уровней убежища не зависят
+    expect(viewRows(computeKeepList({ tasks, stations, done: {}, hideoutScope: 'next' }).rows, 'quests'))
+      .toEqual(viewRows(computeKeepList({ tasks, stations, done: {} }).rows, 'quests'));
+  });
+  it('раздел и вкладка дают одно число при одинаковом срезе', () => {
+    const have = { bolts: 1, gpu: 5 };
+    for (const done of [{}, { 'h:m1': true }, { 'h:m1': true, 'h:m2': true }] as Record<string, true>[]) {
+      // раздел знает фракцию и открытые квесты, вкладка — нет: на срез убежища это не влияет
+      const page = viewRows(computeKeepList({ tasks, stations, done, faction: 'USEC', open: new Set(['q1']), hideoutScope: 'next' }).rows, 'hideout');
+      const tab = slice(done, 'next');
+      const sum = (rows: KeepRow[]) => summarizeRows(rows, () => 1, assignHave(rows, have));
+      expect(sum(page)).toEqual(sum(tab));
+      // и то же, что считает окно предмета
+      const n = computeNeeds({ tasks, stations, done, src: 'hideout', scope: 'next' }).needs;
+      expect(Object.fromEntries(tab.map((r) => [r.key, r.total]))).toEqual(Object.fromEntries(Object.values(n).map((x) => [x.id, x.total])));
+    }
+  });
+});
+
+describe('запас «есть»', () => {
+  const { rows } = computeKeepList({ tasks, stations, done: {} });
+  it('остаток не меньше нуля, собранное выходит из сводки', () => {
+    const got = assignHave(rows, { gpu: 1, bolts: 99 });
+    expect(rowLeft(row(rows, 'gpu')!, got)).toBe(3);
+    expect(rowLeft(row(rows, 'bolts')!, got)).toBe(0);
+    const two = [row(rows, 'gpu')!, row(rows, 'bolts')!];
+    expect(summarizeRows(two, () => 10, got)).toEqual({ rows: 1, pieces: 3, cost: 30 });
+  });
+  it('«любой из» — сумма вариантов, но не больше нужного', () => {
+    const g = row(rows, 'g:o4')!;
+    expect(assignHave([g], { a: 1, b: 1 })[g.key]).toBe(2);
+    expect(assignHave([g], { a: 7, b: 1 })[g.key]).toBe(3);
+  });
+  it('один предмет не закрывает две строки: группе — только излишек', () => {
+    const t = [
+      task('k1', [{ oid: 'c1', items: ['a'], count: 2 }]),
+      task('k2', [{ oid: 'c2', items: ['a', 'b'], count: 2 }]),
+      task('k3', [{ oid: 'c3', items: ['a', 'c'], count: 2 }]),
+    ];
+    const r = computeKeepList({ tasks: t, stations: [], done: {} }).rows;
+    expect(assignHave(r, { a: 2 })).toEqual({ a: 2, 'g:c2': 0, 'g:c3': 0 });
+    expect(assignHave(r, { a: 5 })).toEqual({ a: 5, 'g:c2': 2, 'g:c3': 1 });
+  });
+});
+
+describe('«нужно сейчас»', () => {
+  const { rows } = computeKeepList({ tasks, stations, done: {}, open: new Set(['q2']) });
+  const name = (r: KeepRow) => r.key;
+  it('открытый квест и следующий уровень — сейчас, остальное — позже', () => {
+    const got = assignHave(rows, {});
+    expect(rowWhen(row(rows, 'gpu')!, got)).toBe('now');     // q2 открыт
+    expect(rowWhen(row(rows, 'bolts')!, got)).toBe('now');   // первый уровень модуля
+    expect(rowWhen(row(rows, 'ledx')!, got)).toBe('later');  // третий уровень
+  });
+  it('на сейчас уже хватает — позже; собрано всё — в конец', () => {
+    expect(rowWhen(row(rows, 'gpu')!, assignHave(rows, { gpu: 1 }))).toBe('later');
+    expect(rowWhen(row(rows, 'gpu')!, assignHave(rows, { gpu: 4 }))).toBe('got');
+    const got = assignHave(rows, { gpu: 4 });
+    for (const s of ['now', 'uses', 'count', 'price', 'name'] as const) expect(sortRows(rows, s, name, () => 1, got).slice(-1)[0]!.key).toBe('gpu');
+  });
+  it('порядок: сначала нужное сейчас, хотя позже нужно больше штук', () => {
+    const list = sortRows(rows, 'now', name, () => 0, {}).map((r) => r.key);
+    expect(list.slice(0, 2).sort()).toEqual(['bolts', 'gpu']);
+    expect(list.indexOf('g:o4')).toBeGreaterThan(1);
   });
 });
