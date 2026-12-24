@@ -1,0 +1,173 @@
+/* Убежище: сцена бункера (Bunker.tsx, art.tsx) и список станций. Цвета материалов считаются от токенов темы. */
+.bk {
+  /* Материалы: 1 — тень, 2 — тело, 3 — свет */
+  --m1: color-mix(in srgb, var(--text) 17%, var(--sunken)); --m2: color-mix(in srgb, var(--text) 29%, var(--sunken)); --m3: color-mix(in srgb, var(--text) 45%, var(--sunken));
+  --wood: color-mix(in srgb, var(--st-warn) 58%, var(--accent2));
+  --w1: color-mix(in srgb, var(--wood) 27%, var(--sunken)); --w2: color-mix(in srgb, var(--wood) 42%, var(--sunken)); --w3: color-mix(in srgb, var(--wood) 58%, var(--sunken));
+  --r1: color-mix(in srgb, var(--accent2) 28%, var(--sunken)); --r2: color-mix(in srgb, var(--accent2) 44%, var(--sunken)); --r3: color-mix(in srgb, var(--accent2) 58%, var(--sunken));
+  --paint: color-mix(in srgb, var(--ok) 45%, var(--muted));
+  --g1: color-mix(in srgb, var(--paint) 34%, var(--sunken)); --g2: color-mix(in srgb, var(--paint) 52%, var(--sunken)); --g3: color-mix(in srgb, var(--paint) 72%, var(--sunken));
+  --c1: color-mix(in srgb, var(--muted) 30%, var(--sunken)); --c2: color-mix(in srgb, var(--muted) 46%, var(--sunken)); --c3: color-mix(in srgb, var(--muted) 62%, var(--sunken));
+  --glow: color-mix(in srgb, var(--st-warn) 82%, var(--text));
+  --chalk: color-mix(in srgb, var(--text) 88%, transparent);
+  position: relative; overflow: clip; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--sunken);
+}
+.bk-scene { position: relative; transform-origin: 0 0; }
+.bk-floor { position: relative; display: flex; border-top: 6px solid var(--c1); }
+.bk-room { position: relative; flex: var(--w) 1 0; min-width: 0; padding-bottom: 54px; background: var(--panel); }
+.bk-room + .bk-room { border-left: 6px solid var(--c1); }
+.bk-art { display: block; width: 100%; height: auto; }
+
+/* Коробка комнаты */
+.shell { --wall: var(--c2); }
+.shell .back { fill: color-mix(in srgb, var(--wall) 74%, var(--sunken)); }
+.shell .side { fill: color-mix(in srgb, var(--wall) 48%, var(--sunken)); }
+.shell .ceil { fill: color-mix(in srgb, var(--wall) 34%, var(--sunken)); }
+.shell .floor { fill: color-mix(in srgb, var(--c2) 58%, var(--sunken)); }
+.s-tile { --wall: color-mix(in srgb, var(--st-taken) 22%, var(--c2)); }
+.s-wood { --wall: color-mix(in srgb, var(--wood) 30%, var(--c1)); }
+.s-wood .floor { fill: var(--w1); }
+.s-metal { --wall: color-mix(in srgb, var(--paint) 30%, var(--c2)); }
+.s-brick { --wall: color-mix(in srgb, var(--accent2) 34%, var(--c1)); }
+.shell :is(.seam, .seam-f, .edge, .duct) { fill: none; stroke: var(--sunken); }
+.seam { stroke-width: 1; opacity: .42; }
+.seam-f { stroke-width: 1; opacity: .4; }
+.shell .edge { stroke-width: 2; opacity: .8; }
+.shell .edge.soft { stroke-width: 1; opacity: .6; }
+.shell .duct { stroke: var(--m2); stroke-width: 6; }
+
+/* Материалы предметов */
+.built .m1 { fill: var(--m1); } .built .m2 { fill: var(--m2); } .built .m3 { fill: var(--m3); }
+.built .w1 { fill: var(--w1); } .built .w2 { fill: var(--w2); } .built .w3 { fill: var(--w3); }
+.built .r1 { fill: var(--r1); } .built .r2 { fill: var(--r2); } .built .r3 { fill: var(--r3); }
+.built .g1 { fill: var(--g1); } .built .g2 { fill: var(--g2); } .built .g3 { fill: var(--g3); }
+.built .c1 { fill: var(--c1); } .built .c2, .bk-sky .c2 { fill: var(--c2); } .built .c3, .bk-sky .c3 { fill: var(--c3); }
+.built .k, .bk-sky .k { fill: var(--sunken); }
+.built .l { fill: var(--glow); } .built .l2 { fill: var(--accent); }
+.built .e { fill: color-mix(in srgb, var(--ok) 62%, var(--sunken)); }
+.built .tv { fill: color-mix(in srgb, var(--st-taken) 72%, var(--sunken)); }
+.built .el { fill: var(--ok); } .built .rdl, .built .rd { fill: var(--bad); }
+.built .pp { fill: color-mix(in srgb, var(--text) 86%, var(--wood)); } .built .pp2 { fill: color-mix(in srgb, var(--text) 62%, var(--sunken)); }
+.built .cl { fill: color-mix(in srgb, var(--paint) 40%, var(--c2)); } .built .cl2 { fill: color-mix(in srgb, var(--paint) 50%, var(--c3)); }
+.built .gl { fill: color-mix(in srgb, var(--st-taken) 32%, transparent); }
+.built .b2 { fill: color-mix(in srgb, var(--st-taken) 52%, var(--sunken)); }
+.built .wt { fill: color-mix(in srgb, var(--st-taken) 74%, var(--sunken)); }
+.built .tape { fill: var(--st-warn); }
+.built .bone { fill: none; stroke: color-mix(in srgb, var(--text) 80%, var(--wood)); stroke-width: 3; }
+.built .tool { fill: none; stroke: var(--m3); stroke-width: 2.5; }
+.built .ln, .bk-sky .ln { fill: none; stroke: var(--m3); stroke-width: 1.5; }
+.built .lk { fill: none; stroke: var(--sunken); stroke-width: 1.5; }
+.built .wl { fill: none; stroke: var(--w1); stroke-width: 2; }
+.built .gll { fill: none; stroke: color-mix(in srgb, var(--st-taken) 45%, var(--text)); stroke-width: 1.5; }
+.built .red { fill: none; stroke: var(--bad); stroke-width: 1.8; }
+.built .crack { fill: none; stroke: var(--sunken); stroke-width: 3; }
+.built .heat { fill: none; stroke: color-mix(in srgb, var(--text) 55%, transparent); stroke-width: 2; }
+.shade { fill: var(--sunken); opacity: .5; }
+.pipe, .bk-sky .pole { fill: none; stroke: var(--m2); stroke-width: 6; }
+.pipe.s, .bk-sky .pole { stroke-width: 3; } .pipe.r { stroke: var(--w3); } .pipe.w { stroke: var(--w2); }
+.bk-sky .m2 { fill: var(--m2); }
+
+/* Непостроенное: мел на стене. g — чтобы не задеть кнопки .btn.ghost */
+g.ghost * { fill: none; stroke: var(--chalk); stroke-width: 1.6; stroke-dasharray: 6 3; }
+g.ghost .d, g.ghost .shade { display: none; }
+g.ghost.can * { stroke: var(--st-warn); stroke-width: 2; }
+
+/* Поверхность */
+.bk-top { position: relative; background: linear-gradient(color-mix(in srgb, var(--st-taken) 10%, var(--sunken)), color-mix(in srgb, var(--muted) 30%, var(--sunken))); }
+.bk-sky { display: block; width: 100%; height: 118px; }
+.bk-sky .far { fill: color-mix(in srgb, var(--muted) 20%, var(--sunken)); }
+.bk-sky .ground { fill: color-mix(in srgb, var(--wood) 14%, var(--c1)); }
+.bk-solar { position: absolute; left: 72%; bottom: 0; width: 180px; height: 100%; }
+.bk-solar > svg { position: absolute; left: 50%; bottom: 40px; width: 118px; transform: translateX(-50%); }
+
+/* Свет. Темнота с «дыркой» фонаря лежит над рисунком и под плитами с именами */
+.bk-dark { position: absolute; z-index: 1; left: 0; top: 0; width: 260%; height: 300%; margin: -150% 0 0 -130%; pointer-events: none; opacity: var(--dark); transition: opacity .9s var(--ease-in-out);
+  background: radial-gradient(circle 330px at 50% 50%, transparent 0 18%, color-mix(in srgb, var(--sunken) 55%, transparent) 60%, var(--sunken) 100%); }
+.bk-lamp { position: absolute; z-index: 2; left: 0; right: 0; top: 0; bottom: 54px; pointer-events: none; opacity: 0; transition: opacity .9s var(--ease-in-out);
+  background: radial-gradient(ellipse 62% 95% at 50% 4%, color-mix(in srgb, var(--glow) 34%, transparent), transparent 78%); }
+.powered .lived .bk-lamp { opacity: .45; }
+.powered[data-light="1"] .bk-lamp { opacity: .6; }
+.powered[data-light="2"] .bk-lamp { opacity: .7; }
+.powered[data-light="3"] .bk-lamp { opacity: .8; }
+.off .built :is(.e, .el, .tv) { fill: var(--m1); }
+.bk-name { position: absolute; z-index: 2; left: 10px; top: 12px; padding: 0 6px; background: color-mix(in srgb, var(--sunken) 70%, transparent); color: var(--text); font-family: var(--font-head); font-size: 14px; line-height: 1.5; pointer-events: none; }
+
+/* Станция: кнопка на всю высоту комнаты, внизу плита с именем и уровнем */
+.bk-st { position: absolute; z-index: 3; top: 0; bottom: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.bk-plate { position: absolute; left: 0; right: 0; bottom: 0; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0 4px; border-top: 2px solid var(--line); background: var(--panel); }
+.bk-label { max-width: 100%; font-size: 13px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.bk-st.none .bk-label { color: var(--muted); }
+.bk-st.has .bk-plate { border-top-color: var(--accent); }
+.bk-st.can .bk-plate { border-top: 2px dashed var(--st-warn); }
+.bk-st:hover .bk-plate { background: var(--panel3); }
+.bk-st:hover { background: linear-gradient(transparent, color-mix(in srgb, var(--text) 9%, transparent)); }
+.bk-st.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.bk-st.on .bk-plate { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
+.bk .bk-st:focus-visible { outline: 3px solid var(--k-link); outline-offset: -3px; }
+.bk-solar .bk-st { left: 0; width: 100%; }
+.bk-solar .bk-plate { height: 44px; }
+.bk.hl :is(.ghost:not(.can), .built) { opacity: .3; }
+.bk.hl .fade .bk-label { color: var(--muted); }
+.bk.hl .fade .k-pips { opacity: .4; }
+.bk-extra { position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; background: var(--panel); }
+
+/* Жизнь: только у построенного и только при желании видеть движение */
+.spin, .flick { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .bk-scene { transition: transform var(--dur-3) var(--ease-in-out); }
+  .powered .built .spin { animation: bk-spin 1.6s linear infinite; }
+  .powered .built .spin.slow { animation-duration: 7s; }
+  .powered .built .hum { animation: bk-hum .22s linear infinite; }
+  .powered .built .blink { animation: bk-blink 2.4s steps(1) infinite; }
+  .built .flick { animation: bk-flick 1.7s ease-in-out infinite; }
+  .built .rise { animation: bk-rise 3.4s ease-in-out infinite; }
+  .built .drip { animation: bk-drip 2.8s ease-in infinite; }
+}
+@keyframes bk-spin { to { transform: rotate(360deg); } }
+@keyframes bk-hum { 50% { transform: translateY(.7px); } }
+@keyframes bk-blink { 50% { opacity: .25; } }
+@keyframes bk-flick { 30% { transform: scaleY(.86); } 60% { transform: scaleY(1.08); opacity: .85; } }
+@keyframes bk-rise { 0% { opacity: 0; transform: translateY(5px); } 45% { opacity: .9; } 100% { opacity: 0; transform: translateY(-8px); } }
+@keyframes bk-drip { 0%, 20% { opacity: 1; transform: none; } 90%, 100% { opacity: 0; transform: translateY(34px); } }
+
+/* Шапка раздела, панель станции */
+.hs-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; min-height: var(--k-hit); margin-bottom: 12px; }
+.hs-status p { margin: 0; }
+.hs-status .k-num { font-size: 20px; font-weight: 500; }
+.hs-sum { margin-bottom: 12px; text-wrap: pretty; }
+.hs-can { min-height: var(--k-hit); padding: 0 14px; border: 1px dashed var(--st-warn); border-radius: var(--radius); background: none; color: var(--text); font: inherit; cursor: pointer; }
+.hs-can:hover { background: var(--panel2); }
+.hs-can[aria-pressed="true"] { border-style: solid; background: var(--st-warn-bg); }
+.hs-howto { margin-top: 24px; }
+.hs-howto > summary { display: flex; align-items: center; min-height: 44px; }
+.hs-built { display: flex; flex-direction: column; gap: 8px; }
+.hs-go { text-align: center; }
+.hs-max, .hs-time { margin: 0; }
+
+/* Все станции */
+.hs-list { list-style: none; margin: 16px 0 0; padding: 0; }
+.hs-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 8px 0; border-top: 1px solid var(--line); }
+.hs-open { flex: 1 1 260px; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.hs-open:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.hs-open b { display: block; font-weight: 600; }
+.hs-list .k-levels { flex: 0 0 auto; }
+.hs-list .k-levels button { width: 44px; flex: none; }
+
+/* Телефон: комнаты столбиком, узкие — парами */
+@media (max-width: 760px) {
+  .bk { margin-inline: -12px; border-inline: 0; border-radius: 0; }
+  .bk-floor { flex-wrap: wrap; border-top: 0; }
+  .bk-room { flex: 1 0 100%; border-top: 6px solid var(--c1); }
+  .bk-room + .bk-room { border-left: 0; }
+  .bk-room.half { flex: 0 0 calc(100% * var(--w) / 515); }
+  .bk-room.half + .bk-room.half { box-shadow: -6px 0 0 var(--c1); }
+  .bk-sky { height: 108px; }
+  .bk-solar { left: auto; right: 0; width: 150px; }
+  .bk-dark { height: 200%; margin-top: -200%; width: 300%; margin-left: -150%;
+    background: radial-gradient(circle 300px at 50% 50%, transparent 0 25%, color-mix(in srgb, var(--sunken) 50%, transparent) 62%, var(--sunken) 100%); }
+  .hs-can { width: 100%; }
+  .hs-list li { padding: 12px 0; }
+  .hs-open { flex-basis: 100%; }
+  .hs-list .k-levels { flex: 1 1 100%; }
+  .hs-list .k-levels button { flex: 1 1 44px; }
+}

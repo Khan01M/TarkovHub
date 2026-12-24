@@ -1,0 +1,62 @@
+/* Рейд: план на карту, липкие якоря, выбор карты (пакет W3-B).
+   Подключён в main.tsx последним, после hideout-*.css. Классы — ux-raid-*, общие элементы — k-* из kit.tsx.
+   Цвета — только токены темы; движение — transform/opacity, выключать при prefers-reduced-motion. */
+
+.ux-raid .k-tabs { margin-bottom: 8px; }
+.ux-raid .rp-maps { margin: 0 0 8px; }
+.ux-raid .rp-maps .chip { min-height: 44px; }
+.ux-raid-hint { margin: 0 0 8px; color: var(--muted); font-size: 13px; max-width: 68ch; }
+
+/* Якоря под шапкой */
+.ux-raid-anchors {
+  position: sticky; top: var(--topbar-h); z-index: 5; display: grid; grid-template-columns: repeat(4, auto); justify-content: start;
+  gap: 0 24px; margin: 0 0 12px; background: var(--bg); border-bottom: 1px solid var(--line-strong);
+}
+.ux-raid-anchors button {
+  min-height: var(--k-hit); min-width: var(--k-hit); padding: 0; border: 0; border-bottom: 3px solid transparent; background: none;
+  color: var(--muted); font-family: var(--font-head); font-size: 17px; white-space: nowrap; cursor: pointer;
+}
+.ux-raid-anchors button[aria-current] { color: var(--text); border-bottom-color: var(--accent); }
+.ux-raid-anchors button:focus-visible, .ux-raid-block:focus-visible { outline: 2px solid var(--link, var(--accent)); outline-offset: -2px; }
+.ux-raid-anchors .k-num { font-size: 14px; }
+.ux-raid-block { scroll-margin-top: calc(var(--topbar-h) + var(--k-hit) + 12px); }
+.ux-raid .rp-main, .ux-raid .rp-side { gap: var(--k-gap-l); }
+.ux-raid .rp-grid { gap: var(--k-gap-l); }
+
+.ux-raid-empty p { margin: 0 0 8px; }
+.ux-raid-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ux-raid .btn.small { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; min-height: var(--k-hit); margin: 0; }
+.ux-raid .rp-ex-title b { font-size: 16px; }
+.ux-raid ul.ux-raid-exits { columns: 2 150px; column-gap: 16px; margin: 4px 0 0; font-size: 14px; }
+.ux-raid-exits li { padding: 3px 0; break-inside: avoid; overflow-wrap: anywhere; }
+
+/* Свёрнутое под планом: сюжет, команда, всё по квестам */
+.ux-raid-folds { margin-top: var(--k-gap-l); border-bottom: 1px solid var(--line); }
+.ux-raid-folds:empty { display: none; }
+.ux-raid-head { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.ux-raid-head > b { font-family: var(--font-head); font-weight: 500; font-size: 17px; }
+.ux-raid-names { min-width: 0; overflow-wrap: anywhere; }
+.ux-raid-folds .card { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.ux-raid-folds .card::before, .ux-raid-folds .card::after { content: none; }
+.ux-raid-folds .ov-head { justify-content: flex-end; }
+.ux-raid-folds :is(.tp .link, .seg button, .chip, .raid-q, .raid-task > summary) { min-height: var(--k-hit); }
+.ux-raid-folds :is(.tp .link) { display: inline-flex; align-items: center; }
+
+@media (max-width: 860px) {
+  /* Карт тринадцать: на телефоне одна строка с прокруткой, иначе «Взять» уезжает с первого экрана */
+  .ux-raid .chips.rp-maps {
+    flex-wrap: nowrap; overflow-x: auto; padding-right: 32px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  }
+  .ux-raid-anchors { justify-content: space-between; gap: 0 8px; }
+}
+
+/* Размеры по плану редизайна: подписи не мельче 13 px, на телефоне нажимаемое не меньше 44 px */
+.ux-raid :is(.rp-h, .badge) { font-size: 13px; }
+@media (max-width: 860px) {
+  .ux-raid .rp-check { min-width: var(--k-hit); min-height: var(--k-hit); }
+  .ux-raid .rp-item, .ux-raid .rp-obj .rp-item { min-height: var(--k-hit); }
+}
+.ux-raid-folds .tp-fine { font-size: 13px; }
+.ux-raid-folds .k-fold-body > a.link { display: inline-flex; align-items: center; min-height: var(--k-hit); }
+@media (max-width: 860px) { .ux-raid-folds .tp-with { flex-basis: 100%; white-space: normal; } }

@@ -95,7 +95,7 @@ export function buildTerminalData(inp: TerminalInput): TerminalData {
     if (it) {
       items[id] = {
         id, name: it.name, shortName: it.shortName, icon: it.iconLink, wiki: it.wikiLink,
-        buy: (it.buyFor || []).filter((o) => o.priceRUB > 0).map((o) => ({ vendor: o.vendor.name, price: o.priceRUB })),
+        buy: (it.buyFor || []).filter((o) => o.priceRUB > 0).map((o) => ({ vendor: o.vendor.name + (o.level ? `, лояльность ${o.level}` : ''), price: o.priceRUB })),
       };
       return true;
     }

@@ -1,0 +1,48 @@
+/* Справочники: боссы, оружие, сюжет с «Финалом», торговцы, гайды, промокоды, новости (пакет W3-F).
+   Подключён в main.tsx последним, после hideout-*.css. Классы — ux-ref-*, общие элементы — k-* из kit.tsx.
+   Цвета — только токены темы; движение — transform/opacity, выключать при prefers-reduced-motion. */
+
+/* Текст не мельче 13 px */
+:is(.r6s-story, .r6s-term, .r6s-guides, .r6s-guide, .r6s-promo) :is(.badge, .tag, .used-check span),
+.r6s-files .guide-card .badge,
+.news-page :is(.news-state, .news-mode, .news-draft),
+.wp-page .wp-ammo th { font-size: 13px; }
+
+/* Режим у новости — простой подписью, без рамки внутри карточки */
+.news-page .news-mode { border: 0; padding: 0; }
+
+/* «Как активировать»: без своей рамки, номера шагов не рамками в рамке */
+.r6s-promo .r6s-howto { padding: 0; }
+
+/* Торговцы: таймеры двумя-тремя колонками, чтобы список торговцев оставался на первом экране */
+.tr .tt-card { margin: 0 0 12px; }
+
+@media (max-width: 640px) {
+  .tr .tt-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tr .tt-list li { flex-wrap: wrap; column-gap: 8px; }
+  .tr .tt-list li > :last-child { margin-left: auto; white-space: nowrap; }
+  .wp-page .toolbar select { flex: 1 1 100%; }
+
+  /* Оружие: чипы пробития сеткой 2×2, ничего не уезжает за край */
+  .wp-page .wp-pen-chips { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; padding: 0; -webkit-mask-image: none; mask-image: none; }
+
+  /* Цели под палец — от 44 px */
+  :is(.ref-page, .r6s-term, .news-page, .rr-bosses) :is(button.chip, summary, .btn, .search, select),
+  :is(.r6s-story, .r6s-term, .r6s-guides) :is(.r6s-filter .chip, .tm-toc .chip),
+  .r6s-story .st-steps label,
+  .r6s-promo :is(.r3-promo-scope button, .r3-promo-hide, .r5-promo-bottom .used-check, summary),
+  .wp-page .wp-tabs button { min-height: 44px; }
+  :is(.r6s-story, .r6s-term, .r6s-guides, .r6s-guide) summary { display: flex; align-items: center; }
+  :is(.r6s-story, .r6s-term) :is(.linkbtn, a.link.small),
+  .news-page .news-src,
+  .rr-bosses .ov-goon-empty .link,
+  .rr-bosses > .card > a.link,
+  .r6s-story .guide-links a,
+  .r6s-term .guide-links a,
+  .r6s-term p > a.link,
+  .r6s-term .tm-hideout + .small > a.link { display: inline-flex; align-items: center; min-height: 44px; }
+  .r6s-term .tm-chapters label { min-height: 44px; }
+  .r6s-term button.tm-unv { min-width: 44px; min-height: 44px; }
+}
+
+.rr-bosses .rr-find { margin-top: 12px; }

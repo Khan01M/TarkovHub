@@ -47,7 +47,7 @@ describe('все потребители — одно число', () => {
         expect(myQuests(mineTasks, avail, m).length, `Рейд: ${m}`).toBe(n);
         expect(chips.find((c) => c.value === m)?.count, `Квесты, чип: ${m}`).toBe(n);
         expect(openList.filter((t) => onMap(t, m)).length, `Квесты, список: ${m}`).toBe(n);
-        expect(overview.maps.find((g) => g.map === m)?.tasks.length, `Обзор: ${m}`).toBe(n);
+        expect(overview.maps.find((g) => g.map === m)?.tasks.length, `Главная: ${m}`).toBe(n);
       }
     });
   }

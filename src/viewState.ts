@@ -53,13 +53,3 @@ export function sameTag<G extends { id: string; tag: string; date?: string }>(al
   return all.filter((x) => x.tag === g.tag && x.id !== g.id).sort((a, b) => byDateDesc(a.date, b.date)).slice(0, n);
 }
 
-// ---------- Главная: дорогой лут ----------
-type LootItem = { avg24hPrice?: number | null; width?: number; height?: number; types?: string[] };
-/** Бартер с ценой на барахолке, по цене за клетку (что выгоднее нести в рюкзаке) */
-export function topLootPerSlot<I extends LootItem>(items: I[], n = 6): (I & { slots: number; perSlot: number })[] {
-  return items
-    .filter((i) => (i.avg24hPrice || 0) > 0 && i.types?.includes('barter'))
-    .map((i) => { const slots = Math.max(1, (i.width || 1) * (i.height || 1)); return { ...i, slots, perSlot: (i.avg24hPrice || 0) / slots }; })
-    .sort((a, b) => b.perSlot - a.perSlot)
-    .slice(0, n);
-}

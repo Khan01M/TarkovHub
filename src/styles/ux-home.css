@@ -1,0 +1,141 @@
+/* Главная: экран «Сейчас», быстрые действия, свёрнутые разделы (пакет W3-A).
+   Подключён в main.tsx последним, после hideout-*.css. Классы — ux-home-*, общие элементы — k-* из kit.tsx.
+   Цвета — только токены темы; движение — transform/opacity, выключать при prefers-reduced-motion.
+   Главный приём страницы — крупные числа квестов на трёх картах; остальное тихое, строки делит линия. */
+
+.ux-home { display: flex; flex-direction: column; gap: var(--k-gap-l); }
+.ux-home > * { margin: 0; }
+.ux-home h2 { margin: 0; font-size: 17px; line-height: 1.3; }
+
+/* Поиск: выглядит полем, открывает общий поиск */
+.ux-home-search { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 14px; font: inherit; font-size: 16px;
+  text-align: left; color: var(--muted); background: var(--sunken); border: 1px solid var(--k-edge); border-radius: var(--radius, 4px); cursor: text; }
+.ux-home-search svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.ux-home-search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ux-home-key { min-width: 24px; padding: 2px 6px; font: inherit; font-size: 13px; text-align: center; border: 1px solid var(--line-strong); border-radius: 3px; }
+@media (hover: hover) { .ux-home-search:hover { color: var(--text); background: var(--panel2); } }
+:is(.ux-home-search, .ux-home-map, .ux-home-news):focus-visible { outline: 2px solid var(--k-link); outline-offset: 2px; }
+
+.ux-home-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.ux-home-alert > span { flex: 1 1 260px; }
+.ux-home-alert .btn.small { margin: 0; min-height: 40px; display: inline-flex; align-items: center; }
+
+/* Приветствие новичка: ниже обычного hero, чтобы «Сейчас» осталось на первом экране */
+.ux-home-hello.r6-hero { min-height: 0; margin: 0; padding: 20px 22px; }
+.ux-home .ux-home-hello h2 { font-size: 26px; line-height: 1.15; }
+.ux-home-hello p { margin: 6px 0 0; font-size: 15px; }
+.ux-home-hello-go { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 14px; }
+.ux-home-hello-go > * { min-height: var(--k-hit); margin: 0; display: inline-flex; align-items: center; }
+
+/* Блок «Сейчас» */
+.ux-home-now { display: flex; flex-direction: column; gap: var(--k-gap); }
+.ux-home-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.ux-home-head h1 { margin: 0; font-size: 26px; line-height: 1.2; }
+.ux-home-sum { color: var(--muted); font-size: 15px; }
+.ux-home-sum b { color: var(--text); }
+.ux-home-head .ov-level { margin-left: auto; font-size: 14px; }
+.ux-home-head .ov-level .level-input { min-height: var(--k-hit); font-size: 16px; }
+.ux-home-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--k-gap-l) 32px; align-items: start; }
+.ux-home-cols:has(> .ux-home-side:empty) { grid-template-columns: minmax(0, 1fr); }
+.ux-home-side:empty { display: none; }
+.ux-home-main { display: flex; flex-direction: column; gap: var(--k-gap-l); min-width: 0; }
+.ux-home-none { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--muted); max-width: 62ch; }
+
+.ux-home-maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--k-gap); margin-top: 8px; }
+.ux-home-map { display: grid; grid-template-columns: auto 1fr; align-items: baseline; align-content: space-between; gap: 2px 8px; min-height: 116px; padding: 12px 14px; color: var(--text);
+  text-decoration: none; background: var(--panel); border: 1px solid var(--k-edge); border-radius: var(--radius, 4px); }
+.ux-home-map-name { grid-column: 1 / -1; font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.ux-home-map-n { font-family: var(--font-head); font-size: 52px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.ux-home-map-cap { font-size: 15px; color: var(--muted); }
+a.ux-home-map:first-child { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+a.ux-home-map:first-child .ux-home-map-cap { color: inherit; }
+@media (hover: hover) {
+  a.ux-home-map:not(:first-child):hover { background: var(--panel2); border-color: var(--k-link); }
+  a.ux-home-map:first-child:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  a.ux-home-map { transition: transform var(--dur-2) var(--ease-out); }
+  a.ux-home-map:active { transform: scale(.98); }
+}
+
+.ux-home-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+.ux-home .ux-home-all { margin: 0; display: inline-flex; align-items: center; min-height: var(--k-hit); font-size: 15px; }
+.ux-home-taken { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.ux-home-taken li { display: grid; grid-template-columns: var(--k-hit) minmax(0, 1fr) auto; align-items: center; gap: 0 8px; min-height: 48px;
+  border-bottom: 1px solid var(--line); }
+.ux-home-check.rp-check { min-width: var(--k-hit); min-height: var(--k-hit); }
+.ux-home-q { font-size: 16px; line-height: 1.3; }
+.ux-home-q-sub { font-size: 14px; color: var(--muted); text-align: right; }
+
+/* Плитки задач: шесть в ряд, без уголков — рамки важны только у карт */
+.ux-home .ux-home-quick .nv-quick-act { margin: 0; }
+.ux-home .ux-home-quick .nv-quick-act::before { content: none; }
+.ux-home .nv-quick-h { margin-bottom: 8px; }
+
+/* Торговцы и серверы — одна строка: таймеры листаются вбок; раскрытый список серверов встаёт ниже */
+.ux-home .nv-quick-live { flex-wrap: nowrap; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.ux-home .nv-quick-live > * { margin: 0; }
+.ux-home .nv-quick-live .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+.ux-home .nv-quick-live:has(.ss-list) { flex-wrap: wrap; }
+.ux-home .nv-quick-live > .ss-row { flex: none; order: -1; max-width: 100%; }
+.ux-home .nv-quick-live:has(.ss-list) > .ss-row { flex: 1 1 100%; }
+.ux-home .nv-quick-live > .tt-row { flex: 1 1 0; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding-bottom: 6px; }
+.ux-home .nv-quick-live:has(.ss-list) > .tt-row { flex-basis: 100%; }
+
+/* Новость */
+.ux-home-news { display: flex; align-items: center; gap: 4px 14px; min-height: 48px; padding: 6px 4px; color: var(--text); text-decoration: none; font-size: 15px;
+  border-top: 1px solid var(--line); }
+.ux-home-news-tag { flex: none; font-weight: 600; }
+.ux-home-news-title { flex: 1; min-width: 0; }
+.ux-home-news-when { flex: none; color: var(--muted); font-size: 14px; }
+@media (hover: hover) { .ux-home-news:hover .ux-home-news-title { text-decoration: underline; text-underline-offset: 3px; } .ux-home-news:hover { background: var(--panel2); } }
+
+/* Свёрнутое */
+.ux-home-folds { border-bottom: 1px solid var(--line); }
+.ux-home > .ux-home-news + .ux-home-folds { margin-top: calc(-1 * var(--k-gap-l)); }
+.ux-home-start { scroll-margin-top: calc(var(--topbar-h, 56px) + 12px); }
+.ux-home-fold { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+.ux-home-fold > b { font-family: var(--font-head); font-size: 17px; font-weight: 600; }
+.ux-home-fold > span { color: var(--muted); font-size: 14px; }
+.ux-home-folds .nav-steps li { font-size: 15px; line-height: 1.45; max-width: 76ch; }
+.ux-home-folds .nav-group + .nav-group { margin-top: 12px; }
+.ux-home-folds .nav-group h2 { margin-bottom: 8px; }
+
+@media (max-width: 1000px) {
+  .ux-home-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .ux-home { gap: 16px; }
+  .ux-home-key { display: none; }
+  .ux-home-main, .ux-home-cols { gap: 16px; }
+  .ux-home-hello.r6-hero { padding: 14px 16px; }
+  .ux-home .ux-home-hello h2 { font-size: 20px; }
+  .ux-home-hello p { font-size: 14px; }
+  .ux-home-hello-go { margin-top: 8px; }
+  .ux-home-head h1 { font-size: 22px; }
+  .ux-home-head { gap: 4px 10px; }
+  .ux-home-sum { font-size: 14px; }
+  .ux-home-alert .btn.small { min-height: var(--k-hit); }
+  .ux-home-sum-more { display: none; }
+  .ux-home-head .ov-level .level-input { width: 64px; padding-inline: 10px; }
+  .ux-home-maps { gap: 8px; }
+  .ux-home-map { grid-template-columns: minmax(0, 1fr); align-content: space-between; min-height: 112px; padding: 10px; gap: 0; }
+  .ux-home-map-name { font-size: 14px; }
+  .ux-home-map-n { font-size: 40px; }
+  .ux-home-map-cap { font-size: 13px; }
+  .ux-home-taken li { grid-template-columns: var(--k-hit) minmax(0, 1fr); padding: 2px 0; }
+  .ux-home-check.rp-check { grid-row: 1 / 3; }
+  .ux-home-q-sub { grid-column: 2; text-align: left; }
+  /* Плитки на телефоне — только название: пояснения видны на широком экране */
+  .ux-home .nv-quick-h { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .ux-home .ux-home-quick .nv-quick-act { align-items: center; padding: 8px; }
+  .ux-home .ux-home-quick .nv-quick-act .small { display: none; }
+  .ux-home .ux-home-quick { position: relative; }
+  .ux-home .nv-quick-live .chip { min-height: var(--k-hit); }
+  .ux-home .nv-quick-live > .tt-row { scrollbar-width: none; padding-bottom: 0; }
+  .ux-home-folds .k-fold-head { min-height: 48px; padding-block: 4px; }
+  .ux-home-fold > span { font-size: 13px; }
+  .ux-home-news { flex-wrap: wrap; }
+  .ux-home-news-title { flex: 1 1 100%; order: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ux-home > .ux-home-news + .ux-home-folds { margin-top: -16px; }
+}

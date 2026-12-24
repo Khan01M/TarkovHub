@@ -71,7 +71,7 @@ export const guessLevel = (tasks: Task[], done: Record<string, boolean>) =>
 export const guessLoyalty = (tasks: Task[], done: Record<string, boolean>, trader: string) =>
   Math.max(1, ...tasks.filter((t) => had(done, t.id) && t.trader === trader).map((t) => t.loyalty));
 
-// ---------- одно определение «открытых сейчас» для «Квестов», «Обзора» и «Карт» ----------
+// ---------- одно определение «открытых сейчас» для «Квестов», Главной и «Карт» ----------
 /** Квесты только для другой фракции (BEAR/USEC) прячем, если фракция выбрана */
 export const forFaction = (tasks: Task[], faction: string) => tasks.filter((t) => !faction || !t.faction || t.faction === faction);
 /** Уровень ЧВК: указанный игроком, иначе оценка по выполненным и взятым квестам */

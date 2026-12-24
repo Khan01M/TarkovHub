@@ -11,7 +11,6 @@ import ResetFilters from '../components/ResetFilters';
 import MoreButton from '../components/MoreButton';
 import PageHeader from '../components/PageHeader';
 
-
 const CATS: [string, string][] = [
   ['', 'Все'], ['barter', 'Бартер'], ['keys', 'Ключи'], ['ammo', 'Патроны'], ['gun', 'Оружие'],
   ['mods', 'Модули'], ['meds', 'Медицина'], ['provisions', 'Еда/вода'], ['armor', 'Броня'],
@@ -61,6 +60,11 @@ export default function Market() {
     return r.sort(by[sort]);
   }, [data, q, cat, sort]);
 
+  // «Дорогой лут» (раньше лента на Главной): барахло, которое выгоднее нести из рейда, — по цене за клетку.
+  // Цена за клетку здесь — лучшая из барахолки и торговца, то есть столько за предмет и правда дадут.
+  const loot = cat === 'barter' && sort === 'slot' && !q;
+  const toggleLoot = () => { setQ(''); setCat(loot ? '' : 'barter'); setSort(loot ? 'flea' : 'slot'); setLimit(60); };
+
   const reset = () => { setQ(''); setCat(''); setLimit(60); };
   const filtered = !!q || !!cat;
 
@@ -74,6 +78,10 @@ export default function Market() {
           {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
+      <button type="button" className="mk-loot" aria-pressed={loot} onClick={toggleLoot}>
+        <b className="mk-loot-name">Дорогой лут</b>
+        <span className="mk-loot-text">{loot ? 'Показан по цене за клетку. Нажмите, чтобы вернуть весь список' : 'Что выгоднее нести из рейда: цена за клетку рюкзака'}</span>
+      </button>
       <div className="chips mk-cats">
         {CATS.map(([v, l]) => <button key={v} className={cat === v ? 'chip on' : 'chip'} onClick={() => { setCat(v); setLimit(60); }}>{l}</button>)}
       </div>
@@ -85,10 +93,11 @@ export default function Market() {
           <li><b>Ниже</b> — сколько даст лучший торговец. <span className="ref-better">Зелёным</span> — когда торговцу продать не дешевле, чем на барахолке (и без комиссии).</li>
           <li><b>За клетку</b> — цена, делённая на размер предмета. Чем выше, тем выгоднее занимать им место в рюкзаке.</li>
           <li>«Нельзя на барахолке» — такой предмет можно продать только торговцу.</li>
-          <li><b>«нужен ×N»</b> — столько ещё нужно сдать в невыполненных квестах и на непостроенные уровни убежища (по вашим отметкам в текущем режиме). <b>FiR</b> — часть нужна найденной в рейде: купленный не подойдёт, такие не продавайте.</li>
+          <li><b>«нужен ×N»</b> — столько ещё нужно сдать в невыполненных квестах и на непостроенные уровни убежища (по вашим отметкам в текущем режиме). <b>из рейда</b> — часть нужна найденной в рейде: купленный не подойдёт, такие не продавайте.</li>
           <li>В списке торговец сравнивается со средней ценой за 24 ч, а в окне предмета — с самым дешёвым лотом сейчас, поэтому вывод «где выгоднее» иногда отличается.</li>
         </ul>
       </details>
+      {data && rows.length > 0 && <p className="muted small mk-avg">Цена в списке — средняя на барахолке за 24 часа. Сколько просят сейчас, видно в окне предмета.</p>}
       <State loading={loading} error={error} />
       {data && rows.length === 0 && (
         <RefEmpty text={q ? `По запросу «${q}» ничего нет` : 'В этой категории ничего нет'}
@@ -109,7 +118,7 @@ export default function Market() {
                 <span className="title mk-name">{it.name}</span>
                 {need && need.total > 0 && (
                   <span className="mk-need" title={`Не продавайте: нужен для ${needWhere(need)}${need.fir > 0 ? `, ${need.fir} шт. — только найденные в рейде` : ''}`}>
-                    нужен ×{need.total}{need.fir > 0 && <b className="mk-fir">FiR</b>}
+                    нужен ×{need.total}{need.fir > 0 && <b className="mk-fir">из рейда</b>}
                   </span>
                 )}
               </span>

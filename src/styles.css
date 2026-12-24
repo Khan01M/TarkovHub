@@ -491,6 +491,7 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .im-noimg { color: var(--muted); }
 .im-body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
 .im-body h2 { margin: 0; font-size: 20px; }
+.im-lock { display: block; color: var(--muted); }
 .im-body h4 { margin: 6px 0 4px; }
 .im-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .im-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
@@ -572,7 +573,7 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--accent); color: var(--on-accent); }
 .seg button b { margin-left: 4px; font-weight: 700; }
-.chip b { margin-left: 4px; opacity: .8; }
+.chip b { margin-left: 4px; }
 .me-stats { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 8px 0; }
 .me-stats label { display: flex; align-items: center; gap: 8px; }
 .me-stats input { width: 64px; height: 32px; text-align: center; border-radius: 8px; border: 1px solid var(--line); background: var(--sunken); color: var(--text); font: inherit; }

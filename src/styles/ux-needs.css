@@ -1,0 +1,105 @@
+/* Нужное: список предметов (components/KeepRows.tsx, он же во вкладке убежища «Для стройки») и «Коллекционер».
+   Подключён в main.tsx последним, после hideout-*.css. Классы — ux-needs-*, общие элементы — k-* из kit.tsx.
+   Цвета — только токены темы; движение — transform/opacity, выключено при prefers-reduced-motion. */
+@media (max-width: 640px) { .ux-needs-views .k-seg button { min-width: var(--k-hit); } }
+.ux-needs-views { margin-bottom: var(--k-gap); }
+.ux-needs-lead { margin-bottom: var(--k-gap); }
+
+/* поиск и фильтры */
+.ux-needs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: var(--k-gap); }
+.ux-needs-tools .search { flex: 1 1 200px; min-width: 0; min-height: var(--k-hit); }
+.ux-needs-filt { min-height: var(--k-hit); padding: 0 16px; border: 1px solid var(--k-edge); border-radius: var(--radius); background: none; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.ux-needs-filt:hover, .ux-needs-filt[aria-expanded="true"] { background: var(--panel2); }
+.ux-needs-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--k-gap-l); margin-bottom: var(--k-gap); padding-bottom: var(--k-gap); border-bottom: 1px solid var(--line); font-size: 15px; }
+.ux-needs-sort { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.ux-needs-sort select { min-height: var(--k-hit); min-width: 0; }
+
+/* главное число страницы */
+.ux-needs-sum { margin: 0 0 8px; font-size: 16px; }
+.ux-needs-sum b { font-size: 22px; font-weight: 500; }
+.ux-needs-sum > span { display: block; color: var(--muted); font-size: 14px; }
+
+/* строка: линия снизу, без карточки */
+.ux-needs-h { margin: 0; padding: 20px 0 6px; font-size: 17px; font-weight: 500; }
+.ux-needs-cell:first-child .ux-needs-h { padding-top: 8px; }
+.ux-needs-row { border-bottom: 1px solid var(--line); }
+.ux-needs-main { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 4px var(--k-gap); padding: 8px 0; }
+.ux-needs-img { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--radius); background: var(--sunken); line-height: 0; cursor: pointer; }
+.ux-needs-img.many { grid-template-columns: 22px 22px; gap: 2px; align-content: center; justify-content: center; cursor: default; }
+.ux-needs-img .thumb { background: transparent; }
+.ux-needs-info { min-width: 0; }
+.ux-needs-name { display: block; max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; line-height: 1.3; text-align: left; overflow-wrap: anywhere; }
+/* область нажатия 44 px, не растягивая строку: ниже названия только текст */
+button.ux-needs-name { position: relative; min-width: var(--k-hit); cursor: pointer; }
+.ux-needs-row button.ux-needs-name::after { content: ''; position: absolute; inset: -8px 0 -16px; }
+button.ux-needs-name:hover { color: var(--k-link); }
+.ux-needs-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-top: 2px; color: var(--muted); font-size: 14px; }
+.ux-needs-meta b { color: var(--text); font-size: 17px; font-weight: 500; }
+.ux-needs-fir { color: var(--st-warn); }
+.ux-needs-price { color: var(--muted); font-family: var(--font-head); font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ux-needs-acts { grid-column: 4; display: flex; align-items: center; justify-content: flex-end; gap: var(--k-gap); }
+.ux-needs-why { display: inline-flex; align-items: center; gap: 6px; min-height: var(--k-hit); padding: 0 4px; border: 0; background: none; color: var(--k-link); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.ux-needs-why svg { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.ux-needs-why[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ux-needs-row.got .ux-needs-name, .ux-needs-find.got .ux-needs-name { font-weight: 400; }
+
+/* «есть» */
+.ux-needs-step { flex: none; }
+.ux-needs-step input { width: 52px; height: var(--k-hit); margin: 0 4px; padding: 0; border: 0; border-bottom: 1px solid var(--k-edge); border-radius: 0; background: none; color: var(--text); font-family: var(--font-head); font-size: 17px; text-align: center; font-variant-numeric: tabular-nums; }
+.ux-needs-step button:disabled { opacity: .45; cursor: default; }
+
+/* на что нужен */
+.ux-needs-more { padding: 0 0 16px 60px; }
+.ux-needs-uses, .ux-needs-vars { margin: 0; padding: 0; list-style: none; }
+.ux-needs-uses li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--k-gap); max-width: 68ch; padding: 6px 0; font-size: 15px; }
+.ux-needs-uses small { display: block; color: var(--muted); font-size: 13px; }
+.ux-needs-uses b { font-weight: 500; white-space: nowrap; }
+.ux-needs-more .k-note { margin-top: 6px; }
+.ux-needs-fill { min-height: var(--k-hit); margin: 10px 0 0; }
+.ux-needs-vars { margin-top: 8px; max-width: 68ch; }
+.ux-needs-vars li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 52px; }
+.ux-needs-vars .ux-needs-name { min-height: var(--k-hit); font-size: 15px; font-weight: 400; }
+
+:is(.ux-needs, .ux-needs-coll) :is(button, input, a):focus-visible { outline: 2px solid var(--k-link); outline-offset: 2px; }
+.ux-needs-all { display: inline-flex; align-items: center; min-height: var(--k-hit); margin-top: 8px; font-size: 15px; }
+.ux-needs-help { margin-top: var(--k-gap-l); border-bottom: 1px solid var(--line); }
+
+/* «Коллекционер» */
+.ux-needs-prog { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 16px; }
+.ux-needs-prog p { margin: 0; font-size: 16px; }
+.ux-needs-prog p b { font-size: 26px; font-weight: 500; }
+.ux-needs-bar { flex: 1 0 100%; margin-top: 4px; height: 4px; background: var(--sunken); overflow: hidden; }
+.ux-needs-bar span { display: block; height: 100%; background: var(--st-done); transform-origin: left; transition: transform var(--dur-3) var(--ease-out); }
+.ux-needs-coll { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 0 32px; }
+.ux-needs-find { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: var(--k-gap); padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ux-needs-mark { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 104px; min-height: var(--k-hit); margin: 0; }
+.ux-needs-mark svg { width: 16px; height: 16px; }
+.ux-needs-mark[aria-pressed="true"] { color: var(--st-done); border-color: currentColor; }
+
+@media (max-width: 640px) {
+  .ux-needs-page > .k-tabs { justify-content: flex-start; gap: var(--k-gap-l); }
+  .ux-needs-main { grid-template-columns: 44px minmax(0, 1fr); gap: 2px 10px; padding: 8px 0 4px; }
+  .ux-needs-img { width: 44px; height: 44px; align-self: start; }
+  .ux-needs-img.many { grid-template-columns: 20px 20px; }
+  .ux-needs-price { display: none; }
+  .ux-needs-acts { grid-column: 1 / -1; justify-content: space-between; padding-left: 50px; }
+  .ux-needs-more { padding-left: 54px; }
+  .ux-needs-sort { flex: 1 1 100%; } .ux-needs-sort select { flex: 1; }
+  .ux-needs-tools > .k-seg { flex: 1 1 100%; }
+  .ux-needs-coll { grid-template-columns: minmax(0, 1fr); }
+  .ux-needs-find { gap: 10px; grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .ux-needs-find .ux-needs-meta .link { min-height: var(--k-hit); display: inline-flex; align-items: center; }
+  .ux-needs-find button.ux-needs-name { min-height: var(--k-hit); }
+  .ux-needs-vars { margin-left: -54px; }
+}
+/* 320 px: счётчик и переключатель вида были шире экрана */
+@media (max-width: 359px) {
+  .ux-needs-acts { gap: 2px; }
+  .ux-needs-step input { width: 36px; margin: 0; }
+  .ux-needs-views .k-seg { flex-wrap: wrap; gap: 1px; background: var(--k-edge); }
+  .ux-needs-views .k-seg button { flex: 1 1 30%; border-left: 0; }
+  .ux-needs-views .k-seg button:not([aria-pressed="true"]) { background: var(--panel); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ux-needs-bar span { transition: none; }
+}

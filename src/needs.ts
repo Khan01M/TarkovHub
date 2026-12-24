@@ -9,7 +9,7 @@ export type Use = { label: string; count: number; fir: boolean; kind: 'quest' | 
 export type Need = { id: string; total: number; fir: number; uses: Use[] };
 /** Цель «сдать любой из списка» — в общий счёт не идёт */
 export type Choice = { key: string; label: string; text: string; count: number; fir: boolean; items: string[] };
-export type NeedsResult = { needs: Record<string, Need>; choices: Choice[]; money: Record<string, number>; /** фракция, по которой считали; пусто — обе */ faction: string };
+export type NeedsResult = { needs: Record<string, Need>; choices: Choice[]; money: Record<string, number>; /** фракция, по которой считали; пусто — обе */ faction: string; /** отметки, по которым считали */ done?: Record<string, true> };
 
 export type NeedsInput = {
   tasks: Task[];
@@ -62,7 +62,7 @@ export function computeNeeds({ tasks, stations, done, faction = '', src = 'all',
       }
     }
   }
-  return { needs, choices, money, faction };
+  return { needs, choices, money, faction, done };
 }
 
 /** Для чего нужен: «квестов», «убежища» или «квестов и убежища» */
@@ -71,14 +71,14 @@ export function needWhere(n: Need): string {
   return q && h ? 'квестов и убежища' : h ? 'убежища' : 'квестов';
 }
 
-/** Вердикт для шапки окна предмета: «Нужен ×3 для квестов (FiR 2)» или null, если не нужен */
+/** Вердикт для шапки окна предмета: «Нужен ×3 для квестов (найдено в рейде: 2)» или null, если не нужен */
 export function needVerdict(n?: Need): string | null {
   if (!n || n.total <= 0) return null;
-  return `Нужен ×${n.total} для ${needWhere(n)}${n.fir > 0 ? ` (FiR ${n.fir})` : ''}`;
+  return `Нужен ×${n.total} для ${needWhere(n)}${n.fir > 0 ? ` (найдено в рейде: ${n.fir})` : ''}`;
 }
 
-/** Короткая строка для окна предмета: «Нужно: 3 шт. (FiR 2)» или null, если не нужен */
+/** Короткая строка для окна предмета: «Нужно: 3 шт. (найдено в рейде: 2)» или null, если не нужен */
 export function needSummary(n?: Need): string | null {
   if (!n || n.total <= 0) return null;
-  return `Нужно: ${n.total} шт.${n.fir > 0 ? ` (FiR ${n.fir})` : ''}`;
+  return `Нужно: ${n.total} шт.${n.fir > 0 ? ` (найдено в рейде: ${n.fir})` : ''}`;
 }

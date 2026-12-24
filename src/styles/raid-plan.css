@@ -1,6 +1,6 @@
 /* Страница «Рейд» (план на рейд, pages/Raid.tsx). Префикс rp-; не путать с r3-raid.css («Карты» и «Боссы»).
    Подключается в main.tsx последним, после основы круга 6 (r6-look.css, r6-motion.css).
-   Вид «полевой планшет»: сводка-штамп, чек-лист снаряжения, полосы шансов, лента сюжета.
+   Вид «полевой планшет»: чек-лист снаряжения, полосы шансов, лента сюжета.
    Токены основы — с запасными значениями; псевдоэлементы у .card не трогаем (ими основа рисует скобки). */
 
 .rp { --rp-head: var(--font-head, 'Arial Narrow', 'Roboto Condensed', sans-serif); }
@@ -10,52 +10,11 @@
 .rp-maps .chip { font-family: var(--rp-head); font-size: 14px; letter-spacing: .3px; }
 .rp-maps .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ---------- Сводка-штамп: карта крупно и четыре ячейки с числами ---------- */
-.rp-brief {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 24px;
-  margin: 0 0 12px; padding: 14px 16px;
-}
-.rp-brief-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
-.rp-brief-head > .small { flex-basis: 100%; }
-.rp-brief-map { margin: 0; font-family: var(--rp-head); font-size: 28px; font-weight: 600; line-height: 1.1; letter-spacing: .4px; }
-.rp-brief-map::after {
-  content: ''; display: block; width: 48px; height: 2px; margin-top: 6px; background: var(--st-warn); transform-origin: left center;
-}
-.rp-brief-stamp {
-  color: var(--st-warn); font-family: var(--rp-head); font-size: 12px; font-weight: 600; line-height: 18px;
-  letter-spacing: .8px; text-transform: uppercase; padding: 1px 8px; border: 2px solid currentColor; border-radius: 3px; transform: rotate(-2deg);
-}
-.rp-brief-cells { display: flex; margin: 0; }
-.rp-cell { display: flex; flex-direction: column-reverse; min-width: 92px; padding: 0 16px; border-left: 1px solid var(--line); }
-.rp-cell:first-child { border-left: 0; padding-left: 0; }
-.rp-cell dd { margin: 0; font-family: var(--rp-head); font-variant-numeric: tabular-nums; font-size: 30px; font-weight: 600; line-height: 1.05; color: var(--accent); }
-.rp-cell dt { font-size: 12px; color: var(--muted); }
-.rp-cell-zero dd { color: var(--dim-text, var(--muted)); }
-
 /* ---------- Сетка: слева «что делать», справа справка по карте ---------- */
 .rp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
 .rp-main, .rp-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
-/* ---------- Секции ---------- */
-.rp-sec { margin: 0; }
-.rp-sec > summary {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0; padding: 2px 0; min-height: 32px;
-  color: var(--text); font-size: 14px; cursor: pointer; list-style: none;
-}
-.rp-sec > summary::-webkit-details-marker { display: none; }
-.rp-sec > summary > b:first-child { font-family: var(--rp-head); font-size: 18px; font-weight: 600; letter-spacing: .4px; }
-/* Шеврон секции: повёрнут вниз, когда открыта */
-.rp-sec > summary::after {
-  content: ''; width: 7px; height: 7px; margin-left: auto; align-self: center; border: solid var(--muted); border-width: 0 2px 2px 0;
-  transform: rotate(45deg); transition: transform var(--dur-2, 220ms) var(--ease-out, ease-out);
-}
-.rp-sec:not([open]) > summary::after { transform: rotate(-45deg); }
-.rp-sec > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.rp-sec[open] > summary { margin-bottom: 10px; }
-.rp-sec-empty { color: var(--text); }
-.rp-sec-empty > b { font-family: var(--rp-head); font-size: 16px; font-weight: 600; letter-spacing: .3px; }
-.rp-empty { margin: 0; }
-
+/* ---------- Списки ---------- */
 .rp-list { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .rp-list > li { border-top: 1px solid var(--line); padding-top: 8px; font-size: 14px; }
 .rp-list > li:first-child { border-top: 0; padding-top: 0; }
@@ -66,7 +25,6 @@
 .rp-item { display: flex; align-items: center; gap: 10px; padding: 6px 4px; margin: 0 -4px; border-radius: 3px; cursor: pointer; }
 .rp-item .grow { min-width: 0; }
 .rp-item b { font-family: var(--rp-head); font-weight: 600; font-variant-numeric: tabular-nums; }
-.rp-sec > summary b.r6-num { color: var(--text); }
 /* Квадрат чек-листа: свой вид, нативный input остаётся (клавиатура и чтение экрана).
    Галочка «квест выполнен» в строке квеста — того же вида */
 .rp-pack, .rp-check .pg-check {
@@ -163,21 +121,11 @@
 .rp-ex-shared { --rp-fc: #4fa3d9; }
 .rp-ex-scav { --rp-fc: #d9b84a; }
 .rp-ex-title b { color: var(--rp-fc); font-family: var(--rp-head); font-size: 15px; font-weight: 600; letter-spacing: .3px; }
-.rp-ex-chips { margin: 6px 0 8px; flex-wrap: wrap; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
-.chip.rp-ex-chip { display: inline-flex; align-items: center; gap: 6px; cursor: default; color: var(--text); white-space: normal; text-align: left; }
-.chip.rp-ex-chip:active { transform: none; }
-.rp-ex-chip i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--rp-fc); }
 
 @media (max-width: 860px) {
   .rp-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  .rp-brief { grid-template-columns: 1fr; }
-  .rp-brief-map { font-size: 24px; }
-  .rp-brief-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .rp-cell { min-width: 0; padding: 0 8px; }
-  .rp-cell dd { font-size: 24px; }
-  .rp-cell dt { font-size: 12px; line-height: 1.25; }
   .rp-objs, .rp-acts { margin-left: 0; }
   .rp-qbtn { flex-wrap: nowrap; align-items: flex-start; }
   .rp-qname { flex: 1; min-width: 0; }
@@ -191,9 +139,6 @@
 @keyframes rp-drop { from { transform: scaleY(0); } }
 @keyframes rp-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: no-preference) {
-  /* Сводка при смене карты: проявляется, подчёркивание названия прорисовывается */
-  .rp-brief { animation: rp-in var(--dur-3, 420ms) var(--ease-out, ease-out) both; }
-  .rp-brief-map::after { animation: rp-grow 600ms var(--ease-out, ease-out) 120ms both; }
   /* Шансы боссов растут от нуля по очереди (r6-fill основы; без неё полоса просто стоит целиком) */
   .rp-bosses .rp-meter i { animation: r6-fill 700ms var(--ease-out, ease-out) both; }
   .rp-bosses > li:nth-child(2) .rp-meter i { animation-delay: 70ms; }
@@ -206,5 +151,5 @@
   .rp-qbody { animation: rp-in var(--dur-2, 220ms) var(--ease-out, ease-out) both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rp-pack, .rp-pack::after, .rp-check .pg-check, .rp-check .pg-check::after, .rp-qarrow, .rp-sec > summary::after { transition: none; }
+  .rp-pack, .rp-pack::after, .rp-check .pg-check, .rp-check .pg-check::after, .rp-qarrow { transition: none; }
 }

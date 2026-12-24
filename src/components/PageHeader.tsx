@@ -12,7 +12,8 @@ export function plural(n: number, [one, few, many]: [string, string, string]) {
 
 type Props = {
   route: RouteId;
-  /** По умолчанию — название раздела из routes.ts */
+  /** Только для вложенной страницы (вместе с back): имя босса, гайда. У самого раздела заголовок всегда из routes.ts —
+   *  то же имя, что в меню; title без back не используется, пояснение — в sub */
   title?: ReactNode;
   /** Одна короткая фраза (до ~90 символов) */
   sub?: ReactNode;
@@ -33,7 +34,7 @@ export default function PageHeader({ route, title, sub, actions, meta, back }: P
       {back && <a href={back.href} className="link small page-head-back">← {back.label}</a>}
       <div className="page-head-row">
         <span className="page-head-icon"><Icon name={r.icon} size={22} /></span>
-        <h1 className="page-head-title">{title ?? r.label}</h1>
+        <h1 className="page-head-title">{back && title ? title : r.label}</h1>
         {sub && <p className="page-head-sub">{sub}</p>}
         {actions && <div className="page-head-actions">{actions}</div>}
       </div>

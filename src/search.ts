@@ -25,6 +25,7 @@ export type SearchSource = {
   items?: { id: string; name: string; shortName: string; iconLink?: string; avg24hPrice?: number }[];
   quests?: { id: string; name: string; trader: string }[];
   maps?: { id: string; name: string; normalizedName?: string }[];
+  traders?: { id: string; name: string; slug?: string }[];
   bosses?: { name: string; normalizedName: string }[];
   guides?: { id: string; title: string; tag: string; summary: string }[];
 };
@@ -82,8 +83,8 @@ function rank<T>(list: T[], fields: (x: T) => (string | undefined)[], name: (x: 
 }
 
 /** Пункты-действия: каждое слово запроса — начало какого-то слова (середина слова не считается) */
-function findActions(words: string[], maps: SearchSource['maps']): Hit[] {
-  const found = actions(maps).flatMap((a) => {
+function findActions(words: string[], { maps, traders }: SearchSource): Hit[] {
+  const found = actions(maps, traders).flatMap((a) => {
     if (a.need && !words.some((w) => a.need!.some((n) => w.startsWith(n)))) return [];
     const text = `${a.title} ${a.words}`;
     const each = words.map((w) => score(text, [w]));
@@ -102,7 +103,7 @@ export function searchAll(q: string, src: SearchSource): HitGroup[] {
   const groups: HitGroup[] = [];
   const push = (kind: HitKind, hits: Hit[]) => { if (hits.length) groups.push({ kind, title: TITLES[kind], hits }); };
 
-  if (long) push('action', findActions(words, src.maps));
+  if (long) push('action', findActions(words, src));
   push('route', rank(src.routes, (r) => [r.label, r.short, r.hint, ROUTE_WORDS[r.id]], (r) => r.label, words, LIMITS.route)
     .map((r) => ({ kind: 'route', id: r.id, title: r.label, sub: r.hint, href: `#/${r.id}`, icon: r.icon })));
   if (!long) return groups;

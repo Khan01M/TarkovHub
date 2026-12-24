@@ -92,27 +92,17 @@
 }
 .rr-maps .rr-mapsel .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Шапка экрана карты: название и приборные цифры рейда */
-.rr-maps .rr-map-head {
-  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px;
-  padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
-}
-.rr-maps .rr-map-name { margin: 0; font-size: 24px; line-height: 1.15; }
-.rr-maps .rr-map-name::after {
-  content: ''; display: block; width: 44px; height: 2px; margin-top: 6px; background: var(--st-warn); transform-origin: left center;
-}
+/* Приборные цифры рейда */
 .rr-maps .rr-readout { display: flex; margin: 0; }
 .rr-maps .rr-readout > div { padding: 0 14px; border-left: 1px solid var(--line); }
 .rr-maps .rr-readout > div:first-child { border-left: 0; padding-left: 0; }
-.rr-maps .rr-readout dt { font-size: 12px; color: var(--muted); }
+.rr-maps .rr-readout dt { font-size: 13px; color: var(--muted); }
 .rr-maps .rr-readout dd { margin: 0; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .rr-maps .rr-readout dd b { color: var(--text); font-size: 20px; line-height: 1.1; }
 
-.rr-maps .rr-intel h4 { margin-top: 14px; }
 .rr-maps .rr-boss-row { margin: 6px 0; }
 .rr-maps .rr-boss-row .kv { padding: 0 0 3px; }
 .rr-maps .rr-boss-row .kv b { font-size: 15px; }
-.rr-maps .map-quests h3, .rr-maps .r3-extracts h3 { font-size: 17px; }
 
 /* ---------- Убежище ---------- */
 .rr-hideout .rr-hd-status {
@@ -201,7 +191,6 @@
   /* Плитки предметов на телефоне — две колонки; названию ~94 px, поэтому до 3 строк */
   .rr-hideout .hd-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rr-hideout .rr-tile .grow { -webkit-line-clamp: 3; line-clamp: 3; }
-  .rr-maps .rr-map-name { font-size: 22px; }
   .rr-maps .rr-readout { width: 100%; }
   .rr-maps .rr-readout > div { flex: 1; }
 }
@@ -228,11 +217,6 @@
   .rr-boss .spawn .rr-meter i { animation: rr-grow 700ms var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 70ms + 150ms); }
   .rr-boss .rr-poster-stamp { animation: rr-pop var(--dur-3, 420ms) var(--ease-out, ease-out) 300ms both; }
 
-  /* Карты: при смене карты шапка проявляется и подчёркивается, шансы боссов растут, выходы встают лесенкой */
-  .rr-maps .rr-map-head { animation: rr-in var(--dur-3, 420ms) var(--ease-out, ease-out) both; }
-  .rr-maps .rr-map-name::after { animation: rr-grow 600ms var(--ease-out, ease-out) 120ms both; }
-  .rr-maps .rr-boss-row .rr-meter i { animation: rr-grow 700ms var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 60ms + 150ms); }
-  .rr-maps .rr-extracts .chip.r3-ex { animation: rr-in var(--dur-3, 420ms) var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 25ms); }
   /* Выбранная булавка квеста один раз «щёлкает» масштабом. Раньше она покачивалась бесконечно через translateY(-3px),
      но внутри SVG пиксели CSS — это единицы карты: на Заводе булавки прыгали на 30–100 экранных пикселей
      и перерисовывали всю карту каждый кадр («двоится в глазах»). Масштаб от единиц не зависит */

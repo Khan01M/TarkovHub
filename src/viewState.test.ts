@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { memoryStore, readKey } from './storage';
-import { byDateDesc, doneQuestCount, guideDate, myPromoModes, oneOf, promoOrder, sameTag, topLootPerSlot } from './viewState';
+import { byDateDesc, doneQuestCount, guideDate, myPromoModes, oneOf, promoOrder, sameTag } from './viewState';
 
 describe('viewState', () => {
   it('oneOf: чужое значение читается как начальное', () => {
@@ -54,18 +54,5 @@ describe('viewState', () => {
     ];
     expect(sameTag(all, all[0], 2).map((g) => g.id)).toEqual(['b', 'e']);
     expect(sameTag(all, all[2])).toEqual([]);
-  });
-
-  it('topLootPerSlot: бартер по цене за клетку', () => {
-    const items = [
-      { id: 'big', avg24hPrice: 400000, width: 2, height: 2, types: ['barter'] },
-      { id: 'small', avg24hPrice: 150000, width: 1, height: 1, types: ['barter'] },
-      { id: 'gun', avg24hPrice: 900000, width: 1, height: 1, types: ['gun'] },
-      { id: 'noprice', avg24hPrice: 0, types: ['barter'] },
-    ];
-    const r = topLootPerSlot(items);
-    expect(r.map((i) => i.id)).toEqual(['small', 'big']);
-    expect(r[1].perSlot).toBe(100000);
-    expect(r[1].slots).toBe(4);
   });
 });

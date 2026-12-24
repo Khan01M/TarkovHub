@@ -2,6 +2,7 @@
 // Ключи: id квеста; «o:<id цели>» — выполненная цель квеста; «h:<id уровня>» — построенный уровень модуля убежища.
 // Без входа — localStorage на устройстве (ключи done:regular и done:pve).
 // После входа игрока из списка — таблица quest_progress в Supabase (строка = квест выполнен).
+import { failText } from './failText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameMode } from './api';
 import { getAuth, getClient, onAuth, useAuth } from './auth';
@@ -345,7 +346,7 @@ function flush(mode: GameMode, userId: string): Promise<void> {
         await send(part);
       }
     } catch (e: any) {
-      q.error = e?.message || String(e);
+      q.error = failText(e);
       notify(q);
       throw e;
     } finally {
@@ -408,8 +409,10 @@ export function useSaveState(mode: GameMode, userId?: string | null) {
     flush(mode, userId).catch(noop);
   }, [mode, userId]);
   const q = userId ? queueOf(mode, userId) : null;
-  if (!q) { const n = Object.keys(localUnsaved[mode]).length; return { unsaved: n, error: n ? LOCAL_FAIL : null, retry }; }
-  return { unsaved: Object.keys(q.pending).length, error: q.error, retry };
+  if (!q) { const n = Object.keys(localUnsaved[mode]).length; return { unsaved: n, error: n ? LOCAL_FAIL : null, volatile: n, retry }; }
+  const ids = Object.keys(q.pending);
+  // volatile — сколько из них не легло и в localStorage: такие пропадут вместе с вкладкой
+  return { unsaved: ids.length, error: q.error, volatile: ids.filter((id) => q.volatile.has(id)).length, retry };
 }
 
 /** Наложить на отметки то, что ещё не сохранено (своё и других вкладок), и то, что подтверждено после sinceSeq */
@@ -563,7 +566,7 @@ export function useProgress(mode: GameMode) {
       const m = { ...doneRef.current };
       overlay(m, q, -1);
       apply(m);
-      setLoadError(e?.message || String(e));
+      setLoadError(failText(e));
     } finally {
       if (my === gen.current) { busy.current = false; setLoading(false); }
     }
@@ -877,7 +880,7 @@ export function useTeam(mode: GameMode, enabled: boolean, myId?: string, myName?
       const msg = e?.message || String(e);
       // Таблицы players ещё нет — значит, team.sql не запускали. Просто не показываем блок команды.
       if (/players/.test(msg) && /(schema cache|does not exist|PGRST205)/i.test(msg + (e?.code || ''))) setMissingTable(true);
-      else setError(msg);
+      else setError(failText(e));
     } finally { if (my === gen.current) setLoading(false); }
   }, [mode, key, myId, myName, myAvatar]);
 

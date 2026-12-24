@@ -12,6 +12,7 @@ const src = {
   ],
   quests: [{ id: 'q1', name: 'Дебют', trader: 'Прапор' }, { id: 'q2', name: 'Проверка на вшивость', trader: 'Прапор' }],
   maps: [{ id: 'm1', name: 'Таможня', normalizedName: 'customs' }, { id: 'm2', name: 'Развязка', normalizedName: 'interchange' }],
+  traders: [{ id: 't1', name: 'Прапор', slug: 'prapor' }],
   bosses: [{ name: 'Решала', normalizedName: 'reshala' }, { name: 'Решала', normalizedName: 'reshala' }, { name: 'Килла', normalizedName: 'killa' }],
   guides: [{ id: 'start', title: 'Первые рейды: как не терять всё', tag: 'Новичкам', summary: 'Что брать в рейд' }],
 };
@@ -92,12 +93,20 @@ describe('searchAll — обычные слова игрока', () => {
   it.each([
     ['таймер', 'timers', '#/home'],
     ['обновление торговца', 'timers', '#/home'],
+    ['торговцы', 'traders', '#/traders'],
+    ['торговец', 'traders', '#/traders'],
+    ['таймеры торговцев', 'timers', '#/home'],
+    ['нужные предметы', 'needs', '#/needs'],
     ['друзья', 'raid', '#/raid'],
     ['настройки', 'theme', undefined],
     ['тема', 'theme', undefined],
     ['крафт', 'hideout', '#/hideout'],
     ['кочевники', 'goons', '#/bosses/knight'],
     ['гуны', 'goons', '#/bosses/knight'],
+    ['гунны', 'goons', '#/bosses/knight'],
+    ['верстак', 'hideout', '#/hideout'],
+    ['лояльность', 'traders', '#/traders'],
+    ['прапор', 'trader-t1', '#/traders/prapor'],
     ['что продать', 'market', '#/market'],
     ['выходы на Таможне', 'exits-m1', '#/maps'],
     ['пробивает 5 класс', 'pen5', '#/weapons'],
@@ -108,6 +117,16 @@ describe('searchAll — обычные слова игрока', () => {
   ])('«%s» первым ведёт в %s', (q, id, href) => {
     expect(first(q)).toMatchObject({ id });
     expect(first(q).href).toBe(href);
+  });
+
+  it('«обзор» — раздел растворён, ведёт на Главную', () => {
+    expect(first('обзор')).toMatchObject({ kind: 'route', id: 'home', href: '#/home' });
+    expect(first('куда идти')).toMatchObject({ kind: 'route', id: 'home' });
+  });
+
+  it('«уровень» находит и квесты, и убежище', () => {
+    const ids = flatHits(searchAll('уровень', src)).map((h) => h.id);
+    expect(ids).toEqual(expect.arrayContaining(['quests', 'hideout']));
   });
 
   it('действие выше предметов с тем же словом', () => {

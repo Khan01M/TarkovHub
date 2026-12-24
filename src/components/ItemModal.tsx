@@ -8,8 +8,9 @@ import { Img, useData } from '../ui';
 import { wikiUrl } from '../wiki';
 import { caliberName, penClass } from '../pages/Weapons';
 import { useProgress } from '../progress';
+import { storedLL } from '../questAvail';
 import { MONEY, computeNeeds, needSummary, needVerdict } from '../needs';
-import { useModalHistory } from '../modalHistory';
+import { useModalFocus, useModalHistory } from '../modalHistory';
 import type { NeedsResult } from '../needs';
 
 const ASSETS = 'https://assets.tarkov.dev/';
@@ -135,7 +136,7 @@ function NeedBlock({ id, needs }: { id: string; needs: NeedsState }) {
       {quests.length > 0 && <div className="small">Квесты: {listOf(quests)}</div>}
       {hideout.length > 0 && <div className="small">Убежище: {listOf(hideout)}</div>}
       {any.length > 0 && <div className="small">Ещё подходит в «любой из списка»: {listOf(any)}</div>}
-      {n!.fir > 0 && <div className="small muted">FiR — только найденное в рейде: купленный не подойдёт, такие не продавайте.</div>}
+      {n!.fir > 0 && <div className="small muted">Часть засчитают только найденной в рейде: купленный не подойдёт, такие не продавайте.</div>}
     </div>
   );
 }
@@ -147,6 +148,8 @@ export default function ItemModal({ item, allItems, needs, onClose, onOpen }: {
   onClose: () => void; onOpen?: (it: Item) => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useModalFocus(box);
   // «Назад» в браузере закрывает окно; close — для ✕, Esc и фона
   const close = useModalHistory(onClose);
   useEffect(() => {
@@ -165,6 +168,14 @@ export default function ItemModal({ item, allItems, needs, onClose, onOpen }: {
   const sell = (item.sellFor || []).map((o, i) => ({ ...o, flea: isFleaSell(item, o, i) }))
     .sort((x, y) => y.priceRUB - x.priceRUB);
   const vendor = (o: { flea: boolean; vendor: { name: string } }) => (o.flea ? 'Барахолка' : o.vendor.name);
+  // Почему товар не купить прямо сейчас. Лояльность не указана — молчим: нужный уровень и так в строке
+  const marks = needs && needs !== 'error' ? needs.done : undefined;
+  const lock = (o: { flea: boolean } & Offer) => {
+    if (o.flea || !marks) return null;
+    const mine = storedLL(marks, o.vendor.name);
+    if (mine && o.level && mine < o.level) return `закрыто, у вас ${mine}`;
+    return o.task && !marks[o.task] ? 'откроется после квеста' : null;
+  };
   const fleaSell = sell.find((o) => o.flea);
   const bestTrader = sell.find((o) => !o.flea);
   const noFlea = item.types.includes('noFlea');
@@ -177,7 +188,7 @@ export default function ItemModal({ item, allItems, needs, onClose, onOpen }: {
 
   return (
     <div className="im-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="im-dialog" role="dialog" aria-modal="true" aria-label={item.name}>
+      <div ref={box} className="im-dialog" role="dialog" aria-modal="true" aria-label={item.name}>
         <button ref={closeRef} className="im-close" onClick={close} aria-label="Закрыть">✕</button>
         <div className={g ? 'im-top im-top-wide' : 'im-top'}>
           <div className="im-hero"><BigImage it={item} /></div>
@@ -242,7 +253,7 @@ export default function ItemModal({ item, allItems, needs, onClose, onOpen }: {
           <div className="im-prices">
             <div>
               <h4>Купить</h4>
-              {buy.length ? buy.map((o, i) => <div key={i} className="kv"><span>{vendor(o)}</span><b>{rub(o.priceRUB)}</b></div>) : <div className="muted small">Нигде не продаётся — только найти в рейде</div>}
+              {buy.length ? buy.map((o, i) => <div key={i} className="kv"><span>{vendor(o)}{!o.flea && o.level ? `, лояльность ${o.level}` : ''}{lock(o) && <small className="im-lock">{lock(o)}</small>}</span><b>{rub(o.priceRUB)}</b></div>) : <div className="muted small">Нигде не продаётся — только найти в рейде</div>}
             </div>
             <div>
               <h4>Продать</h4>

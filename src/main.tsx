@@ -34,8 +34,6 @@ import './styles/search.css';
 import './styles/r6-look.css';
 import './styles/r6-motion.css';
 // Переделанные под r6 страницы — после основы
-import './styles/keep-list.css';
-import './styles/collector.css';
 import './styles/raid-plan.css';
 import './styles/r6-page-quests.css';
 import './styles/r6-page-market.css';
@@ -43,6 +41,18 @@ import './styles/r6-modal.css';
 import './styles/r6-page-raidref.css';
 import './styles/r6-page-story.css';
 import './styles/ui-w1a.css';
+// Новый вид сайта: общий набор элементов (k-*), затем убежище и торговцы
+import './styles/hideout-kit.css';
+import './styles/hideout-scene.css';
+import './styles/hideout-circle.css';
+import './styles/hideout-traders.css';
+// Новый вид страниц: у каждой свой файл, всегда последними. Новых подключений сюда не нужно
+import './styles/ux-home.css';
+import './styles/ux-raid.css';
+import './styles/ux-maps.css';
+import './styles/ux-quests.css';
+import './styles/ux-needs.css';
+import './styles/ux-ref.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

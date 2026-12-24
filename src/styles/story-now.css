@@ -1,9 +1,14 @@
-/* Карточка «Сюжет сейчас» (components/StoryNow.tsx) — Главная и «Обзор». Остальное — общие card/btn/chip/badge. */
-.sn { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; border-left: 3px solid var(--accent); }
-.sn-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-.sn-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
-.sn-title { font-size: 15px; }
-.sn-next { line-height: 1.4; }
-.sn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.sn-more { text-decoration: none; }
-.sn-done { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px; border-left-color: var(--st-done, var(--accent)); }
+/* «Сюжет» в блоке «Сейчас» на Главной (components/StoryNow.tsx). Общие — btn/link. */
+.sn { display: flex; flex-direction: column; gap: 6px; }
+.sn-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sn-title { font-size: 16px; line-height: 1.3; }
+.sn-count { flex: none; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sn-next { margin: 0; font-size: 15px; line-height: 1.45; }
+.sn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.sn-actions .btn.small { min-height: 44px; margin: 0; padding-inline: 16px; font-size: 15px; }
+.sn .sn-actions .link { margin: 0; display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; }
+.sn-more { margin: 0; font-size: 14px; }
+@media (max-width: 640px) {
+  /* Длинный шаг не вытесняет плитки: полный текст — в «Сюжете» */
+  .sn-next { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+}
