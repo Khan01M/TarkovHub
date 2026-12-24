@@ -36,6 +36,16 @@
   background-repeat: no-repeat; background-position: 13px 50%; }
 .mk-tools select { min-height: 46px; background-color: var(--sunken); border-color: var(--line-strong); }
 
+/* «Дорогой лут»: готовый отбор одной кнопкой — бартер по цене за клетку */
+.mk-loot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; width: 100%; min-height: 48px; margin: 0 0 12px; padding: 11px 14px;
+  text-align: left; font: inherit; color: var(--text); cursor: pointer; border: 1px solid color-mix(in srgb, var(--line) 80%, var(--text));
+  border-radius: var(--radius, 4px); background: var(--panel); }
+.mk-loot-name { font-family: var(--font-head, "Oswald", "Arial Narrow", sans-serif); font-size: 17px; font-weight: 600; }
+.mk-loot-text { font-size: 14px; color: var(--muted); }
+.mk-loot[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.mk-loot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .mk-loot:hover { background: var(--panel2); } }
+
 /* Категории: чипы с табличной высотой, активный — плашка */
 .mk-cats { margin-bottom: 8px; }
 .mk-cats .chip { border-radius: var(--radius-s, 3px); }

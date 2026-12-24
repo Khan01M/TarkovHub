@@ -20,7 +20,7 @@
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Цены барахолки", "short_name": "Цены", "url": "./#/market",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Обзор заданий", "short_name": "Обзор", "url": "./#/overview",
+    { "name": "Что делать сейчас", "short_name": "Сейчас", "url": "./#/home",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }
