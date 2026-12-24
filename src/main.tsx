@@ -48,6 +48,13 @@ import './styles/hideout-kit.css';
 import './styles/hideout-scene.css';
 import './styles/hideout-circle.css';
 import './styles/hideout-traders.css';
+// Новый вид страниц: у каждой свой файл, всегда последними. Новых подключений сюда не нужно
+import './styles/ux-home.css';
+import './styles/ux-raid.css';
+import './styles/ux-maps.css';
+import './styles/ux-quests.css';
+import './styles/ux-needs.css';
+import './styles/ux-ref.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

@@ -12,6 +12,7 @@ export const ROUTE_WORDS: Partial<Record<RouteId, string>> = {
   needs: 'что оставить, что не продавать',
   raid: 'друзья, команда, тиммейты',
   maps: 'выходы, эвакуация',
+  traders: 'торговец, ассортимент, бартер',
 };
 
 /** Что сделать после перехода (или вместо него). Выполняет components/GlobalSearch.tsx */
@@ -38,7 +39,8 @@ const ACTIONS: Action[] = [
   { id: 'logs', title: 'Импорт квестов из логов игры', sub: 'На странице «Квесты»', icon: 'quests',
     words: 'логи, папка Logs, импорт, импортировать', href: '#/quests', act: { type: 'scroll', selector: '.log-import' } },
   { id: 'timers', title: 'Таймеры торговцев', sub: 'Когда обновится ассортимент — на Главной', icon: 'home',
-    words: 'таймер, обновление торговца, обновления торговцев, ресток', href: '#/home', act: { type: 'scroll', selector: '.nv-quick-live' } },
+    words: 'таймер, обновление торговца, обновления торговцев, ресток', href: '#/home', act: { type: 'scroll', selector: '.nv-quick-live' },
+    need: ['тайм', 'обнов', 'рест'] }, // по одному «торговцы» первым должен быть раздел, а не таймеры
   { id: 'servers', title: 'Статус серверов', sub: 'На Главной', icon: 'home',
     words: 'сервер, серверы, работает ли игра', href: '#/home', act: { type: 'scroll', selector: '.nv-quick-live' } },
   { id: 'theme', title: 'Тема оформления', sub: 'Открыть выбор темы', icon: 'more',

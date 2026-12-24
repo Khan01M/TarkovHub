@@ -11,8 +11,48 @@
   .topbar .nav { gap: 0; }
   .topbar .nav a, .topbar .nav-more-top .nav-more-btn { padding: 6px 7px; font-size: 14px; letter-spacing: .01em; }
 }
+/* «Ещё» подписывается именем открытого раздела («Промокоды» — самое длинное): запас под него */
+@media (min-width: 1181px) and (max-width: 1439px) {
+  .topbar { gap: 12px; }
+  .topbar .nav { gap: 0; }
+  .topbar .nav a, .topbar .nav-more-top .nav-more-btn { padding: 6px 9px; }
+}
 @media (min-width: 861px) and (max-width: 980px) {
   .topbar .nav a, .topbar .nav-more-top .nav-more-btn { padding: 6px 5px; font-size: 13.5px; letter-spacing: 0; }
+}
+
+/* Цель нажатия в меню — 44 px. Поля шапки меньше ровно на столько, чтобы её высота совпадала с --topbar-h:
+   по ней стоят липкие заголовки страниц */
+@media (min-width: 861px) {
+  .app { --topbar-h: calc(max(5px, env(safe-area-inset-top, 0px)) + 51px); }
+  .topbar { padding-top: max(5px, env(safe-area-inset-top)); padding-bottom: 5px; }
+  .topbar .nav a { display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .topbar .nav-more-top .nav-more-btn { min-height: 44px; }
+  .topbar .nav-more-top .nav-more-menu { top: 48px; }
+  .topbar .nav-more-top .nav-more-item { min-height: 48px; }
+}
+/* Телефон: кнопки шапки тоже 44 px. Раньше шапка была на 4 px выше --topbar-h, и липкие заголовки уходили под неё */
+@media (max-width: 860px) {
+  .app { --topbar-h: calc(max(6px, env(safe-area-inset-top, 0px)) + 53px); }
+  .topbar { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }
+  .topbar .brand { min-width: 44px; min-height: 44px; }
+  .topbar .gs-open, .topbar .theme-btn { width: 44px; height: 44px; }
+  .topbar .mode button { min-width: 44px; min-height: 44px; }
+  .topbar .auth-btn.btn.small, .topbar .nav-logout { min-height: 44px; }
+}
+/* Прокрутка у .nav обрезала бы наружную рамку фокуса — рисуем внутри */
+.topbar .nav a:focus-visible, .nav-more-btn:focus-visible, .nav-more-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ===== «Ещё» на телефоне: три группы, две колонки, только названия ===== */
+.nav-more-tab .nav-more-menu { gap: 10px; padding: 10px; }
+.nav-more-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
+.nav-more-group .nav-more-cap { grid-column: 1 / -1; padding: 0 8px 2px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.tabbar .nav-more-group .nav-more-item { min-height: 48px; min-width: 0; gap: 10px; padding: 6px 8px; font-size: 15px; line-height: 1.25; }
+.tabbar .nav-more-group .nav-more-item.on { color: var(--accent); }
+.nav-more-group .nav-more-ico { width: 24px; height: 24px; border: 0; background: none; }
+.nav-more-name { min-width: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .nav-more-menu { animation: r6-in var(--dur-2, 220ms) var(--ease-out, ease-out); }
 }
 
 /* Телефон: в шапке добавился значок поиска 40×40 — подпись «Tarkov Hub» уступает ему место (логотип остаётся) */

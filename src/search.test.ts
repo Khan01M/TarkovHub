@@ -92,6 +92,10 @@ describe('searchAll — обычные слова игрока', () => {
   it.each([
     ['таймер', 'timers', '#/home'],
     ['обновление торговца', 'timers', '#/home'],
+    ['торговцы', 'traders', '#/traders'],
+    ['торговец', 'traders', '#/traders'],
+    ['таймеры торговцев', 'timers', '#/home'],
+    ['нужные предметы', 'needs', '#/needs'],
     ['друзья', 'raid', '#/raid'],
     ['настройки', 'theme', undefined],
     ['тема', 'theme', undefined],
