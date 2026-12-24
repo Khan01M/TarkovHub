@@ -67,10 +67,10 @@
 .pipe.s, .bk-sky .pole { stroke-width: 3; } .pipe.r { stroke: var(--w3); } .pipe.w { stroke: var(--w2); }
 .bk-sky .m2 { fill: var(--m2); }
 
-/* Непостроенное: мел на стене */
-.ghost * { fill: none; stroke: var(--chalk); stroke-width: 1.6; stroke-dasharray: 6 3; }
-.ghost .d, .ghost .shade { display: none; }
-.ghost.can * { stroke: var(--st-warn); stroke-width: 2; }
+/* Непостроенное: мел на стене. g — чтобы не задеть кнопки .btn.ghost */
+g.ghost * { fill: none; stroke: var(--chalk); stroke-width: 1.6; stroke-dasharray: 6 3; }
+g.ghost .d, g.ghost .shade { display: none; }
+g.ghost.can * { stroke: var(--st-warn); stroke-width: 2; }
 
 /* Поверхность */
 .bk-top { position: relative; background: linear-gradient(color-mix(in srgb, var(--st-taken) 10%, var(--sunken)), color-mix(in srgb, var(--muted) 30%, var(--sunken))); }
@@ -139,6 +139,7 @@
 .hs-can:hover { background: var(--panel2); }
 .hs-can[aria-pressed="true"] { border-style: solid; background: var(--st-warn-bg); }
 .hs-howto { margin-top: 24px; }
+.hs-howto > summary { display: flex; align-items: center; min-height: 44px; }
 .hs-built { display: flex; flex-direction: column; gap: 8px; }
 .hs-go { text-align: center; }
 .hs-max, .hs-time { margin: 0; }

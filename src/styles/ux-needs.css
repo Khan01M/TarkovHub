@@ -92,6 +92,14 @@ button.ux-needs-name:hover { color: var(--k-link); }
   .ux-needs-find button.ux-needs-name { min-height: var(--k-hit); }
   .ux-needs-vars { margin-left: -54px; }
 }
+/* 320 px: счётчик и переключатель вида были шире экрана */
+@media (max-width: 359px) {
+  .ux-needs-acts { gap: 2px; }
+  .ux-needs-step input { width: 36px; margin: 0; }
+  .ux-needs-views .k-seg { flex-wrap: wrap; gap: 1px; background: var(--k-edge); }
+  .ux-needs-views .k-seg button { flex: 1 1 30%; border-left: 0; }
+  .ux-needs-views .k-seg button:not([aria-pressed="true"]) { background: var(--panel); }
+}
 @media (prefers-reduced-motion: reduce) {
   .ux-needs-bar span { transition: none; }
 }

@@ -305,7 +305,7 @@ export default function Quests() {
                 <li key={o.id} className={on ? 'on' : ''}>
                   <label>
                     <input type="checkbox" checked={on} disabled={!progress.canEdit || readOnly || !!done[t.id]} onChange={() => toggle(k)} />
-                    <span>{o.description}{o.optional ? ' (необязательно)' : ''}{o.give?.fir ? <span className="badge fir" title="Только найденное в рейде">FiR</span> : null}</span>
+                    <span>{o.description}{o.optional ? ' (необязательно)' : ''}{o.give?.fir ? <span className="badge fir" title="Купленный предмет не засчитают">найдено в рейде</span> : null}</span>
                   </label>
                   {k in unsaved && <span className="badge bad">не сохранено</span>}
                 </li>
@@ -600,7 +600,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
       keepUnknown(r.mode, r, (id) => !!names[id], who);
       try { localStorage.setItem('logImported', '1'); } catch { /* ignore */ }
       setMsg(`${notAccepted ? 'Сохранено не всё' : 'Готово'} (${r.mode === 'pve' ? 'PvE' : 'PvP'}): выполнено ${fresh}, взято ${r.started.filter((id) => names[id]).length}, провалено ${r.failed.filter((id) => names[id]).length}` +
-        (raids ? `, рейдов в истории: ${raids} (см. Обзор)` : '') + '.' +
+        (raids ? `, рейдов в истории: ${raids} («Статистика рейдов» на Главной)` : '') + '.' +
         (notAccepted ? ` Сервер не принял отметок: ${notAccepted} — подробности в панели прогресса.` : '') +
         (watch ? ' Дальше новые квесты из логов отметятся сами, пока сайт открыт.' : ''));
       closeRes(r, who);

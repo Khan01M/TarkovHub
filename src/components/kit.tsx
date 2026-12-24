@@ -182,7 +182,7 @@ export function ItemTile({ item, name, count, got, fir, tag, onClick }: {
     <button type="button" className={`k-item ${got ? 'got' : ''}`} onClick={onClick} disabled={!onClick} title={full}>
       <Img src={item?.iconLink} alt={full} size={40} />
       <span className="k-item-name">{name || shortTitle(item)}</span>
-      <span className="k-item-meta">{count != null && <b className="k-num">{count}</b>}{fir && <span className="badge fir" title="Только найденное в рейде">FiR</span>}{tag}</span>
+      <span className="k-item-meta">{count != null && <b className="k-num">{count}</b>}{fir && <span className="badge fir" title="Засчитают только найденный в рейде">из рейда</span>}{tag}</span>
     </button>
   );
 }

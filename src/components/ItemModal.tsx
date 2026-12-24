@@ -135,7 +135,7 @@ function NeedBlock({ id, needs }: { id: string; needs: NeedsState }) {
       {quests.length > 0 && <div className="small">Квесты: {listOf(quests)}</div>}
       {hideout.length > 0 && <div className="small">Убежище: {listOf(hideout)}</div>}
       {any.length > 0 && <div className="small">Ещё подходит в «любой из списка»: {listOf(any)}</div>}
-      {n!.fir > 0 && <div className="small muted">FiR — только найденное в рейде: купленный не подойдёт, такие не продавайте.</div>}
+      {n!.fir > 0 && <div className="small muted">Часть засчитают только найденной в рейде: купленный не подойдёт, такие не продавайте.</div>}
     </div>
   );
 }

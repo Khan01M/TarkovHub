@@ -64,6 +64,13 @@
   .topbar .auth .badge::before { content: '!'; font-size: 13px; line-height: 18px; }
 }
 
+/* 320 px: шапка была шире экрана, и «PvE» обрезался. Аватар уступает место, кнопки остаются 44 px */
+@media (max-width: 359px) {
+  .topbar { gap: 4px; padding-left: 8px; padding-right: 8px; }
+  .topbar .auth { gap: 4px; }
+  .topbar .auth .avatar, .topbar .auth img { display: none; }
+}
+
 /* ===== Быстрые действия на Главной ===== */
 .nv-quick { margin: 18px 0 8px; }
 .nv-quick-h { font-size: 20px; margin: 0 0 10px; }

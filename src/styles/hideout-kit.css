@@ -150,4 +150,5 @@ body:has(.k-sheet) .nav-toast { z-index: 950; }
   .k-items { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); }
   .k-levels button { flex: 1 1 44px; }
 }
+@media (max-width: 359px) { .k-levels { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .k-chev { transition: none; } }

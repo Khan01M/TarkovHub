@@ -41,7 +41,7 @@ export default function Maps() {
   const { data, error, loading, reload } = useData(loadMaps);
   const mapRef = useRef<HTMLDivElement>(null);
   const maps = useMemo(() => (data?.maps || []).filter((m: any) => m.name).sort((a: any, b: any) => a.name.localeCompare(b.name, 'ru')), [data]);
-  // Карта общая с «Рейдом» и «Обзором»
+  // Карта общая с «Рейдом» и Главной
   const cur = useCurrentMap<any>(maps, getGameMode());
   const map = cur.map;
   // Переход по ссылке «На карте →»: карта и квест, который выделить
@@ -75,7 +75,7 @@ export default function Maps() {
   const openIds = open.ids;
   // Пока текущие не посчитаны — загрузка или ошибка вместо «текущих квестов нет»
   const openWait = { loading: open.loading || progress.loading, error: open.error || (progress.loadError && `прогресс не загрузился: ${progress.loadError}`) || null, retry: progress.loadError ? progress.reload : undefined };
-  // Квесты этой карты — то же правило и число, что в «Рейде», «Квестах» и на «Обзоре»
+  // Квесты этой карты — то же правило и число, что в «Рейде», «Квестах» и на Главной
   const tasksD = useData(loadTasks);
   const onMap = useMemo(() => {
     if (!tasksD.data || !map) return null;
