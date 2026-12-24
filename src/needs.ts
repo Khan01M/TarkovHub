@@ -71,14 +71,14 @@ export function needWhere(n: Need): string {
   return q && h ? 'квестов и убежища' : h ? 'убежища' : 'квестов';
 }
 
-/** Вердикт для шапки окна предмета: «Нужен ×3 для квестов (FiR 2)» или null, если не нужен */
+/** Вердикт для шапки окна предмета: «Нужен ×3 для квестов (найдено в рейде: 2)» или null, если не нужен */
 export function needVerdict(n?: Need): string | null {
   if (!n || n.total <= 0) return null;
-  return `Нужен ×${n.total} для ${needWhere(n)}${n.fir > 0 ? ` (FiR ${n.fir})` : ''}`;
+  return `Нужен ×${n.total} для ${needWhere(n)}${n.fir > 0 ? ` (найдено в рейде: ${n.fir})` : ''}`;
 }
 
-/** Короткая строка для окна предмета: «Нужно: 3 шт. (FiR 2)» или null, если не нужен */
+/** Короткая строка для окна предмета: «Нужно: 3 шт. (найдено в рейде: 2)» или null, если не нужен */
 export function needSummary(n?: Need): string | null {
   if (!n || n.total <= 0) return null;
-  return `Нужно: ${n.total} шт.${n.fir > 0 ? ` (FiR ${n.fir})` : ''}`;
+  return `Нужно: ${n.total} шт.${n.fir > 0 ? ` (найдено в рейде: ${n.fir})` : ''}`;
 }

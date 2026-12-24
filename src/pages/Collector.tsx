@@ -1,4 +1,4 @@
-// «Коллекционер» (#/collector): квест Скупщика — сетка предметов стримеров с отметкой «нашёл».
+// «Коллекционер» (#/collector) — вкладка «Нужного»: квест Скупщика, предметы стримеров с отметкой «нашёл».
 // Список — из самого квеста (tarkov.dev), отметка — цель квеста `o:<id>`, расчёт — collector.ts.
 import { useMemo, useState } from 'react';
 import { useData, State, Search, norm, Img } from '../ui';
@@ -6,11 +6,15 @@ import { wikiUrl } from '../wiki';
 import { loadTasks, loadItems, getGameMode, rub } from '../api';
 import type { Item } from '../api';
 import { useProgress } from '../progress';
+import { ownerLock } from '../account';
 import ItemModal, { useLazyNeeds } from '../components/ItemModal';
 import { COLLECTOR_HINTS, collectorRows, findCollector, missingReqs, viewCollector } from '../collector';
 import type { CollectorView } from '../collector';
-import PageHeader from '../components/PageHeader';
+import PageHeader, { plural } from '../components/PageHeader';
 import RefEmpty from '../components/RefEmpty';
+import { Fold, Reqs, Seg, Status, Tabs } from '../components/kit';
+import type { Req } from '../components/kit';
+import { NEED_TABS } from './Needs';
 import { CheckIcon } from '../icons';
 import { useSession } from '../storage';
 import type { Codec } from '../storage';
@@ -42,80 +46,69 @@ export default function Collector() {
   const total = rows.length;
   const handed = !!(task && done[task.id]);
   const missing = task && tasks.data ? missingReqs(task, tasks.data.tasks, done) : [];
+  const lock = ownerLock(progress.auth);
 
   const nq = norm(q);
   const inView = viewCollector(rows, view);
   const list = inView.filter((r) => !nq || norm(byId[r.itemId]?.name || '').includes(nq) || norm(byId[r.itemId]?.shortName || '').includes(nq));
   const leftCost = rows.filter((r) => !r.found).reduce((a, r) => a + fleaPrice(byId[r.itemId]) * r.count, 0);
   const canMark = progress.canEdit && !handed;
+  const count: Record<CollectorView, number> = { left: total - found, found, all: total };
+
+  // Уровень и лояльность сайт знает только со слов игрока, поэтому они «проверьте сами»
+  const reqs: Req[] = task ? [
+    { ok: null, text: `Уровень ${task.minPlayerLevel}` },
+    ...(task.loyalty > 1 ? [{ ok: null, text: `${task.trader}, лояльность ${task.loyalty}` }] : []),
+    ...task.traderReqs.map((t) => ({ ok: null, text: t })),
+    ...(missing.length ? missing.map((m) => ({ ok: false, text: `Квест «${m}»` })) : [{ ok: true, text: 'Все нужные квесты выполнены' }]),
+  ] : [];
 
   const loading = tasks.loading || items.loading || (progress.loading && !progress.loadError);
   return (
-    <section className="cl-page">
-      <PageHeader route="collector" sub="Квест Скупщика: принести предметы стримеров, найденные в рейде. Нужен для Каппы."
-        meta={task ? [`найдено ${found} из ${total}`] : undefined} />
+    <section className="ux-needs-page">
+      <PageHeader route="needs" sub="Квест Скупщика для Каппы: принести предметы стримеров, найденные в рейде." />
+      <Tabs label="Разделы «Нужного»" items={NEED_TABS} value="collector" />
       {progress.loadError && (
         <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}.
           <button className="btn small" onClick={progress.reload}>Повторить</button></div>
       )}
+      {progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
       <State loading={loading} error={tasks.error || items.error} />
-      {!loading && tasks.data && !task && <RefEmpty text="Квест «Коллекционер» не найден в данных" hint="Данные tarkov.dev могли измениться — загляните позже." />}
+      {!loading && tasks.data && !task && <RefEmpty text="Квест «Коллекционер» не найден в данных" hint="Данные tarkov.dev могли измениться, загляните позже." />}
       {task && (
         <>
-          <div className="cl-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={found} aria-label="Найдено предметов">
-            <span style={{ transform: `scaleX(${total ? found / total : 0})` }} />
+          <div className="ux-needs-prog">
+            <p><b className="k-num">{found}</b> из {total} {plural(total, ['предмета', 'предметов', 'предметов'])} найдено</p>
+            {handed ? <Status kind="done">Квест сдан</Status> : leftCost > 0 && <span className="k-sub">Остальные стоят на барахолке около {rub(leftCost)}, но купленные не засчитают</span>}
+            <div className="ux-needs-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={found} aria-label="Найдено предметов">
+              <span style={{ transform: `scaleX(${total ? found / total : 0})` }} />
+            </div>
+          </div>
+          {lock && <p className="k-note ux-needs-lead">{lock}.</p>}
+
+          <div className="ux-needs-tools">
+            <Seg label="Какие предметы показать" value={view} onChange={setView} items={VIEWS.map(([v, l]) => [v, <>{l} <b className="k-num">{count[v]}</b></>])} />
+            <Search value={q} onChange={setQ} placeholder="Название предмета…" />
           </div>
 
-          <div className="card cl-req">
-            {handed ? (
-              <div className="cl-req-done"><CheckIcon /> Квест сдан — все предметы отмечены.</div>
-            ) : (
-              <>
-                <div className="cl-req-line"><b>Открывается:</b> уровень {task.minPlayerLevel}+{task.loyalty > 1 && <>, {task.trader} ЛЛ{task.loyalty}</>}
-                  {task.traderReqs.length > 0 && <>, {task.traderReqs.join(', ')}</>}.</div>
-                <div className="cl-req-line">
-                  {missing.length === 0
-                    ? <><b className="cl-ok">Цепочки готовы:</b> все нужные квесты выполнены.</>
-                    : <><b>Сначала выполнить:</b> {missing.join(', ')}.</>}
-                </div>
-                <div className="small muted cl-req-line">
-                  Предмет сдаётся только найденным в рейде (FIR) — купленный не подойдёт. Нашли — сразу отметьте здесь:
-                  отметка сохраняется {progress.source === 'account' ? <>в аккаунте <b>{progress.auth.name}</b></> : 'на этом устройстве'} ({mode === 'pve' ? 'PvE' : 'PvP'}) и
-                  убирает предмет из «Нужных предметов».
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="chips cl-views" role="group" aria-label="Какие предметы показать">
-            {VIEWS.map(([v, l]) => {
-              const n = v === 'all' ? total : v === 'found' ? found : total - found;
-              return <button key={v} className={view === v ? 'chip on' : 'chip'} aria-pressed={view === v} onClick={() => setView(v)}>{l}<b>{n}</b></button>;
-            })}
-          </div>
-          <div className="toolbar"><Search value={q} onChange={setQ} placeholder="Название предмета…" /></div>
-          {view === 'left' && leftCost > 0 && !q && (
-            <div className="small muted cl-sum">Осталось найти: <b className="r6-num">{total - found}</b> · по барахолке ≈ <b className="r6-num">{rub(leftCost)}</b></div>
-          )}
-
-          <div className="cl-grid">
+          <div className="ux-needs-coll">
             {list.map((r) => {
               const it = byId[r.itemId];
               const name = it?.name || r.itemId;
               const hint = COLLECTOR_HINTS[r.itemId];
+              const wiki = wikiUrl(it?.name, it?.wikiLink);
               const p = fleaPrice(it);
               return (
-                <div key={r.objId} className={r.found ? 'card cl-card found' : 'card cl-card'}>
-                  <button className="cl-img" onClick={() => it && setOpen(it)} title="Подробнее о предмете">
-                    <Img src={it?.iconLink} alt="" letter={name} size={64} />
-                    {r.found && <span className="cl-tick" aria-hidden="true"><CheckIcon /></span>}
-                  </button>
-                  <button className="title cl-name linkbtn" onClick={() => it && setOpen(it)}>{name}</button>
-                  <div className="small muted cl-where">
-                    {hint ? <>Где: {hint}</> : wikiUrl(it?.name, it?.wikiLink) ? <a className="link" href={wikiUrl(it?.name, it?.wikiLink)} target="_blank" rel="noreferrer">Где искать — вики ↗</a> : 'Место не уточнено'}
+                <div key={r.objId} className={`ux-needs-find${r.found ? ' got' : ''}`}>
+                  <button type="button" className="ux-needs-img" tabIndex={-1} aria-hidden="true" onClick={() => it && setOpen(it)}><Img src={it?.iconLink} alt="" letter={name} size={44} /></button>
+                  <div className="ux-needs-info">
+                    <button type="button" className="ux-needs-name" onClick={() => it && setOpen(it)}>{name}{r.count > 1 && `, ${r.count} шт.`}</button>
+                    <span className="ux-needs-meta">
+                      {hint ? <span>{hint}</span> : wiki ? <a className="link" href={wiki} target="_blank" rel="noreferrer" title="Страница предмета на вики">Где искать ↗</a> : <span>Место не уточнено</span>}
+                      {p > 0 && <span className="k-num">{rub(p)}</span>}
+                    </span>
                   </div>
-                  {p > 0 && <div className="small muted cl-price">≈ {rub(p)}</div>}
-                  <button className={r.found ? 'btn cl-mark on' : 'btn cl-mark'} aria-pressed={r.found}
+                  <button type="button" className="btn ghost ux-needs-mark" aria-pressed={r.found} aria-label={`${name}: ${r.found ? 'найден, снять отметку' : 'отметить, что найден'}`}
                     disabled={!canMark} onClick={() => progress.toggle('o:' + r.objId)}>
                     {r.found ? <><CheckIcon /> Найден</> : 'Нашёл'}
                   </button>
@@ -125,9 +118,21 @@ export default function Collector() {
           </div>
           {list.length === 0 && (inView.length === 0
             ? <RefEmpty icon={<CheckIcon />} text={view === 'left' ? 'Всё найдено' : 'Пока ничего не отмечено'}
-                hint={view === 'left' ? 'Можно нести Скупщику.' : 'Нашли предмет в рейде — нажмите «Нашёл» на его карточке.'}
+                hint={view === 'left' ? 'Можно нести Скупщику.' : 'Нашли предмет в рейде, нажмите «Нашёл» рядом с ним.'}
                 onReset={() => setView('all')} resetLabel="Показать все" />
             : <RefEmpty text="Ничего не найдено" hint="Попробуйте другое название." onReset={() => setQ('')} resetLabel="Сбросить поиск" />)}
+
+          <div className="ux-needs-help">
+            {!handed && (
+              <Fold head={<span className="k-grow">Когда откроется квест <span className="k-sub">уровень {task.minPlayerLevel}{missing.length > 0 && `, осталось квестов: ${missing.length}`}</span></span>}>
+                <Reqs list={reqs} />
+              </Fold>
+            )}
+            <Fold head="Как отмечать">
+              <p className="k-note">Нашли предмет в рейде, сразу нажмите «Нашёл». Он пропадёт из списка «Все предметы», а в «Квестах» цель станет выполненной.</p>
+              <p className="k-note">Отметки сохраняются {progress.source === 'account' ? <>в аккаунте <b>{progress.auth.name}</b></> : 'на этом устройстве'}, режим {mode === 'pve' ? 'PvE' : 'PvP'}.</p>
+            </Fold>
+          </div>
         </>
       )}
       {loader}
