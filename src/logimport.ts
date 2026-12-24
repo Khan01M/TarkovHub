@@ -7,8 +7,9 @@ import type { GameMode, Task } from './api';
  *  (первая перезагрузка профиля после рейда); local — PvE-рейд на своём ПК (без shortId сервера).
  *  start/end/local необязательны: в старой истории их нет, а у оборванного лога нет конца. */
 export type Raid = { id: string; t: number; map: string; start?: number; end?: number; local?: boolean };
-/** at — время (dt, сек) последнего события по каждому квесту из finished/started/failed */
-export type LogResult = { mode: GameMode; finished: string[]; started: string[]; failed: string[]; raids: Raid[]; sessions: number; from: number; to: number; at?: Record<string, number> };
+/** at — время (dt, сек) последнего события по каждому квесту из finished/started/failed;
+ *  dirs — из каких папок прочитано и отпечаток их файлов на момент чтения (только слежение, logwatch.ts) */
+export type LogResult = { mode: GameMode; finished: string[]; started: string[]; failed: string[]; raids: Raid[]; sessions: number; from: number; to: number; at?: Record<string, number>; dirs?: Record<string, string> };
 
 // Рейд в application-логе (строки вида «2026-12-09 21:15:18.435|версия|Info|application|текст»):
 // - заход на сервер: «TRACE-NetworkGameCreate profileStatus: … Location: X … shortId: Y»;
@@ -71,7 +72,31 @@ export function saveRaids(mode: GameMode, add: Raid[]) {
   return list.length;
 }
 
-const EVENT = /"type":\s*(1[0-2]),\s*"dt":\s*(\d+),[\s\S]*?"templateId":\s*"([0-9a-f]{24}) /g;
+// Поиск templateId не выходит за своё сообщение: у сообщения без него иначе взялся бы квест следующего
+const EVENT = /"type":\s*(1[0-2]),\s*"dt":\s*(\d+),(?:(?!"type":\s*\d+,\s*"dt":)[\s\S])*?"templateId":\s*"([0-9a-f]{24}) /g;
+/** Начало записи лога: «2025-01-08 20:30:00.000|…» (или с часовым поясом «… 20:30:00.000 +03:00|…») */
+const RECORD = /^(?=\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+[^|\n]*\|)/m;
+const RECORD_TIME = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\.\d+[^|\n]*\|/;
+/** Время записи по часам этого ПК, мс (null — строка без времени) */
+const recordTime = (s: string) => { const m = RECORD_TIME.exec(s); return m && new Date(`${m[1]}T${m[2]}`).getTime(); };
+
+/** Режим игры в момент t (мс). PvP и PvE переключают, не выходя из игры, — тогда «Session mode» в папке несколько.
+ *  До первой такой строки — её режим; без времени в строке (null) — действует с начала. */
+function modeTimeline(appText: string[]): (t: number) => GameMode {
+  const marks: { t: number; mode: GameMode }[] = [];
+  for (const txt of appText) {
+    for (const line of txt.split('\n')) {
+      const m = /Session mode: (\w+)/.exec(line);
+      if (m) marks.push({ t: recordTime(line) ?? 0, mode: m[1].toLowerCase() === 'pve' ? 'pve' : 'regular' });
+    }
+  }
+  marks.sort((a, b) => a.t - b.t);
+  return (t) => {
+    let cur = marks[0]?.mode ?? 'regular';
+    for (const m of marks) if (m.t <= t) cur = m.mode;
+    return cur;
+  };
+}
 
 /** pathOf — путь файла относительно выбранной папки (у File из File System Access API нет webkitRelativePath) */
 export async function parseLogs(files: File[], pathOf?: (f: File) => string): Promise<LogResult[]> {
@@ -88,22 +113,23 @@ export async function parseLogs(files: File[], pathOf?: (f: File) => string): Pr
   const raids: Record<GameMode, Raid[]> = { regular: [], pve: [] };
   const sessions: Record<GameMode, number> = { regular: 0, pve: 0 };
   for (const list of Object.values(byDir)) {
-    let mode: GameMode = 'regular';
-    const rBefore = { regular: raids.regular.length, pve: raids.pve.length };
     const appText: string[] = [];
-    for (const f of list) if (f.name.toLowerCase().includes('application')) {
-      const txt = await f.text();
-      appText.push(txt);
-      const m = /Session mode: (\w+)/.exec(txt);
-      if (m) mode = m[1].toLowerCase() === 'pve' ? 'pve' : 'regular';
-    }
-    for (const txt of appText) raids[mode].push(...raidsFromApp(txt));
-    let any = false;
+    for (const f of list) if (f.name.toLowerCase().includes('application')) appText.push(await f.text());
+    const modeAt = modeTimeline(appText);
+    const used = new Set<GameMode>();
+    for (const txt of appText) for (const r of raidsFromApp(txt)) { const m = modeAt(r.t); raids[m].push(r); used.add(m); }
     for (const f of list) if (f.name.toLowerCase().includes('push-notifications')) {
-      const txt = await f.text();
-      for (const m of txt.matchAll(EVENT)) { ev[mode].push({ type: Number(m[1]), dt: Number(m[2]), id: m[3] }); any = true; }
+      // Режим сообщения — по времени записи в лог: оно с тех же часов, что «Session mode», а dt — серверное
+      for (const rec of (await f.text()).split(RECORD)) {
+        const t = recordTime(rec);
+        for (const m of rec.matchAll(EVENT)) {
+          const mode = modeAt(t ?? Number(m[2]) * 1000);
+          ev[mode].push({ type: Number(m[1]), dt: Number(m[2]), id: m[3] });
+          used.add(mode);
+        }
+      }
     }
-    if (any || raids[mode].length > rBefore[mode]) sessions[mode]++;
+    for (const m of used) sessions[m]++;
   }
   const out: LogResult[] = [];
   for (const mode of ['pve', 'regular'] as GameMode[]) {
@@ -120,6 +146,9 @@ export async function parseLogs(files: File[], pathOf?: (f: File) => string): Pr
   return out;
 }
 
+/** Требование выполнено только при «выполнен»: «выполнен или провален», «взят или выполнен» этого не доказывают */
+const needsComplete = (status: string[]) => status.length > 0 && status.every((s) => s === 'complete');
+
 /**
  * Что отметить выполненным: квесты, выполненные по логам, и все предыдущие квесты,
  * без которых нельзя было взять выполненные или взятые сейчас.
@@ -130,7 +159,7 @@ export function marksFromLogs(r: LogResult, tasks: Task[]) {
   const inferred = new Set<string>();
   const walk = (id: string) => {
     for (const q of byId[id]?.reqs || []) {
-      if (!q.status.includes('complete') || !byId[q.id] || done.has(q.id) || inferred.has(q.id)) continue;
+      if (!needsComplete(q.status) || !byId[q.id] || done.has(q.id) || inferred.has(q.id)) continue;
       inferred.add(q.id);
       walk(q.id);
     }

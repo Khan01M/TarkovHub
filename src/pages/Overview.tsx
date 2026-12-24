@@ -480,7 +480,7 @@ function CurrentList({ data, current, canEdit, onDone }: {
             {list.map((t) => (
               <div key={t.id} className="cur-task">
                 <div className="cur-head">
-                  <label className="rp-check cur-check" title={canEdit ? 'Отметить выполненным' : 'Прогресс ещё загружается'}>
+                  <label className="rp-check cur-check" title={canEdit ? 'Отметить выполненным' : 'Прогресс не загружен — отметки пока нельзя менять'}>
                     <input type="checkbox" className="pg-check" checked={false} disabled={!canEdit} onChange={() => onDone(t)} aria-label={`Выполнен: ${t.name}`} />
                   </label>
                   <div className="title small">{t.name} <span className="muted">· {t.trader}{t.loyalty > 1 ? ` ЛЛ${t.loyalty}` : ''}</span></div>

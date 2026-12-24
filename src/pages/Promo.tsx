@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ownerLock } from '../account';
 import { uploadMarks, useProgress } from '../progress';
 import {
   migrateUsedCodes, mirrorLocal, promoChanges, promoKey, promoProgressMode, readOwner, readUsedLocal, sameMarks, usedInAccount, writeUsedLocal,
@@ -76,7 +77,8 @@ function useUsed(codes: Code[]) {
   const isUsed = useCallback((code: string) => (!!account && !!promoKey(code)
     ? usedInAccount(code, regular.done, pve.done) || (showLocal && !!local[code])
     : !!local[code]), [account, showLocal, local, regular.done, pve.done]);
-  const canToggle = (code: string) => !inAccount(code) || (ready && !syncing);
+  // Вход не проверен — чья это отметка, неизвестно
+  const canToggle = (code: string) => !ownerLock(auth) && (!inAccount(code) || (ready && !syncing));
 
   const toggle = (c: Code) => {
     if (inAccount(c.code)) {
@@ -101,7 +103,7 @@ function useUsed(codes: Code[]) {
     if (pve.loadError) pve.reload(); else pve.retry();
   };
   // Где хранятся отметки — пишем, только когда это уже известно точно
-  const where: 'account' | 'local' | null = auth.status === 'loading' ? null : account ? (settled ? 'account' : null) : 'local';
+  const where: 'account' | 'local' | null = ownerLock(auth) ? null : account ? (settled ? 'account' : null) : 'local';
   return { isUsed, canToggle, toggle, where, authStatus: auth.status, loadError, saveError, syncError, retry };
 }
 

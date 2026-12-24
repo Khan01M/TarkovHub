@@ -1,3 +1,4 @@
+import { ownerLock, saveFailText } from '../account';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData, State, Search, norm } from '../ui';
 import { wikiUrl } from '../wiki';
@@ -6,7 +7,7 @@ import { useProgress, useTeam, Teammate, readLegacy, archiveLegacy, addLocal, re
 import { signIn } from '../auth';
 import { forFaction, playerLevel, playerLL, availabilityFor, storedLevel, levelChanges, llChanges } from '../questAvail';
 import { parseLogs, marksFromLogs, LogResult, saveRaids } from '../logimport';
-import { closeReview, disconnectWatch, logChanges, pauseWatch, pickFolder, resumeWatch, useLogWatch, watchSupported } from '../logwatch';
+import { canAutoApply, closeReview, disconnectWatch, importChanges, keepUnknown, ownerOf, pauseWatch, pickFolder, resumeWatch, useLogWatch, watchSupported } from '../logwatch';
 import { isTaken, parsePicked, takenByAll, togglePicked } from '../together';
 import { holdId, NO_HELD, syncHeld } from '../questsView';
 import { desktop } from '../position';
@@ -354,7 +355,7 @@ export default function Quests() {
               </label>
               {activeTrader && (
                 <span className="ll-pick pg-ll">ЛЛ у {activeTrader}:
-                  {[1, 2, 3, 4].map((n) => <button key={n} disabled={readOnly} className={llOf(activeTrader) === n ? 'on' : ''} aria-pressed={llOf(activeTrader) === n} aria-label={`Лояльность ${n} у торговца ${activeTrader}`} onClick={() => setLL(activeTrader, n)}>{n}</button>)}
+                  {[1, 2, 3, 4].map((n) => <button key={n} disabled={readOnly || !progress.canEdit} className={llOf(activeTrader) === n ? 'on' : ''} aria-pressed={llOf(activeTrader) === n} aria-label={`Лояльность ${n} у торговца ${activeTrader}`} onClick={() => setLL(activeTrader, n)}>{n}</button>)}
                 </span>
               )}
             </div>
@@ -509,26 +510,30 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
     } catch (err: any) { setMsg('Не удалось прочитать логи: ' + (err?.message || err)); } finally { setBusy(false); }
   };
   const choose = () => { setMsg(null); pickFolder(); };
-  const closeRes = (r: LogResult) => (watch ? closeReview(r) : setLocalRes(null));
+  // who не задан («Отмена») — окно закрывается за того, чьим оно было показано
+  const closeRes = (r: LogResult, who?: string) => (watch ? closeReview(r, who) : setLocalRes(null));
 
   // Применяем всё, что есть в логах, к текущему режиму: выполненные (+ предыдущие по цепочкам),
   // взятые сейчас («a:»), проваленные («f:»), а историю рейдов — на это устройство
-  const apply = async (r: LogResult, ids: string[]) => {
+  const apply = async (r: LogResult, fresh: number) => {
+    const who = ownerOf(progress.auth); // пока сохраняем, вход может смениться
+    if (!who || !canAutoApply(progress)) return;
     setBusy(true); setMsg(null);
     try {
-      const ch = logChanges(r, ids, (id) => !!names[id]);
       // История рейдов — только на это устройство, от связи не зависит
       const raids = r.raids.length ? saveRaids(r.mode, r.raids) : 0;
       // В аккаунте — пакетная запись; «Готово» пишем только после ответа сервера
-      const notAccepted = await progress.setMarks(ch);
+      const notAccepted = await progress.setMarks(importChanges(r, tasks).all);
+      // Квесты, которых ещё нет в справочнике, отметятся, когда он обновится
+      keepUnknown(r.mode, r, (id) => !!names[id], who);
       try { localStorage.setItem('logImported', '1'); } catch { /* ignore */ }
-      setMsg(`${notAccepted ? 'Сохранено не всё' : 'Готово'} (${r.mode === 'pve' ? 'PvE' : 'PvP'}): выполнено ${ids.length}, взято ${r.started.filter((id) => names[id]).length}, провалено ${r.failed.filter((id) => names[id]).length}` +
+      setMsg(`${notAccepted ? 'Сохранено не всё' : 'Готово'} (${r.mode === 'pve' ? 'PvE' : 'PvP'}): выполнено ${fresh}, взято ${r.started.filter((id) => names[id]).length}, провалено ${r.failed.filter((id) => names[id]).length}` +
         (raids ? `, рейдов в истории: ${raids} (см. Обзор)` : '') + '.' +
         (notAccepted ? ` Сервер не принял отметок: ${notAccepted} — подробности в панели прогресса.` : '') +
         (watch ? ' Дальше новые квесты из логов отметятся сами, пока сайт открыт.' : ''));
-      closeRes(r);
+      closeRes(r, who);
     } catch (err: any) {
-      setMsg('Не удалось сохранить в аккаунт: ' + (err?.message || err) + '. Отметки остались на экране и на этом устройстве — нажмите «Повторить» в панели прогресса, когда появится связь.');
+      setMsg(saveFailText(who, err?.message || String(err)));
     } finally { setBusy(false); }
   };
 
@@ -571,7 +576,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
           {r.mode !== mode ? (
             <span className="small"><b>Переключите режим на {r.mode === 'pve' ? 'PvE' : 'PvP'}</b> вверху страницы и {watch ? 'примените там — итог останется здесь.' : 'выберите папку ещё раз.'}</span>
           ) : (
-            <button className="btn small" disabled={busy || !progress.canEdit} onClick={() => apply(r, fresh)}>Применить к {r.mode === 'pve' ? 'PvE' : 'PvP'}</button>
+            <button className="btn small" disabled={busy || !canAutoApply(progress)} onClick={() => apply(r, fresh.length)}>Применить к {r.mode === 'pve' ? 'PvE' : 'PvP'}</button>
           )}
           <button className="btn ghost small" disabled={busy} onClick={() => closeRes(r)}>Отмена</button>
         </div>
@@ -708,8 +713,9 @@ function ProgressPanel({ progress, mode }: { progress: Progress; mode: GameMode 
         {source === 'local' && auth.status === 'signedOut' && <>Прогресс — только на этом устройстве. <button className="linkbtn" onClick={signIn} title="Прогресс будет и на телефоне, и на компьютере, а друзья увидят, что вы уже сделали">Войти через Discord</button></>}
         {source === 'local' && auth.status === 'denied' && <>У <b>{auth.name}</b> нет доступа (вход по списку игроков). Прогресс — на этом устройстве.</>}
         {source === 'local' && auth.status === 'app' && <>Прогресс — на этом устройстве. Вход — на сайте khan01m.github.io/TarkovHub.</>}
-        {source === 'local' && (auth.status === 'off' || auth.status === 'loading') && <>Прогресс — на этом устройстве.</>}
-        {source === 'local' && auth.status === 'error' && <>Вход не удался: {auth.error}. Прогресс — на этом устройстве.</>}
+        {source === 'local' && auth.status === 'off' && <>Прогресс — на этом устройстве.</>}
+        {ownerLock(auth) && <>{ownerLock(auth)}.</>}
+        {source === 'local' && auth.status === 'error' && !auth.userId && <>Вход не удался: {auth.error}. Прогресс — на этом устройстве.</>}
       </div>
 
       {progress.loading && <div className="state small"><span className="spinner" /> Загружаю прогресс из аккаунта…</div>}
@@ -717,7 +723,7 @@ function ProgressPanel({ progress, mode }: { progress: Progress; mode: GameMode 
         <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Пока он не загружен, отметки менять нельзя.
           <button className="btn small" onClick={progress.reload}>Повторить</button></div>
       )}
-      {progress.saveError && (
+      {source === 'account' && progress.saveError && (
         <div className="alert">Не удалось сохранить отметок: {Object.keys(progress.unsaved).length}. Они остались на экране, но в аккаунт не попали. ({progress.saveError})
           <button className="btn small" onClick={progress.retry}>Повторить</button></div>
       )}
@@ -725,7 +731,7 @@ function ProgressPanel({ progress, mode }: { progress: Progress; mode: GameMode 
         <div className="alert">Не удалось сохранить отметок: {progress.rejected} — сервер их не принимает ({progress.rejectError}). Повтор не поможет; если повторяется — сообщите администратору.</div>
       )}
 
-      {legacy.length > 0 && !progress.loading && (auth.status !== 'loading') && (
+      {legacy.length > 0 && !progress.loading && !ownerLock(auth) && (
         <div className="alert info">
           Найдено отметок из прошлой версии сайта: <b>{legacy.length}</b>. Тогда они были общими для PvP и PvE.
           К какому режиму их отнести{source === 'account' ? ' (они сохранятся в аккаунт)' : ''}?

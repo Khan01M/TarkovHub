@@ -1,4 +1,5 @@
 // Окно предмета: большое изображение, характеристики, цены и где купить/продать.
+import { ownerLock } from '../account';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { useProgress as UseProgress } from '../progress';
 import type { Item, Offer } from '../api';
@@ -66,7 +67,7 @@ export type NeedsState = NeedsResult | null | 'error';
 export function useProgressState(progress: ReturnType<typeof UseProgress>): 'ready' | 'loading' | 'error' {
   const sawLoad = useRef(false);
   if (progress.loading) sawLoad.current = true;
-  if (progress.source === 'local') return progress.auth.status === 'loading' ? 'loading' : 'ready';
+  if (progress.source === 'local') return !ownerLock(progress.auth) ? 'ready' : progress.auth.status === 'loading' ? 'loading' : 'error';
   if (progress.loadError) return 'error';
   return sawLoad.current && !progress.loading ? 'ready' : 'loading';
 }

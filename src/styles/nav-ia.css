@@ -17,6 +17,12 @@
 
 /* Телефон: в шапке добавился значок поиска 40×40 — подпись «Tarkov Hub» уступает ему место (логотип остаётся) */
 @media (max-width: 440px) { .topbar .nav-brand-text { display: none; } }
+/* «ошибка» / «нет доступа» у аватара растягивали страницу шире экрана: на телефоне — короткий знак «!».
+   Слова остаются для скринридера и в подсказке, причина — в плашке под шапкой или на странице */
+@media (max-width: 440px) {
+  .topbar .auth .badge { font-size: 0; padding: 2px 8px; }
+  .topbar .auth .badge::before { content: '!'; font-size: 13px; line-height: 18px; }
+}
 
 /* ===== Быстрые действия на Главной ===== */
 .nv-quick { margin: 18px 0 8px; }

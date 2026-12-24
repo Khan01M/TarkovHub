@@ -14,22 +14,21 @@ import ResetFilters from '../components/ResetFilters';
 import RefEmpty from '../components/RefEmpty';
 import MoreButton from '../components/MoreButton';
 import { CheckIcon } from '../icons';
-import { useSession, useStored, flag, K } from '../storage';
+import { useSession, useShared, useStored, flag, K } from '../storage';
 import { toast } from '../components/Toast';
+import SharedAlert from '../components/SharedAlert';
+import { ownerLock } from '../account';
 
+const NO_HAVE = {};
 /** Сколько предметов уже есть — только на этом устройстве, отдельно для PvP и PvE */
 function useHave(mode: string) {
-  const key = `have:${mode}`;
-  const [have, setHaveState] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { return {}; } });
-  const setHave = useCallback((id: string, n: number) => {
-    setHaveState((h) => {
-      const next = { ...h };
-      if (n > 0) next[id] = Math.min(99999, Math.floor(n)); else delete next[id];
-      try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* ignore */ }
-      return next;
-    });
-  }, [key]);
-  return { have, setHave };
+  const [have, update, haveState] = useShared<Record<string, number>>(`have:${mode}`, NO_HAVE);
+  const setHave = useCallback((id: string, n: number) => update((h) => {
+    const next = { ...h };
+    if (n > 0) next[id] = Math.min(99999, Math.floor(n)); else delete next[id];
+    return next;
+  }), [update]);
+  return { have, setHave, haveState };
 }
 
 /** Подпись плитки: полное имя, если короткое, иначе игровое сокращение («Строительная измерительная рулетка» → «Рулетка») */
@@ -48,7 +47,7 @@ export default function Hideout() {
   const mode = getGameMode();
   const progress = useProgress(mode);
   const { done, setMarksUndoable } = progress;
-  const { have, setHave } = useHave(mode);
+  const { have, setHave, haveState } = useHave(mode);
   const [tab, setTab] = useStored('hideoutTab', 'stations');
   const [open, setOpen] = useState<Item | null>(null);
   const [faction] = useStored('questsFaction', '');
@@ -89,6 +88,7 @@ export default function Hideout() {
   return (
     <section className="rr-hideout">
       <PageHeader route="hideout" sub="Отмечайте построенные уровни — сайт покажет, что нужно для следующих." />
+      <SharedAlert what="Счётчики «есть»" state={haveState} />
       <details className="card howto pg-howto" open={howtoOpen.current || undefined}>
         <summary><b>Как пользоваться</b></summary>
         <ol className="small">
@@ -98,14 +98,14 @@ export default function Hideout() {
         </ol>
       </details>
       <div className="small muted">
-        {progress.source === 'account' ? <>Уровни модулей сохраняются в аккаунте <b>{progress.auth.name}</b>. </> : <>Уровни модулей сохраняются на этом устройстве. </>}
+        {progress.source === 'account' ? <>Уровни модулей сохраняются в аккаунте <b>{progress.auth.name}</b>. </> : !ownerLock(progress.auth) && <>Уровни модулей сохраняются на этом устройстве. </>}
         Запас предметов («есть») хранится на этом устройстве.
       </div>
       {progress.loadError && (
         <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Пока он не загружен, отметки менять нельзя.
           <button className="btn small" onClick={progress.reload}>Повторить</button></div>
       )}
-      {progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
+      {progress.source === 'account' && progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
       <div className="tabs">
         <button className={tab === 'stations' ? 'on' : ''} onClick={() => setTab('stations')}>Модули</button>
         <button className={tab === 'items' ? 'on' : ''} onClick={() => setTab('items')}>Нужные предметы</button>

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { getGameMode } from '../api';
 import { useProgress } from '../progress';
 import { signIn } from '../auth';
+import { ownerLock } from '../account';
 import { safeUrl } from '../ui';
 import { STORY_CHAPTERS } from '../guides';
 import { CHAPTER_INFO, STORY_ENDINGS, STORY_SOURCES, stepKey } from '../story';
@@ -72,9 +73,11 @@ export default function Story() {
         <div className="small muted">
           {progress.source === 'account'
             ? <>Отметки сохраняются в аккаунте <b>{progress.auth.name}</b> и видны на всех устройствах и в разделе <a className="link" href="#/terminal">«Терминал»</a>.</>
+            : ownerLock(progress.auth) ? <>{ownerLock(progress.auth)}.</>
             : <>Отметки сохраняются на этом устройстве. <button className="linkbtn" onClick={signIn}>Войдите через Discord</button>, чтобы они синхронизировались между устройствами и были видны команде.</>}
         </div>
-        {progress.loadError && <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Пока он не загружен, отметки менять нельзя.</div>}
+        {progress.loadError && <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Пока он не загружен, отметки менять нельзя.
+          <button className="btn small" onClick={progress.reload}>Повторить</button></div>}
       </div>
 
       <div className="chips r6s-filter">
