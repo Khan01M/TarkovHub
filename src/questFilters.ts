@@ -1,4 +1,5 @@
 // Фильтры вкладки «Квесты»: что сейчас включено — для счётчика «Фильтры · N», снимаемых чипов и пустого списка.
+import { canonMap, questMaps, type TaskMaps } from './mapQuests';
 
 export type QuestFilterState = {
   q: string; map: string; kappa: boolean; hideDone: boolean;
@@ -60,16 +61,16 @@ export function friendsDoneText(names: string[], max = 1): string {
 export const ANY_MAP = '*any';
 export const mapLabel = (v: string) => (v === ANY_MAP ? 'Любая карта' : v);
 
-type MapTask = { map: string | null; maps?: string[] };
+type MapTask = TaskMaps;
 
-/** Локации квеста. В старом кэше (до поля maps) — только основная карта. */
-export const questMaps = (t: MapTask): string[] => t.maps ?? (t.map ? [t.map] : []);
+/** Локации квеста — общее правило для всех страниц, см. mapQuests.ts */
+export { questMaps };
 
 /** Подходит ли квест под фильтр карты: '' — все, ANY_MAP — без локаций, иначе — квест бывает на этой карте */
 export function onMap(t: MapTask, map: string): boolean {
   if (!map) return true;
   const m = questMaps(t);
-  return map === ANY_MAP ? m.length === 0 : m.includes(map);
+  return map === ANY_MAP ? m.length === 0 : m.includes(canonMap(map));
 }
 
 /** Все локации квестов по алфавиту */

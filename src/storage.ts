@@ -148,6 +148,7 @@ export const K = {
   hideout: { q: 's:hideout:q', firOnly: 's:hideout:firOnly', hideGot: 's:hideout:hideGot' },
   bosses: { q: 's:bosses:q' },
   guides: { q: 's:guides:q', tag: 's:guides:tag' },
+  map: { current: 'currentMap' }, // выбранная карта, общая для «Рейда», «Карт» и «Обзора» (currentMap.ts)
   promo: { scope: 'ui:promo:scope', hideUsed: 's:promo:hideUsed' },
   // Слежение за папкой Logs (logwatch.ts): размеры/время файлов, неприменённые папки, пауза, режимы без решения в окне первого чтения,
   // чей прогресс вели последним, до какого события применили (по владельцам), события квестов не из справочника (по владельцам).

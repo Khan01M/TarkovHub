@@ -10,8 +10,6 @@ import RefEmpty from '../components/RefEmpty';
 import ResetFilters from '../components/ResetFilters';
 import MoreButton from '../components/MoreButton';
 import PageHeader from '../components/PageHeader';
-import TraderTimers from '../components/TraderTimers';
-import ServerStatus from '../components/ServerStatus';
 
 
 const CATS: [string, string][] = [
@@ -68,12 +66,10 @@ export default function Market() {
 
   return (
     <section className="ref-page">
-      <PageHeader route="market" title="Барахолка и цены" sub="Цены лута и кому выгоднее продать. Нажмите на предмет — увидите все цены."
+      <PageHeader route="market" title="Цены" sub="Цены лута и кому выгоднее продать. Нажмите на предмет — увидите все цены."
         meta={[data ? <>Найдено: <b>{rows.length}</b></> : null]} />
-      <TraderTimers compact />
-      <ServerStatus compact />
       <div className="toolbar mk-tools">
-        <Search value={q} onChange={(v) => { setQ(v); setLimit(60); }} placeholder="Например: Слоны, GPU, LEDX, ключ…" />
+        <Search value={q} onChange={(v) => { setQ(v); setLimit(60); }} placeholder="Например: видеокарта, Salewa, LEDX, ключ…" />
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" title="Сортировка">
           {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
@@ -96,7 +92,7 @@ export default function Market() {
       <State loading={loading} error={error} />
       {data && rows.length === 0 && (
         <RefEmpty text={q ? `По запросу «${q}» ничего нет` : 'В этой категории ничего нет'}
-          hint="Попробуйте часть названия или короткое имя (GPU, LEDX, «Слоны») и категорию «Все»." onReset={reset} />
+          hint="Попробуйте часть названия или короткое имя (GPU, LEDX, Salewa) и категорию «Все»." onReset={reset} />
       )}
       {/* key: смена категории или сортировки заново проигрывает лесенку строк */}
       <div className="list mk-list" key={`${cat}|${sort}`}>

@@ -85,3 +85,42 @@ describe('searchAll — поиск по сайту', () => {
     expect(g[0].hits).toHaveLength(LIMITS.item);
   });
 });
+
+describe('searchAll — обычные слова игрока', () => {
+  const first = (q: string) => flatHits(searchAll(q, src))[0];
+
+  it.each([
+    ['таймер', 'timers', '#/home'],
+    ['обновление торговца', 'timers', '#/home'],
+    ['друзья', 'raid', '#/raid'],
+    ['настройки', 'theme', undefined],
+    ['тема', 'theme', undefined],
+    ['крафт', 'hideout', '#/hideout'],
+    ['кочевники', 'goons', '#/bosses/knight'],
+    ['гуны', 'goons', '#/bosses/knight'],
+    ['что продать', 'market', '#/market'],
+    ['выходы на Таможне', 'exits-m1', '#/maps'],
+    ['пробивает 5 класс', 'pen5', '#/weapons'],
+    ['5 класс', 'pen5', '#/weapons'],
+    ['сервер', 'servers', '#/home'],
+    ['логи', 'logs', '#/quests'],
+    ['импорт', 'logs', '#/quests'],
+  ])('«%s» первым ведёт в %s', (q, id, href) => {
+    expect(first(q)).toMatchObject({ id });
+    expect(first(q).href).toBe(href);
+  });
+
+  it('действие выше предметов с тем же словом', () => {
+    const items = [{ id: 'x', name: 'Модуль памяти сервера', shortName: 'Сервер' }];
+    expect(flatHits(searchAll('сервер', { routes: ROUTES, items })).map((h) => h.id)).toEqual(['servers', 'x']);
+  });
+
+  it('название карты и «патрон» не поднимают действия', () => {
+    expect(searchAll('таможня', src).map((g) => g.kind)).not.toContain('action');
+    expect(searchAll('патрон', src).map((g) => g.kind)).not.toContain('action');
+  });
+
+  it('середина слова не вызывает действие', () => {
+    expect(searchAll('порт', src).map((g) => g.kind)).not.toContain('action');
+  });
+});

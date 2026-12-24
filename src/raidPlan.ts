@@ -1,7 +1,7 @@
 // Страница «Рейд» (план на рейд): чистая логика без React — что показать для выбранной карты.
-// Квесты — по полю Task.maps (questFilters.onMap), доступность — та же, что на «Квестах» (questAvail),
+// Квесты карты — общее правило mapQuests.questsOnMap, выбранная карта — currentMap.ts, доступность — та же, что на «Квестах» (questAvail),
 // «взят» у тиммейтов — together.isTaken, шаги сюжета — CHAPTER_INFO по названию карты в начале шага.
-import { onMap } from './questFilters';
+import { canonMap, questMaps, questsOnMap } from './mapQuests';
 import { isTaken } from './together';
 import { CHAPTER_INFO, stepKey, type ChapterInfo } from './story';
 import { STORY_CHAPTERS } from './guides';
@@ -12,54 +12,11 @@ type Done = Record<string, boolean | undefined>;
 
 // ---------- карты ----------
 
-/** Варианты одной локации — одна карта плана: «Ночной Завод», «Завод (ночь)» → «Завод»,
- *  «Эпицентр 21+» → «Эпицентр», «Лаборатория (Dark)» → «Лаборатория», «… (заражённая)» → без пометки. */
-export function canonMap(name: string): string {
-  let s = (name || '').trim();
-  s = s.replace(/\s*\((ночь|dark|заражённая|зараженная)\)\s*$/i, '');
-  s = s.replace(/\s*\d+\+$/, '');
-  s = s.replace(/^ночн(ой|ая|ое)\s+/i, '');
-  // «завод» после «Ночной » — с большой буквы, как в остальных названиях
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
-}
-
 /** Карты для чипов: без вариантов и повторов, по алфавиту */
 export function mapChoices(names: string[]): string[] {
   const set = new Set<string>();
   for (const n of names) { const c = canonMap(n); if (c) set.add(c); }
   return [...set].sort((a, b) => a.localeCompare(b, 'ru'));
-}
-
-/** Выбор карты в sessionStorage: «<время выбора>|<карта>» */
-export const RAID_MAP_KEY = 's:raid:map';
-export type Pick = { map: string; at: number };
-export const encodePick = (p: Pick) => `${Math.round(p.at)}|${p.map}`;
-export function decodePick(raw: string): Pick | null {
-  const i = raw.indexOf('|');
-  if (i <= 0) return null;
-  const at = Number(raw.slice(0, i));
-  const map = raw.slice(i + 1);
-  return Number.isFinite(at) && map ? { map, at } : null;
-}
-
-/**
- * Карта по умолчанию: последний рейд из логов, если он позже ручного выбора в этой сессии;
- * иначе выбранная вручную; иначе первая из списка. Карты, которой нет в choices, не возвращаем.
- * raidMap — уже переведённое название (logimport.locName).
- */
-export function defaultMap(choices: string[], lastRaid: { map: string; t: number } | null, saved: Pick | null): string {
-  const ok = (m?: string | null) => (m && choices.includes(m) ? m : '');
-  const raid = lastRaid ? ok(canonMap(lastRaid.map)) : '';
-  const pick = saved ? ok(saved.map) : '';
-  if (raid && (!pick || lastRaid!.t > saved!.at)) return raid;
-  return pick || raid || choices[0] || '';
-}
-
-/** Последний рейд по времени (в логах порядок не гарантирован) */
-export function lastRaid<R extends { t: number }>(raids: R[]): R | null {
-  let best: R | null = null;
-  for (const r of raids) if (r && Number.isFinite(r.t) && (!best || r.t > best.t)) best = r;
-  return best;
 }
 
 // ---------- мои квесты ----------
@@ -72,9 +29,8 @@ export type MyQuest<T> = { task: T; taken: boolean };
 /** Мои квесты на карте: сначала взятые («a:»), потом открытые; внутри — по названию.
  *  avail — questAvail.availabilityFor по квестам своей фракции (чужих там нет — они и не попадут). */
 export function myQuests<T extends QTask>(tasks: T[], avail: Record<string, AvailLite | undefined>, map: string): MyQuest<T>[] {
-  if (!map) return [];
-  return tasks
-    .filter((t) => avail[t.id]?.state === 'open' && onMap(t, map))
+  const open = new Set(tasks.filter((t) => avail[t.id]?.state === 'open').map((t) => t.id));
+  return questsOnMap(tasks, open, map)
     .map((t) => ({ task: t, taken: !!avail[t.id]?.active }))
     .sort((a, b) => Number(b.taken) - Number(a.taken) || a.task.name.localeCompare(b.task.name, 'ru'));
 }
@@ -108,7 +64,7 @@ export function teamQuests<T extends QTask>(tasks: T[], map: string, me: Marks, 
   if (!others.length) return [];
   const out: TeamQuest<T>[] = [];
   for (const t of tasks) {
-    if (!onMap(t, map)) continue;
+    if (!questMaps(t).includes(canonMap(map))) continue;
     const who = others.filter((m) => isTaken(m.done, t.id)).map((m) => m.name);
     if (who.length) out.push({ task: t, mates: who, withMe: isTaken(me, t.id) });
   }

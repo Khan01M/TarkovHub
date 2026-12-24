@@ -1,18 +1,19 @@
 // «Рейд» — план на рейд по одной карте: мои квесты, что взяли тиммейты, шаги сюжета, что взять с собой,
 // боссы и выходы. Логика отбора — в raidPlan.ts (с тестами), здесь только отрисовка.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useData, State, Img } from '../ui';
 import { wikiUrl } from '../wiki';
 import { getGameMode, loadMaps, loadTasks, type Task } from '../api';
 import { useProgress, useTeam } from '../progress';
 import { availabilityFor, forFaction } from '../questAvail';
-import { readRaids, locName } from '../logimport';
+import { useChipInView, useCurrentMap } from '../currentMap';
+import { canonMap } from '../mapQuests';
+import { locName } from '../logimport';
 import { loadQuestData } from '../questdata';
 import { extractGroups, type ExtractFaction } from '../raid';
-import { useSession, useStored } from '../storage';
+import { useStored } from '../storage';
 import {
-  RAID_MAP_KEY, bossRows, canonMap, decodePick, defaultMap, encodePick, giveList, lastRaid, mapChoices,
-  myQuests, pct, raidKit, splitObjectives, storySteps, teamQuests,
+  bossRows, giveList, mapChoices, myQuests, pct, raidKit, splitObjectives, storySteps, teamQuests,
 } from '../raidPlan';
 import PageHeader, { plural } from '../components/PageHeader';
 import RefEmpty from '../components/RefEmpty';
@@ -33,16 +34,14 @@ export default function Raid() {
   const team = useTeam(mode, progress.source === 'account', a.userId, a.name, a.avatar, done);
   // Фракция — общая с «Квестами»: квесты другой фракции не показываем
   const [faction] = useStored('questsFaction', '');
-  const [rawPick, setRawPick] = useSession(RAID_MAP_KEY, '');
 
   const maps = mapsD.data?.maps || [];
   const choices = useMemo(() => mapChoices(maps.map((m) => m.name)), [maps]);
-  const last = useMemo(() => {
-    const r = lastRaid(readRaids(mode));
-    return r ? { map: locName(r.map), t: r.t } : null;
-  }, [mode]);
-  const map = defaultMap(choices, last, decodePick(rawPick));
-  const pick = (m: string) => setRawPick(encodePick({ map: m, at: Date.now() }));
+  // Карта общая с «Картами» и «Обзором»; вариант (ночной Завод) здесь — основная карта
+  const cur = useCurrentMap(maps, mode);
+  const map = cur.name;
+  const mapsRef = useRef<HTMLDivElement>(null);
+  useChipInView(mapsRef, map);
 
   // Карта и её варианты (ночной Завод, Эпицентр 21+): id — для целей из questdata, основная — для боссов и выходов
   const variants = useMemo(() => maps.filter((m) => canonMap(m.name) === map), [maps, map]);
@@ -89,7 +88,7 @@ export default function Raid() {
     { n: story.length, label: plural(story.length, ['шаг сюжета', 'шага сюжета', 'шагов сюжета']) },
     { n: bosses.length, label: plural(bosses.length, ['босс', 'босса', 'боссов']) },
   ];
-  const fromLogs = !!last && canonMap(last.map) === map;
+  const fromLogs = !!cur.raid && canonMap(locName(cur.raid.map)) === map;
 
   const markDone = (t: Task) => {
     const { undo } = progress.setMarksUndoable({ [t.id]: true });
@@ -106,9 +105,9 @@ export default function Raid() {
       <PageHeader route="raid" sub="Выберите карту — всё, что нужно на ней: квесты, команда, сюжет, снаряжение, боссы и выходы." />
 
       {choices.length > 0 && (
-        <div className="chips rp-maps" role="group" aria-label="Карта рейда">
+        <div className="chips rp-maps" ref={mapsRef} role="group" aria-label="Карта рейда">
           {choices.map((m) => (
-            <button key={m} className={m === map ? 'chip on' : 'chip'} aria-pressed={m === map} onClick={() => pick(m)}>{m}</button>
+            <button key={m} className={m === map ? 'chip on' : 'chip'} aria-pressed={m === map} onClick={() => cur.pick(m)}>{m}</button>
           ))}
         </div>
       )}

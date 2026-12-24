@@ -10,6 +10,7 @@ import { Img } from '../ui';
 import { useModalHistory } from '../modalHistory';
 import { K } from '../storage';
 import { searchAll, flatHits, MIN_QUERY, Hit, SearchSource } from '../search';
+import type { Act } from '../searchWords';
 import ItemModal, { useLazyNeeds } from './ItemModal';
 
 // Открыть поиск из любого места (быстрые действия на Главной): окно живёт в App и слушает это событие
@@ -90,7 +91,7 @@ function useSearchData(active: boolean): Src {
 function SearchDialog({ src, initial, onClose, onItem, onQuery }: {
   src: Src; initial: string; onClose: () => void; onItem: (it: Item, q: string) => void; onQuery: (q: string) => void;
 }) {
-  const go = useRef<{ href?: string; item?: Item; before?: () => void } | null>(null);
+  const go = useRef<{ href?: string; item?: Item; before?: () => void; after?: () => void } | null>(null);
   const [q, setQ] = useState(initial);
   const qRef = useRef(q); qRef.current = q;
   // Закрылись — уходим по выбранному адресу или открываем предмет. Ждём, пока «Назад» снимет запись окна,
@@ -100,10 +101,12 @@ function SearchDialog({ src, initial, onClose, onItem, onQuery }: {
     const g = go.current;
     if (!g) { onQuery(qRef.current); return; }
     if (g.item) { onItem(g.item, qRef.current); return; }
-    if (!g.href) return;
     g.before?.();
-    if (location.hash === g.href) dispatchEvent(new Event(REMOUNT_EVENT));
-    else location.hash = g.href;
+    if (g.href) {
+      if (location.hash === g.href) dispatchEvent(new Event(REMOUNT_EVENT));
+      else location.hash = g.href;
+    }
+    g.after?.();
   });
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -133,11 +136,17 @@ function SearchDialog({ src, initial, onClose, onItem, onQuery }: {
       if (it) { go.current = { item: it }; close(); }
       return;
     }
-    if (!h.href) return;
+    if (!h.href && !h.act) return;
     let before: (() => void) | undefined;
+    let after: (() => void) | undefined;
+    const act: Act | undefined = h.act;
+    if (act?.type === 'pen') before = () => showAmmo(act.cls);
+    if (act?.type === 'map') before = () => rememberMap(act.id);
+    if (act?.type === 'scroll') after = () => scrollWhenReady(act.selector, location.hash);
+    if (act?.type === 'theme') after = openThemeMenu;
     if (h.kind === 'quest') before = () => showQuest(h.title, h.sub || '');
-    if (h.kind === 'map') before = () => { try { localStorage.setItem('mapById', h.id); } catch { /* ignore */ } };
-    go.current = { href: h.href, before };
+    if (h.kind === 'map') before = () => rememberMap(h.id);
+    go.current = { href: h.href, before, after };
     close();
   };
   const onKey = (e: ReactKeyboardEvent) => {
@@ -195,7 +204,7 @@ function SearchDialog({ src, initial, onClose, onItem, onQuery }: {
   );
 }
 
-const KIND_ICON: Record<Hit['kind'], IconName> = { route: 'home', item: 'market', quest: 'quests', map: 'maps', boss: 'bosses', guide: 'guides' };
+const KIND_ICON: Record<Hit['kind'], IconName> = { action: 'more', route: 'home', item: 'market', quest: 'quests', map: 'maps', boss: 'bosses', guide: 'guides' };
 
 /** Квест: на «Квестах» — поиск по названию у его торговца, среди всех квестов, без прочих фильтров */
 function showQuest(name: string, trader: string) {
@@ -205,4 +214,32 @@ function showQuest(name: string, trader: string) {
     localStorage.setItem('questsScope', 'all');
     if (trader) localStorage.setItem('questsTrader', trader);
   } catch { /* хранилище недоступно — просто откроем «Квесты» */ }
+}
+
+function rememberMap(id: string) {
+  try { localStorage.setItem('mapById', id); } catch { /* ignore */ }
+}
+
+/** «Патроны» с выбранным классом брони, без прежних поиска и калибра */
+function showAmmo(cls: string) {
+  try {
+    sessionStorage.setItem(K.weapons.tab, 'ammo');
+    sessionStorage.removeItem(K.weapons.q + ':ammo');
+    sessionStorage.removeItem(K.weapons.cal + ':ammo');
+    sessionStorage.setItem(K.weapons.cal + ':ammo:pen', cls);
+  } catch { /* хранилище недоступно — просто откроем «Оружие» */ }
+}
+
+/** Меню тем живёт в шапке (App) — открываем его же кнопкой */
+const openThemeMenu = () => document.querySelector<HTMLButtonElement>('.theme-btn')?.click();
+
+/** Прокрутить к блоку страницы, когда он появится (данные могут ещё грузиться); ушли со страницы — не ждём */
+function scrollWhenReady(selector: string, hash: string, tries = 20) {
+  setTimeout(() => {
+    if (location.hash !== hash) return;
+    const el = document.querySelector(selector);
+    if (!el) { if (tries > 1) scrollWhenReady(selector, hash, tries - 1); return; }
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    el.scrollIntoView({ block: 'center' });
+  }, 150);
 }
