@@ -1,3 +1,100 @@
 /* Карты: схема, слои, панель карты (пакет W3-C).
    Подключён в main.tsx последним, после hideout-*.css. Классы — ux-maps-*, общие элементы — k-* из kit.tsx.
    Цвета — только токены темы; движение — transform/opacity, выключать при prefers-reduced-motion. */
+
+/* ---------- верх страницы: заголовок с вкладками, лента карт ---------- */
+.ux-maps .page-head { margin-bottom: 12px; padding-bottom: 0; }
+.ux-maps .page-head-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icon title actions"; align-items: center; }
+.ux-maps .page-head-icon { align-self: center; }
+.ux-maps .page-head-actions { margin: 0; }
+.ux-maps .page-head .k-tabs { margin: 0; border-bottom: 0; }
+.ux-maps .page-head .k-tabs a { padding: 0 4px; }
+.ux-maps-pick { margin-bottom: 12px; }
+.ux-maps-pick .chip b { color: inherit; opacity: .8; }
+
+/* ---------- слои над схемой ---------- */
+.ux-maps-layers { display: flex; gap: 6px; margin: 0 0 8px; }
+.ux-maps-layers .chip { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: var(--k-hit); padding: 0 14px; font-size: 14px; white-space: nowrap; }
+.ux-maps-layers .chip b { margin: 0; font-family: var(--font-head); font-weight: 500; font-size: 15px; }
+.ux-maps-layers .chip:disabled { opacity: .5; cursor: default; }
+.ux-maps-layers .chip:focus-visible { outline: 2px solid var(--k-link); outline-offset: 2px; }
+.ux-maps-more { color: var(--text); border-color: var(--k-edge); }
+.ux-maps-more svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.ux-maps-dots { display: inline-flex; gap: 2px; }
+.ux-maps-dots i { width: 8px; height: 8px; border-radius: 50%; }
+.ux-maps-dots i.off { opacity: .25; }
+.ux-maps-strip { display: flex; align-items: center; gap: var(--k-gap); min-height: var(--k-hit); margin: 0 0 8px; padding: 4px 4px 4px 12px; border-left: 3px solid var(--accent); background: var(--panel); font-size: 14px; }
+
+/* ---------- списки ---------- */
+.ux-maps .side { gap: var(--k-gap-l); min-width: 0; }
+.ux-maps .side .k-sec > .k-seg, .ux-maps .side .k-sec > .btn { align-self: flex-start; }
+.ux-maps .r3-desc { margin: 0; font-size: 14px; }
+.ux-maps .r3-desc summary { min-height: var(--k-hit); display: list-item; align-content: center; padding: 0; color: var(--text); }
+.ux-maps-nopoint, .ux-maps-links { display: flex; flex-wrap: wrap; gap: 0 18px; font-size: 14px; }
+.ux-maps :is(.ux-maps-nopoint, .ux-maps-links) .k-link { display: inline-flex; align-items: center; min-height: var(--k-hit); }
+.ux-maps-links { flex-direction: column; }
+
+.ux-maps-quests { border-top: 1px solid var(--line); }
+.ux-maps-quests .mq { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; scroll-margin: calc(var(--topbar-h) + 12px); }
+.ux-maps-quests .mq.on { box-shadow: inset 3px 0 0 var(--accent); }
+.ux-maps-quests .mq-head { min-height: 52px; padding: 6px 8px; font-size: 15px; }
+.ux-maps-quests .mq-head b { font-weight: 600; }
+.ux-maps-quests .mq-head small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
+.ux-maps-quests .mq-body { padding: 0 8px 12px 28px; font-size: 14px; }
+.ux-maps-quests .mq-actions { flex-wrap: wrap; gap: 0 18px; }
+.ux-maps-quests .mq-actions :is(label, .k-link) { display: inline-flex; align-items: center; min-height: var(--k-hit); }
+
+.ux-maps-exits > * { margin: 0; }
+.ux-maps-exits h4 { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 15px; font-weight: 600; }
+.ux-maps-exits h4 i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ux-maps-exits .r3-ex-chips { margin-top: 8px; }
+.ux-maps-exits .chip.r3-ex { min-height: var(--k-hit); font-size: 14px; }
+.ux-maps-help { margin: 0; padding-left: 20px; color: var(--muted); max-width: 68ch; }
+.ux-maps-help li { margin: 4px 0; }
+
+.ux-maps .side .kv { align-items: center; }
+.ux-maps .ref-boss-link { display: inline-flex; align-items: center; min-height: var(--k-hit); }
+.ux-maps .side .card > summary { display: list-item; min-height: var(--k-hit); align-content: center; color: var(--text); }
+.ux-maps .side .card > .toolbar { margin-top: 12px; }
+
+/* ---------- панель «Слои» (рисуется в body, вне .ux-maps) ---------- */
+.ux-maps-none { align-self: flex-start; }
+.ux-maps-llist { border-top: 1px solid var(--line); }
+.ux-maps-lrow { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.ux-maps-lrow:hover { background: var(--panel2); }
+.ux-maps-lrow input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.ux-maps-lrow input:focus-visible { outline: 2px solid var(--k-link); outline-offset: 2px; }
+.ux-maps-lrow b { display: block; font-size: 15px; font-weight: 600; }
+.ux-maps-lrow small { display: block; color: var(--muted); font-size: 14px; line-height: 1.35; }
+.ux-maps-lrow > .k-num { color: var(--muted); font-size: 15px; }
+.ux-maps-lico { flex: 0 0 20px; display: grid; place-items: center; }
+.ux-maps-lico i { width: 12px; height: 12px; margin: 0; border-radius: 50%; }
+.ux-maps-lico .loot-key.box { border-radius: 2px; }
+.ux-maps-lico .poi-chip { width: 20px; height: 20px; margin: 0; font-size: 12px; }
+
+@media (min-width: 1000px) {
+  .ux-maps .map-layout { grid-template-columns: minmax(0, 1fr) 360px; gap: var(--k-gap-l); }
+  /* Схема видна целиком сразу: над ней верхняя панель, заголовок, две строки карт и слои */
+  .ux-maps .r3-map-sticky .map-stage > .map-svg.map-real { max-height: max(360px, calc(100vh - var(--topbar-h) - 262px)); }
+}
+@media (max-width: 999px) {
+  .ux-maps .map-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+/* Пальцем: всё, что нажимают, не ниже 44 px */
+@media (max-width: 999px), (pointer: coarse) {
+  .ux-maps-pick .chip, .ux-maps .side .btn { min-height: var(--k-hit); }
+  .ux-maps .map-bar .map-floors select, .ux-maps .map-bar .btn.small { min-height: var(--k-hit); min-width: var(--k-hit); }
+}
+@media (max-width: 640px) {
+  .ux-maps .page-head { margin-bottom: 8px; }
+  .ux-maps .page-head-icon { display: none; }
+  .ux-maps .page-head-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title actions"; }
+  .ux-maps .page-head .k-tabs { gap: 12px; }
+  .ux-maps-pick { margin-bottom: 8px; }
+  .ux-maps-layers .chip { flex: 1 1 auto; gap: 5px; padding: 0 6px; }
+}
+@media (max-width: 359px) {
+  .ux-maps-layers { gap: 4px; }
+  .ux-maps-layers .chip { font-size: 13px; padding: 0 4px; }
+  .ux-maps-dots { display: none; }
+}

@@ -16,22 +16,21 @@ import { PinMark, QuestPin } from '../components/Pin';
 import { ObjIcon } from '../icons';
 import PageHeader from '../components/PageHeader';
 import { extractGroups } from '../raid';
-import { takeMapLink, useChipInView, useCurrentMap } from '../currentMap';
-import { canonMap, pointsOn, questMaps, questsOnMap } from '../mapQuests';
+import { takeMapLink, useCurrentMap } from '../currentMap';
+import { canonMap, pointsOn, questMaps, questsByMap, questsOnMap } from '../mapQuests';
+import { extraLayersOn, FACTIONS, pickerCounts, toggleExtracts, type Faction, type Show } from '../mapsView';
 import { floorOf, floorName, floorSpread, floorsOf } from '../mapFloors';
 import { useShared } from '../storage';
 import SharedAlert from '../components/SharedAlert';
+import MapPicker from '../components/MapPicker';
+import MapLayers, { FACTION } from '../components/MapLayers';
+import { Section, Seg, Tabs } from '../components/kit';
+import { showQuest } from '../components/hideout/data';
 
 const NO_MARKS = {};
 
-const FACTION: Record<string, { label: string; color: string; hint: string }> = {
-  pmc: { label: 'ЧВК', color: '#5fbf6a', hint: 'Только для ЧВК. Какие из них открыты, зависит от точки появления' },
-  scav: { label: 'Дикий', color: '#d9b84a', hint: 'Только для Дикого' },
-  shared: { label: 'Общий', color: '#4fa3d9', hint: 'Для ЧВК и Дикого. Часто с условием: заплатить, снять рюкзак, включить рубильник' },
-};
-
-// Та же ширина, что в styles.css (@media max-width: 860px): там карта и список — в одну колонку
-const ONE_COLUMN = '(max-width: 860px)';
+// Та же ширина, что в ux-maps.css: там карта и списки — в одну колонку
+const ONE_COLUMN = '(max-width: 999px)';
 const PHONE = '(max-width: 640px)';
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -45,8 +44,6 @@ export default function Maps() {
   // Карта общая с «Рейдом» и «Обзором»
   const cur = useCurrentMap<any>(maps, getGameMode());
   const map = cur.map;
-  const mapsRef = useRef<HTMLDivElement>(null);
-  useChipInView(mapsRef, map?.id || '');
   // Переход по ссылке «На карте →»: карта и квест, который выделить
   const pendingTask = useRef<{ map: string; task: string } | null>(null);
   useEffect(() => {
@@ -97,7 +94,7 @@ export default function Maps() {
   }, [qd.data, onMap, maps, map]);
   const noPoint = useMemo(() => {
     const has = new Set(mapQuests.map((q) => q.task.id));
-    return (onMap || []).filter((t) => !has.has(t.id)).map((t) => t.name).sort((a, b) => a.localeCompare(b, 'ru'));
+    return (onMap || []).filter((t) => !has.has(t.id)).map((t) => ({ id: t.id, name: t.name, trader: t.trader })).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
   }, [onMap, mapQuests]);
   // Квест из перехода «На карте →» выделяем, когда открыта его карта и список квестов посчитан
   // (эффект стоит после сброса выделения при смене карты — иначе сброс его затрёт)
@@ -128,6 +125,7 @@ export default function Maps() {
   const chooseTask = (id: string | null, fromList: boolean) => {
     setSelTask(id);
     if (id && fromList) {
+      setShow((s) => (s.quests ? s : { ...s, quests: true })); // слой выключен — точек не было бы видно
       const pts = questPoints.filter((p) => p.taskId === id);
       setFocus({ n: Date.now(), pts: pts.map((p) => [p.x, p.z]) });
       // Все точки на одном этаже — показываем этот этаж; на разных — общий вид, этаж каждой точки на её значке
@@ -151,14 +149,14 @@ export default function Maps() {
   const spread = selQuest && map ? floorSpread(map.normalizedName, selPts.map(floorAt)) : [];
   const selBox = selQuest ? (
     <div className="map-sel">
-      <b>{selQuest.task.name}</b> <span className="muted small">· {selQuest.task.trader} · точек на карте: {selPts.length}</span>
+      <b>{selQuest.task.name}</b> <span className="k-sub">{selQuest.task.trader}, точек на карте: {selPts.length}</span>
       {spread.some((f) => f.id) && (
         <div className="map-sel-floors" role="group" aria-label="Этажи точек квеста">
           <span className="muted small">{spread.length === 1 ? 'Точки:' : 'Точки по этажам:'}</span>
           {spread.map((f) => (
             <button key={f.id || 'g'} type="button" className={'chip' + (floor === f.id ? ' on' : '')} aria-pressed={floor === f.id} onClick={() => setFloor(f.id)}
               title={'Показать на карте: ' + f.name}>
-              {f.name}{spread.length > 1 || f.n > 1 ? ` · ${f.n}` : ''}
+              {f.name}{(spread.length > 1 || f.n > 1) && <> <b>{f.n}</b></>}
             </button>
           ))}
         </div>
@@ -171,7 +169,7 @@ export default function Maps() {
   const [track, setTrack] = useState<Pos[]>([]);
   const [manual, setManual] = useState('');
   const [hint, setHint] = useState('');
-  const [show, setShow] = useState({ pmc: true, scav: true, shared: true, spawns: false, quests: true, loot: false });
+  const [show, setShow] = useState<Show>({ pmc: true, scav: true, shared: true, spawns: false, quests: true, loot: false });
   // Дорогой лут: точки возможного спавна (не текущий рейд). Порог цены и контейнеры
   const [lootMin, setLootMin] = useState(() => { try { return Number(localStorage.getItem('lootMin')) || 300_000; } catch { return 300_000; } });
   const setMin = (v: number) => { setLootMin(v); setSelLoot(null); try { localStorage.setItem('lootMin', String(v)); } catch { /* ignore */ } };
@@ -220,22 +218,23 @@ export default function Maps() {
     try { const v = JSON.parse(localStorage.getItem('mapPoi') || 'null'); if (v && typeof v === 'object') return v; } catch { /* ignore */ }
     return { boss: true } as Record<PoiKind, boolean>;
   });
+  // all и none — для слоёв панели «Слои»; «Боссы» включаются своей кнопкой, их не трогаем
   const togglePoi = (k: PoiKind | 'all' | 'none') => setPoiOn((o) => {
-    const n = k === 'all' ? Object.fromEntries(POI_KINDS.map((x) => [x, true])) as Record<PoiKind, boolean>
-      : k === 'none' ? {} as Record<PoiKind, boolean> : { ...o, [k]: !o[k] };
+    const n = k === 'all' ? Object.fromEntries(POI_KINDS.map((x) => [x, x === 'boss' ? !!o.boss : true])) as Record<PoiKind, boolean>
+      : k === 'none' ? { boss: !!o.boss } as Record<PoiKind, boolean> : { ...o, [k]: !o[k] };
     try { localStorage.setItem('mapPoi', JSON.stringify(n)); } catch { /* ignore */ }
     return n;
   });
   const [poiAll, setPoiAll] = useState<Record<string, Poi[]> | null>(null);
   const [poiErr, setPoiErr] = useState('');
   const [selPoi, setSelPoi] = useState<number | null>(null);
-  const anyPoi = POI_KINDS.some((k) => poiOn[k]);
+  const [poiTry, setPoiTry] = useState(0);
   useEffect(() => {
     if (poiAll) return;
     let alive = true;
     loadPois().then((d) => { if (alive) setPoiAll(d); }).catch((e) => { if (alive) setPoiErr(String(e?.message || e)); });
     return () => { alive = false; };
-  }, [poiAll]);
+  }, [poiAll, poiTry]);
   useEffect(() => setSelPoi(null), [map?.id, poiOn]);
   const mapPois = (poiAll && map && poiAll[map.normalizedName]) || [];
   const poiCount = useMemo(() => { const c: Partial<Record<PoiKind, number>> = {}; for (const p of mapPois) c[p.kind] = (c[p.kind] || 0) + 1; return c; }, [mapPois]);
@@ -318,85 +317,59 @@ export default function Maps() {
     liveConn.current?.send({ map: map.normalizedName, ...(lastPt ? { x: lastPt.x, y: lastPt.y, z: lastPt.z, yaw: lastPt.yaw } : {}), t: Date.now() });
   }, [liveOn, liveState, map?.normalizedName, lastPt]);
 
+  const hasImage = !!map && hasMapImage(map.normalizedName);
+  // Числа в ленте — открытые сейчас квесты, как на «Квестах»; пока не посчитаны, чисел нет
+  const counts = useMemo(() => (tasksD.data && openIds ? pickerCounts(maps.map((m: any) => m.name), questsByMap(tasksD.data.tasks, openIds).maps) : undefined), [tasksD.data, openIds, maps]);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const extra = extraLayersOn(show, poiOn, poiCount, hasImage);
+  const exOn = FACTIONS.filter((f) => show[f]);
+  // Какие группы выходов были включены до выключения всех — их и вернём
+  const lastEx = useRef<Faction[]>([]);
+  const flipExtracts = () => { if (exOn.length) lastEx.current = exOn; setShow((s) => toggleExtracts(s, lastEx.current)); };
+  const noBosses = !hasImage || (!!poiAll && !poiCount.boss);
+  const layerCls = (on: boolean) => (on ? 'chip r3-layer on' : 'chip r3-layer');
+
   return (
-    <section className="ref-page rr-maps">
-      <PageHeader route="maps" title="Карты локаций" sub="Выходы, точки квестов и боссы. Цвет выхода показывает, кому он доступен." />
+    <section className="ref-page rr-maps ux-maps">
+      <PageHeader route="maps" actions={<Tabs label="Рейд на карте" value="maps" items={[{ id: 'raid', label: 'План', href: '#/raid' }, { id: 'maps', label: 'Схема', href: '#/maps' }]} />} />
       <SharedAlert what="Метки на карте" state={myState} />
       <State loading={loading} error={error} onRetry={reload} />
       {map && (
         <>
-          <div className="chips rr-mapsel" ref={mapsRef} role="group" aria-label="Выбор карты">
-            {maps.map((m: any) => <button key={m.id} className={m.id === map.id ? 'chip on' : 'chip'} aria-pressed={m.id === map.id} onClick={() => pick(m.normalizedName)}>{m.name}</button>)}
-          </div>
+          <MapPicker maps={maps.map((m: any) => m.name)} selected={map.name} counts={counts} onPick={pick} className="rr-mapsel ux-maps-pick" label="Выбор карты, число — открытые квесты" />
           <div className="map-layout">
-            <div className={['card map-main rr-screen', hasMapImage(map.normalizedName) && 'r3-map-sticky', mapFs && 'r3-map-fs'].filter(Boolean).join(' ')} ref={mapRef}>
-              <div className="rr-map-head" key={'head-' + map.id}>
-                <h2 className="rr-map-name">{map.name}</h2>
-                <dl className="rr-readout">
-                  <div><dt>Рейд</dt><dd><b className="rr-num">{map.raidDuration || '—'}</b>{map.raidDuration ? ' мин' : ''}</dd></div>
-                  <div><dt>Игроков</dt><dd><b className="rr-num">{map.players || '—'}</b></dd></div>
-                  <div><dt>Выходов</dt><dd><b className="rr-num">{(map.extracts || []).length}</b></dd></div>
-                </dl>
-              </div>
-              <div className="legend r3-layers" role="group" aria-label="Что показать на карте">
-                <span className="muted small">Слои:</span>
-                {(['pmc', 'shared', 'scav'] as const).map((f) => (
-                  <button key={f} type="button" className={show[f] ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show[f]} aria-label={`Выходы: ${FACTION[f].label}`}
-                    title={`Выходы: ${FACTION[f].label}. ${FACTION[f].hint}`} onClick={() => setShow((s) => ({ ...s, [f]: !s[f] }))}>
-                    <i style={{ background: FACTION[f].color }} />{FACTION[f].label}
-                  </button>
-                ))}
-                <button type="button" className={show.spawns ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show.spawns}
-                  title="Точки появления: где появляются игроки в начале рейда" onClick={() => setShow((s) => ({ ...s, spawns: !s.spawns }))}>
-                  <i style={{ background: '#888' }} />Появление
+            <div className={['map-main', hasImage && 'r3-map-sticky', mapFs && 'r3-map-fs'].filter(Boolean).join(' ')} ref={mapRef}>
+              <div className="ux-maps-layers" role="group" aria-label="Что показать на карте">
+                <button type="button" className={layerCls(exOn.length > 0)} aria-pressed={exOn.length > 0} onClick={flipExtracts}
+                  title={exOn.length ? `Выходы: ${exOn.map((f) => FACTION[f].label).join(', ')}` : 'Показать выходы'}>
+                  <span className="ux-maps-dots" aria-hidden="true">{FACTIONS.map((f) => <i key={f} className={show[f] ? '' : 'off'} style={{ background: FACTION[f].color }} />)}</span>Выходы
                 </button>
-                <button type="button" className={show.quests ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show.quests}
-                  title="Точки заданий: что найти, отметить или заложить" onClick={() => setShow((s) => ({ ...s, quests: !s.quests }))}>
-                  <i className="q-pin" />Квесты <b>{onMap ? onMap.length : '…'}</b>
+                <button type="button" className={layerCls(show.quests)} aria-pressed={show.quests} onClick={() => setShow((s) => ({ ...s, quests: !s.quests }))}
+                  title="Точки заданий: что найти, отметить или заложить">
+                  Квесты <b>{onMap ? onMap.length : '…'}</b>
                 </button>
-                {hasMapImage(map.normalizedName) && (
-                  <button type="button" className={show.loot ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show.loot}
-                    title="Где может появиться дорогой лут (по данным tarkov.dev). Это не текущий рейд" onClick={() => setShow((s) => ({ ...s, loot: !s.loot }))}>
-                    <i className="loot-key" />Дорогой лут{show.loot && lootAll ? <b>{loot.length}</b> : null}
-                  </button>
-                )}
-                {POI_KINDS.filter((k) => poiCount[k]).map((k) => (
-                  <button key={k} type="button" className={poiOn[k] ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={!!poiOn[k]}
-                    title={POI_META[k].hint} onClick={() => togglePoi(k)}>
-                    <span className={'poi-chip poi-' + k} aria-hidden="true">{POI_META[k].glyph}</span>{POI_META[k].label} <b>{poiCount[k]}</b>
-                  </button>
-                ))}
-                {!poiAll && !poiErr && <span className="muted small"><span className="spinner" /> Слои…</span>}
-                {poiErr && <span className="bad small">Слои не загрузились</span>}
-                {poiAll && <>
-                  <button type="button" className="chip r3-layer ghost" onClick={() => togglePoi('all')} title="Показать все слои справки">Все</button>
-                  {anyPoi && <button type="button" className="chip r3-layer ghost" onClick={() => togglePoi('none')} title="Скрыть слои справки">Скрыть</button>}
-                </>}
-                {hasMapImage(map.normalizedName) && (
-                  <button type="button" className={marking ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={marking}
-                    title="Нажимайте на карту, чтобы ставить свои метки (видны только вам)" onClick={() => setMarking(!marking)}>
-                    <span className="poi-chip my" aria-hidden="true">●</span>{marking ? 'Ставлю метки…' : 'Мои метки'}{myMarks.length ? <b>{myMarks.length}</b> : null}
-                  </button>
-                )}
-                {myMarks.length > 0 && <button type="button" className="chip r3-layer ghost" onClick={() => map && updateMy((all) => ({ ...all, [map.normalizedName]: [] }))}>Очистить метки</button>}
-                {(desktop || track.length > 0) && <span className="r3-layer-static small" title="Последняя отмеченная позиция"><i className="me" /> Вы</span>}
-                {marks.length > 0 && <a className="r3-layer-static small link" href="#/terminal" title="Зона, откуда можно перейти на карту «Терминал»"><i className="tm-mark" /> Терминал</a>}
+                <button type="button" className={layerCls(!!poiOn.boss && !noBosses)} aria-pressed={!!poiOn.boss && !noBosses} disabled={noBosses} onClick={() => togglePoi('boss')}
+                  title={noBosses ? 'На этой схеме точек боссов нет' : POI_META.boss.hint}>
+                  Боссы
+                </button>
+                <button type="button" className="chip r3-layer ux-maps-more" aria-haspopup="dialog" aria-expanded={layersOpen} onClick={() => setLayersOpen(true)}
+                  title="Схроны, ключи, опасные зоны, дорогой лут, свои метки">
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2L14 5.5L8 9L2 5.5ZM2.5 8.5L8 11.7L13.5 8.5M2.5 11.3L8 14.5L13.5 11.3" /></svg>
+                  Слои{extra > 0 && <b><span className="k-sr">, включено дополнительных: </span>{extra}</b>}
+                </button>
               </div>
-              {show.loot && hasMapImage(map.normalizedName) && (
-                <div className="loot-ctl small" role="group" aria-label="Дорогой лут">
-                  <span className="muted">Дороже:</span>
-                  {[100_000, 300_000, 1_000_000].map((v) => (
-                    <button key={v} type="button" className={lootMin === v ? 'chip on' : 'chip'} aria-pressed={lootMin === v} onClick={() => setMin(v)}>{v >= 1e6 ? '1 млн' : v / 1000 + ' тыс.'}</button>
-                  ))}
-                  <button type="button" className={lootBoxes ? 'chip on' : 'chip'} aria-pressed={lootBoxes} onClick={() => setLootBoxes(!lootBoxes)} title="Сейфы, оружейные ящики, ящики техснабжения, медукладки, системные блоки">
-                    <i className="loot-key box" />Сейфы и ящики
-                  </button>
-                  {!lootAll && !lootErr && <span className="muted"><span className="spinner" /> Загружаю точки…</span>}
-                  {lootErr && <span className="bad">Не удалось загрузить: {lootErr}</span>}
-                  <span className="muted loot-note">Где лут <b>может</b> появиться по данным tarkov.dev — не то, что лежит в вашем рейде. Высоту (этажи) точки не учитывают.</span>
+              {marking && (
+                <div className="ux-maps-strip" role="status">
+                  <span className="k-grow">Нажимайте на карту, чтобы поставить метку. Стоит меток: {myMarks.length}</span>
+                  <button type="button" className="btn" onClick={() => setMarking(false)}>Готово</button>
                 </div>
               )}
-              {hasMapImage(map.normalizedName)
+              {liveOn && !desktop && (
+                <div className="ux-maps-strip" role="status">
+                  {liveState === 'on' ? (liveLast ? 'Позиция приходит с ПК' : 'Связь с ПК есть, ждём скриншот из игры') : liveState === 'error' ? 'Нет связи с ПК' : 'Подключаемся к ПК…'}
+                </div>
+              )}
+              {hasImage
                 ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} below={<>{selBox}{lootBox}{poiBox}</>} onFsChange={setMapFs}
                     loot={loot} selLoot={selLoot} onLoot={setSelLoot}
                     pois={pois} selPoi={selPoi} onPoi={setSelPoi} myMarks={myMarks} onMapClick={marking ? addMy : undefined}
@@ -405,37 +378,35 @@ export default function Maps() {
                     <MapCanvas map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} />
                     {selBox}
                   </>}
-              <details className="ref-legend ref-map-help">
-                <summary>Как читать карту</summary>
-                <ul>
-                  {(['pmc', 'scav', 'shared'] as const).map((f) => (
-                    <li key={f}><i className="ref-dot" style={{ background: FACTION[f].color }} /><b>Выходы: {FACTION[f].label}</b> — {FACTION[f].hint[0].toLowerCase() + FACTION[f].hint.slice(1)}.</li>
-                  ))}
-                  <li>Условия выходов (оплата, рубильник, без рюкзака) — на <a className="ref-boss-link" href={`https://tarkov.dev/map/${encodeURIComponent(map.normalizedName)}`} target="_blank" rel="noreferrer">подробной карте tarkov.dev ↗</a>.</li>
-                  <li><i className="q-pin" /> Булавки — точки квестов. Нажмите на булавку, чтобы увидеть, что там нужно сделать.</li>
-                  <li>Если у карты есть этажи и подвалы — они переключаются списком «Уровень земли» у карты.</li>
-                </ul>
-              </details>
             </div>
             <div className="side">
-              {show.quests && qd.data && (
-                <MapQuestList quests={mapQuests} total={onMap ? onMap.length : null} noPoint={noPoint} data={qd.data} selected={selTask} onSelect={(id) => chooseTask(id, true)}
-                  scope={questScope} setScope={setScope} done={progress.done} toggle={progress.toggle} canEdit={progress.canEdit} wait={openWait} />
+              {qd.data
+                ? <MapQuestList key={map.id} quests={mapQuests} total={onMap ? onMap.length : null} noPoint={noPoint} data={qd.data} selected={selTask} onSelect={(id) => chooseTask(id, true)}
+                    scope={questScope} setScope={setScope} done={progress.done} toggle={progress.toggle} canEdit={progress.canEdit} wait={openWait} />
+                : <State loading={qd.loading} error={qd.error} onRetry={qd.reload} />}
+
+              {map.extracts?.length > 0 && (
+                <Section title={`Выходы: ${map.extracts.length}`}>
+                  {hasImage && <p className="k-note">Нажмите на выход, и схема покажет, где он.</p>}
+                  {extractGroups(map.extracts, hasImage).map(({ faction: f, list }) => (
+                    <div key={f} className="ux-maps-exits">
+                      <h4><i style={{ background: FACTION[f].color }} />{FACTION[f].label}: {list.length}</h4>
+                      <p className="k-note">{FACTION[f].hint}.</p>
+                      <div className="r3-ex-chips">
+                        {list.map((e) => e.pt
+                          ? <button key={e.name} type="button" className="chip r3-ex" onClick={() => focusExtract(f, e.pt!)}>{e.name}</button>
+                          : <span key={e.name} className="chip r3-ex off">{e.name}</span>)}
+                      </div>
+                    </div>
+                  ))}
+                </Section>
               )}
-              <div className="card rr-intel" key={'intel-' + map.id}>
-                <h3>О локации</h3>
-                {map.description && (
-                  <details className="r3-desc" open={descOpen}>
-                    <summary className="small">Описание локации</summary>
-                    <p className="muted small">{map.description}</p>
-                  </details>
-                )}
-                {map.bosses?.length > 0 && (
-                  <>
-                    <h4>Боссы</h4>
-                    <div className="muted small">Процент — шанс, что босс будет в рейде.</div>
-                    {dedupe(map.bosses).map((b: any, i: number) => (
-                      <div key={b.name} className="rr-boss-row" style={{ '--i': Math.min(i, 8) } as React.CSSProperties}>
+
+              {map.bosses?.length > 0 && (
+                <Section title="Боссы" aside="шанс, что босс будет в рейде">
+                  <div>
+                    {dedupe(map.bosses).map((b: any) => (
+                      <div key={b.name} className="rr-boss-row">
                         <div className="kv">
                           {b.slug && bossPages.has(b.slug) ? <a className="ref-boss-link" href={`#/bosses/${encodeURIComponent(b.slug)}`}>{b.name}</a> : <span>{b.name}</span>}
                           <b className="rr-num">{Math.round(b.chance * 100)}%</b>
@@ -443,48 +414,54 @@ export default function Maps() {
                         <span className="rr-meter" aria-hidden="true"><i style={{ width: `${Math.round(b.chance * 100)}%` }} /></span>
                       </div>
                     ))}
-                  </>
-                )}
-                <div className="links">
-                  <a className="link" href={`https://tarkov.dev/map/${encodeURIComponent(map.normalizedName)}`} target="_blank" rel="noreferrer">Подробная интерактивная карта ↗</a>
-                  {wikiUrl(map.name, map.wiki) && <a className="link" href={wikiUrl(map.name, map.wiki)} target="_blank" rel="noreferrer">Wiki ↗</a>}
-                </div>
-              </div>
-
-              {map.extracts?.length > 0 && (
-                <div className="card r3-extracts rr-extracts" key={'ex-' + map.id}>
-                  <h3>Выходы</h3>
-                  {hasMapImage(map.normalizedName) && <p className="muted small">Нажмите на выход — карта покажет, где он.</p>}
-                  {extractGroups(map.extracts, hasMapImage(map.normalizedName)).map(({ faction: f, list }) => (
-                    <div key={f} className="r3-ex-group">
-                      <h4 style={{ color: FACTION[f].color }} title={FACTION[f].hint}>{FACTION[f].label} ({list.length})</h4>
-                      <div className="r3-ex-chips">
-                        {list.map((e) => e.pt
-                          ? <button key={e.name} type="button" className="chip r3-ex" style={{ '--i': Math.min(list.indexOf(e), 12) } as React.CSSProperties} onClick={() => focusExtract(f, e.pt!)} title="Показать на карте">
-                              <i style={{ background: FACTION[f].color }} />{e.name}
-                            </button>
-                          : <span key={e.name} className="chip r3-ex off"><i style={{ background: FACTION[f].color }} />{e.name}</span>)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                  </div>
+                </Section>
               )}
+
+              <Section title={`О карте «${map.name}»`}>
+                <dl className="rr-readout">
+                  <div><dt>Рейд</dt><dd><b className="rr-num">{map.raidDuration || '—'}</b>{map.raidDuration ? ' мин' : ''}</dd></div>
+                  <div><dt>Игроков</dt><dd><b className="rr-num">{map.players || '—'}</b></dd></div>
+                </dl>
+                {map.description && (
+                  <details className="r3-desc" open={descOpen}>
+                    <summary>Описание</summary>
+                    <p className="k-note">{map.description}</p>
+                  </details>
+                )}
+                <div className="ux-maps-links">
+                  {marks.length > 0 && <a className="k-link" href="#/terminal">Как попасть на Терминал</a>}
+                  <a className="k-link" href={`https://tarkov.dev/map/${encodeURIComponent(map.normalizedName)}`} target="_blank" rel="noreferrer">Подробная карта на tarkov.dev ↗</a>
+                  {wikiUrl(map.name, map.wiki) && <a className="k-link" href={wikiUrl(map.name, map.wiki)} target="_blank" rel="noreferrer">Карта в Wiki ↗</a>}
+                </div>
+                <details className="r3-desc">
+                  <summary>Как читать схему</summary>
+                  <ul className="ux-maps-help">
+                    <li>Оранжевые булавки показывают точки квестов. Нажмите на булавку, чтобы увидеть, что там сделать.</li>
+                    <li>Цветные кружки с подписью показывают выходы. Цвета те же, что в списке «Выходы».</li>
+                    <li>Условия выходов (оплата, рубильник, без рюкзака) есть на подробной карте tarkov.dev.</li>
+                    {marks.length > 0 && <li>Фиолетовый ромб показывает зону, откуда можно перейти на карту «Терминал».</li>}
+                    <li>Если у карты есть этажи и подвалы, они переключаются списком на самой схеме.</li>
+                    {(desktop || track.length > 0) && <li>Красная точка показывает вашу последнюю позицию.</li>}
+                  </ul>
+                </details>
+              </Section>
 
               <WhereAmI open={!!desktop || track.length > 0}>
                 {desktop ? (
-                  <p className="small">Сделайте скриншот в игре (клавиша <kbd>PrtSc</kbd>) — точка появится на карте автоматически. Карта переключается сама при загрузке рейда, если указана папка игры в настройках.</p>
+                  <p className="k-note">Сделайте скриншот в игре (клавиша <kbd>PrtSc</kbd>), и точка появится на карте сама. Карта переключается при загрузке рейда, если в настройках указана папка игры.</p>
                 ) : (
-                  <p className="small">В версии для ПК позиция определяется сама по скриншотам. Здесь можно вставить имя файла скриншота из папки «Документы\Escape from Tarkov\Screenshots» — в нём записаны координаты.</p>
+                  <p className="k-note">В версии для ПК позиция определяется сама по скриншотам. Здесь можно вставить имя файла скриншота из папки «Документы\Escape from Tarkov\Screenshots»: в нём записаны координаты.</p>
                 )}
                 <div className="toolbar">
                   <input className="search" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="2025-01-08[20-17]_-198.7, 2.5, -73.9_…png" aria-label="Имя файла скриншота или координаты" onKeyDown={(e) => e.key === 'Enter' && addManual()} />
                   <button className="btn" onClick={addManual}>Отметить</button>
                 </div>
-                {hint && <div className="muted small">{hint}</div>}
+                {hint && <div className="k-note" role="status">{hint}</div>}
                 {track.length > 0 && (
-                  <div className="small">
-                    Последняя точка: x {track[track.length - 1].x.toFixed(1)}, z {track[track.length - 1].z.toFixed(1)}, высота {track[track.length - 1].y.toFixed(1)}
-                    <button className="btn ghost small" onClick={() => setTrack([])}>Очистить</button>
+                  <div className="k-row k-sub">
+                    <span>Последняя точка: x {track[track.length - 1].x.toFixed(1)}, z {track[track.length - 1].z.toFixed(1)}, высота {track[track.length - 1].y.toFixed(1)}</span>
+                    <button className="btn ghost" onClick={() => setTrack([])}>Очистить</button>
                   </div>
                 )}
                 {desktop && <DesktopSettings />}
@@ -492,6 +469,14 @@ export default function Maps() {
               <LiveCard code={liveCode} setCode={setLiveCode} on={liveOn} setOn={setLiveOn} state={liveState} last={liveLast} />
             </div>
           </div>
+          {layersOpen && (
+            <MapLayers mapName={map.name} hasImage={hasImage} onCount={extra} show={show} setShow={(k) => setShow((s) => ({ ...s, [k]: !s[k] }))}
+              poi={{ on: poiOn, count: poiCount, loading: !poiAll && !poiErr, error: poiErr, retry: () => { setPoiErr(''); setPoiTry((n) => n + 1); }, toggle: togglePoi }}
+              loot={{ min: lootMin, setMin, boxes: lootBoxes, setBoxes: setLootBoxes, count: lootAll ? loot.length : null, error: lootErr }}
+              marks={{ count: myMarks.length, start: () => { setMarking(true); setLayersOpen(false); toMap(); }, clear: () => updateMy((all) => ({ ...all, [map.normalizedName]: [] })) }}
+              onNone={() => { togglePoi('none'); setShow((s) => ({ ...s, spawns: false, loot: false })); }}
+              onClose={() => setLayersOpen(false)} />
+          )}
         </>
       )}
     </section>
@@ -533,7 +518,7 @@ function MapCanvas({ map, track, show, quests = [], selected, onSelect }: { map:
   const pts = [...(map.extracts || []), ...(map.spawns || [])].map((p: any) => p.position).filter(Boolean).concat(track).concat(quests.map((q) => ({ x: q.x, y: 0, z: q.z })) as any);
 
   if (pts.length === 0) {
-    return <div className="map-empty">Координаты для этой карты пока недоступны в API. Используйте подробную карту по ссылке справа.</div>;
+    return <div className="map-empty">Координаты для этой карты пока недоступны в API. Откройте подробную карту по ссылке в разделе «О карте».</div>;
   }
 
   // Игровые координаты: x и z — горизонталь, y — высота
@@ -621,32 +606,35 @@ function GameDirSetting() {
   );
 }
 
+/** Сколько квестов списка видно сразу */
+const SHORT = 8;
+
 function MapQuestList({ quests, total, noPoint, data, selected, onSelect, scope, setScope, done, toggle, canEdit, wait }: {
-  quests: { task: QuestTask; objs: QuestTask['objectives'] }[]; total: number | null; noPoint: string[]; data: any; selected: string | null; onSelect: (id: string | null) => void;
+  quests: { task: QuestTask; objs: QuestTask['objectives'] }[]; total: number | null; noPoint: { id: string; name: string; trader: string }[]; data: any; selected: string | null; onSelect: (id: string | null) => void;
   scope: 'current' | 'all'; setScope: (v: 'current' | 'all') => void; done: Record<string, boolean>; toggle: (id: string) => void; canEdit: boolean;
   wait: { loading: boolean; error: string | null; retry?: () => void };
 }) {
   const waiting = (scope === 'current' || total === null) && (wait.loading || !!wait.error);
+  // Длинный список не прокручивается внутри страницы: первые восемь, остальное по кнопке.
+  // Квест выбрали булавкой на схеме, а он ниже — раскрываем весь список
+  const [all, setAll] = useState(false);
+  const cut = !all && quests.length > SHORT + 2 && !quests.slice(SHORT).some((q) => q.task.id === selected);
   return (
-    <div className="card map-quests">
-      <div className="ov-head">
-        <h3>Квесты на карте: {total ?? '…'}{total ? ` · на схеме ${quests.length}` : ''}</h3>
-        <div className="mode small-mode">
-          <button className={scope === 'current' ? 'on' : ''} onClick={() => setScope('current')}>Текущие</button>
-          <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>Все</button>
-        </div>
-      </div>
-      <p className="muted small">Нажмите на квест — карта покажет его точки. Нажмите на булавку на карте — откроется квест здесь.</p>
+    <Section title={`Квесты на карте: ${total ?? '…'}${total ? ` · на схеме ${quests.length}` : ''}`}>
+      <Seg label="Какие квесты показать" items={[['current', 'Открытые сейчас'], ['all', 'Все']]} value={scope} onChange={setScope} />
       {waiting && <State loading={wait.loading} error={wait.error} onRetry={wait.retry} />}
-      {quests.length === 0 && !waiting && <div className="muted small">{total ? 'Точек этих квестов на схеме нет.' : scope === 'current' ? 'Текущих квестов на этой карте нет. Переключитесь на «Все».' : 'Квестов на этой карте нет.'}</div>}
+      {quests.length === 0 && !waiting && <p className="k-note">{total ? 'Точек этих квестов на схеме нет.' : scope === 'current' ? 'Открытых сейчас квестов на этой карте нет. Все квесты карты покажет кнопка «Все».' : 'Квестов на этой карте нет.'}</p>}
+      {quests.length > 0 && <p className="k-note">Нажмите на квест, и схема покажет его точки.</p>}
       {noPoint.length > 0 && (
-        <details className="r3-desc small" key={scope} open={noPoint.length <= 8}>
+        <details className="r3-desc" key={scope} open={noPoint.length <= 3 || quests.length === 0}>
           <summary>Без точки на схеме: {noPoint.length}</summary>
-          {noPoint.join(', ')}
+          <div className="ux-maps-nopoint">
+            {noPoint.map((t) => <a key={t.id} className="k-link" href="#/quests" onClick={() => showQuest(t.name, t.trader)}>{t.name}</a>)}
+          </div>
         </details>
       )}
-      <div className="mq-list">
-        {quests.map(({ task, objs }) => {
+      <div className="ux-maps-quests">
+        {(cut ? quests.slice(0, SHORT) : quests).map(({ task, objs }) => {
           const on = selected === task.id;
           const here = new Set(objs.map((o) => o.id));
           const keys = objs.flatMap((o) => o.keys);
@@ -654,15 +642,13 @@ function MapQuestList({ quests, total, noPoint, data, selected, onSelect, scope,
           const markers = objs.map((o) => o.marker).filter(Boolean) as string[];
           return (
             <div key={task.id} id={'mq-' + task.id} className={`mq ${on ? 'on' : ''} ${done[task.id] ? 'done' : ''}`}>
-              <button className="mq-head" onClick={() => onSelect(on ? null : task.id)}>
+              <button type="button" className="mq-head" aria-expanded={on} onClick={() => onSelect(on ? null : task.id)}>
                 <i className="q-pin" />
-                <span className="grow"><b>{task.name}</b><span className="muted small"> · {task.trader}{task.loyalty > 1 ? ` ЛЛ${task.loyalty}` : ''} · ур. {task.minPlayerLevel}</span></span>
-                <span className="muted small">{objs.reduce((n, o) => n + o.points.filter((p) => p.map).length, 0) ? '📍' : ''}</span>
+                <span className="k-grow"><b>{task.name}</b><small>{task.trader}{task.loyalty > 1 ? `, лояльность ${task.loyalty}` : ''}{task.minPlayerLevel > 1 ? `, с ${task.minPlayerLevel} уровня` : ''}</small></span>
               </button>
               {on && (
                 <div className="mq-body">
-                  <div className="small muted">Что сделать:</div>
-                  <ol className="small">
+                  <ol>
                     {task.objectives.filter((o) => !o.optional).map((o) => (
                       <li key={o.id} className={here.has(o.id) ? 'here' : ''}>
                         <span className="obj-ico"><ObjIcon type={o.type} size={14} /></span>{o.description}{o.count && o.count > 1 ? ` (×${o.count})` : ''}
@@ -678,8 +664,8 @@ function MapQuestList({ quests, total, noPoint, data, selected, onSelect, scope,
                     </div>
                   )}
                   <div className="mq-actions">
-                    <label className="small"><input type="checkbox" checked={!!done[task.id]} disabled={!canEdit} onChange={() => toggle(task.id)} /> Выполнено</label>
-                    {wikiUrl(task.name, task.wikiLink) && <a className="link small" href={wikiUrl(task.name, task.wikiLink)} target="_blank" rel="noreferrer">Гайд в Wiki ↗</a>}
+                    <label><input type="checkbox" checked={!!done[task.id]} disabled={!canEdit} onChange={() => toggle(task.id)} /> Выполнено</label>
+                    {wikiUrl(task.name, task.wikiLink) && <a className="k-link" href={wikiUrl(task.name, task.wikiLink)} target="_blank" rel="noreferrer">Гайд в Wiki ↗</a>}
                   </div>
                 </div>
               )}
@@ -687,7 +673,8 @@ function MapQuestList({ quests, total, noPoint, data, selected, onSelect, scope,
           );
         })}
       </div>
-    </div>
+      {cut && <button type="button" className="btn ghost" onClick={() => setAll(true)}>Показать ещё {quests.length - SHORT}</button>}
+    </Section>
   );
 }
 
@@ -696,7 +683,7 @@ function Need({ id, data, note }: { id: string; data: any; note: string }) {
   return (
     <div className="need" title={it?.name}>
       <Img src={it?.icon} alt="" size={32} />
-      <div className="small"><div>{it?.shortName || it?.name || id}</div><div className="muted">{note}{it?.price ? ` · ${rub(it.price)}` : ''}</div></div>
+      <div className="small"><div>{it?.shortName || it?.name || id}</div><div className="muted">{note}{it?.price ? `, ${rub(it.price)}` : ''}</div></div>
     </div>
   );
 }
