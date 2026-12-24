@@ -8,6 +8,7 @@ import type { Player, StockEntry } from '../traderStock';
 import { llChanges, storedLL } from '../questAvail';
 import { useSession, flag } from '../storage';
 import ItemModal from '../components/ItemModal';
+import TraderTimers from '../components/TraderTimers';
 import PageHeader, { plural } from '../components/PageHeader';
 import RefEmpty from '../components/RefEmpty';
 import MoreButton from '../components/MoreButton';
@@ -63,6 +64,7 @@ export default function Traders() {
   return (
     <section className="tr">
       <PageHeader route="traders" sub="Что продают и меняют, что вам доступно и как открыть остальное." />
+      <TraderTimers />
       {progress.loadError && <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. <button className="btn small" onClick={progress.reload}>Повторить</button></div>}
       {progress.source === 'account' && progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
       <State loading={items.loading || tasks.loading || barters.loading || w.traders.loading} error={items.error || tasks.error || barters.error || w.traders.error} />
@@ -158,7 +160,7 @@ function Goods({ list, items, player, onItem, withLevel }: { list: StockEntry[];
               <div className="tr-give"><span>Отдать</span>
                 {e.give.map((g) => {
                   const x = items[g.id];
-                  return <button key={g.id} type="button" onClick={() => x && onItem(x)} title={x?.name}><Img src={x?.iconLink} alt={x?.name || 'Предмет'} size={32} /><b className="k-num">{num(g.count)}</b>{g.minLevel ? <small>от ур. {g.minLevel}</small> : null}</button>;
+                  return <button key={g.id} type="button" onClick={() => x && onItem(x)} title={x?.name}><Img src={x?.iconLink} alt={x?.name || 'Предмет'} size={32} /><b className="k-num">{num(g.count)}</b>{g.minLevel ? <small>с {g.minLevel} уровня</small> : null}</button>;
                 })}
               </div>
             )}

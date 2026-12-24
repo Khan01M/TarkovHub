@@ -8,7 +8,7 @@ import PageHeader from '../components/PageHeader';
 import { getGameMode } from '../api';
 import { useSession, useStored, flag, K } from '../storage';
 import { myPromoModes, oneOf, promoOrder } from '../viewState';
-import { usePromo } from '../promoData';
+import { usePromo, promoCounts } from '../promoData';
 import type { Code } from '../promoData';
 
 // Список промокодов и его загрузка (сайт или встроенная копия) — promoData.ts.
@@ -138,6 +138,7 @@ export default function Promo() {
     return promoOrder(forMode.filter((c) => !hideUsed || !isUsed(c.code)), isUsed);
   }, [forMode, hideUsed, used.where]); // eslint-disable-line react-hooks/exhaustive-deps
   const expired = data.codes.filter((c) => c.status === 'expired');
+  const counts = promoCounts(data.codes); // тот же счёт, что на плитке Главной
   const modeName = gameMode === 'pve' ? 'PvE' : 'PvP';
 
   const copy = async (code: string) => {
@@ -153,9 +154,9 @@ export default function Promo() {
   return (
     <section className="ref-page r6s-promo">
       <PageHeader route="promo" sub="Бесплатное снаряжение от Battlestate Games."
-        meta={[<>Обновлено <b>{dateRu(data.updated)}</b></>, live ? null : 'Без сети: сохранённая копия']} />
+        meta={[<>Работают: <b>{counts.active}</b></>, counts.check ? <>Проверьте: <b>{counts.check}</b></> : null, <>Обновлено <b>{dateRu(data.updated)}</b></>, live ? null : 'Без сети: сохранённая копия']} />
 
-      <details className="card howto r6s-howto" open={howtoOpen}>
+      <details className="howto r6s-howto" open={howtoOpen}>
         <summary><b>Как активировать</b></summary>
         <ol>
           <li>Нажмите «Копировать» у нужного кода.</li>
@@ -181,8 +182,8 @@ export default function Promo() {
       {used.where && (
         <p className="muted small">
           {used.where === 'account'
-            ? 'Отметки «Я уже активировал» хранятся в аккаунте — видны на всех ваших устройствах.'
-            : `Отметки «Я уже активировал» хранятся только ${used.authStatus === 'app' ? 'на этом устройстве' : 'в этом браузере'}.`
+            ? 'Ваши отметки хранятся в аккаунте и видны на всех устройствах.'
+            : `Ваши отметки хранятся только ${used.authStatus === 'app' ? 'на этом устройстве' : 'в этом браузере'}.`
               + (used.authStatus === 'signedOut' ? ' Войдите через Discord (кнопка «Войти» вверху), чтобы они сохранялись в аккаунте.' : '')}
         </p>
       )}
