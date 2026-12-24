@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  canonMap, mapChoices, defaultMap, decodePick, encodePick, lastRaid, myQuests, teamQuests,
+  mapChoices, myQuests, teamQuests,
   stepOnMap, storySteps, raidKit, giveList, bossRows, pct, splitObjectives,
 } from './raidPlan';
+import { canonMap } from './mapQuests';
 import { CHAPTER_INFO, stepKey } from './story';
 import { chapterKey } from './terminal';
 
@@ -20,31 +21,6 @@ describe('canonMap / mapChoices — карты для чипов', () => {
   it('по алфавиту и без повторов', () => {
     expect(mapChoices(['Таможня', 'Завод', 'Ночной Завод', 'Берег', 'Эпицентр 21+', 'Эпицентр']))
       .toEqual(['Берег', 'Завод', 'Таможня', 'Эпицентр']);
-  });
-});
-
-describe('defaultMap — карта по умолчанию', () => {
-  const ch = ['Берег', 'Завод', 'Таможня'];
-  it('последний рейд из логов, если ручного выбора нет', () => {
-    expect(defaultMap(ch, { map: 'Завод (ночь)', t: 100 }, null)).toBe('Завод');
-  });
-  it('ручной выбор позже рейда — он; рейд позже выбора — рейд', () => {
-    expect(defaultMap(ch, { map: 'Берег', t: 100 }, { map: 'Таможня', at: 200 })).toBe('Таможня');
-    expect(defaultMap(ch, { map: 'Берег', t: 300 }, { map: 'Таможня', at: 200 })).toBe('Берег');
-  });
-  it('неизвестные карты пропускаются, иначе первая', () => {
-    expect(defaultMap(ch, { map: 'Луна', t: 300 }, { map: 'Таможня', at: 1 })).toBe('Таможня');
-    expect(defaultMap(ch, null, { map: 'Марс', at: 1 })).toBe('Берег');
-    expect(defaultMap([], null, null)).toBe('');
-  });
-  it('выбор хранится строкой и читается обратно', () => {
-    expect(decodePick(encodePick({ map: 'Улицы Таркова', at: 1700000000000 }))).toEqual({ map: 'Улицы Таркова', at: 1700000000000 });
-    expect(decodePick('')).toBeNull();
-    expect(decodePick('abc|Берег')).toBeNull();
-  });
-  it('последний рейд — по времени, а не по порядку', () => {
-    expect(lastRaid([{ t: 5, map: 'a' }, { t: 9, map: 'b' }, { t: 1, map: 'c' }])?.map).toBe('b');
-    expect(lastRaid([])).toBeNull();
   });
 });
 

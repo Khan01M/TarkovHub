@@ -2,8 +2,10 @@
 // Чистая логика без React и сети: данные передаёт окно поиска (components/GlobalSearch.tsx).
 import { norm } from './ui';
 import type { Route } from './routes';
+import { actions, ROUTE_WORDS } from './searchWords';
+import type { Act } from './searchWords';
 
-export type HitKind = 'route' | 'item' | 'quest' | 'map' | 'boss' | 'guide';
+export type HitKind = 'action' | 'route' | 'item' | 'quest' | 'map' | 'boss' | 'guide';
 export type Hit = {
   kind: HitKind;
   /** Уникален внутри группы */
@@ -13,6 +15,8 @@ export type Hit = {
   /** Куда вести: hash-адрес. У предмета нет — открывается окно предмета */
   href?: string;
   icon?: string;
+  /** Только у пунктов-действий */
+  act?: Act;
 };
 export type HitGroup = { kind: HitKind; title: string; hits: Hit[] };
 
@@ -27,9 +31,9 @@ export type SearchSource = {
 
 /** Сколько символов нужно для поиска по данным; разделы ищутся с первого символа */
 export const MIN_QUERY = 2;
-export const LIMITS: Record<HitKind, number> = { route: 4, item: 8, quest: 6, map: 4, boss: 4, guide: 4 };
+export const LIMITS: Record<HitKind, number> = { action: 4, route: 4, item: 8, quest: 6, map: 4, boss: 4, guide: 4 };
 const TITLES: Record<HitKind, string> = {
-  route: 'Разделы', item: 'Предметы', quest: 'Квесты', map: 'Карты', boss: 'Боссы', guide: 'Гайды',
+  action: 'Действия', route: 'Разделы', item: 'Предметы', quest: 'Квесты', map: 'Карты', boss: 'Боссы', guide: 'Гайды',
 };
 
 /** Разбивает запрос на слова (без пустых), регистр и ё не важны. У русских слов от 4 букв
@@ -77,6 +81,19 @@ function rank<T>(list: T[], fields: (x: T) => (string | undefined)[], name: (x: 
   return scored.slice(0, limit).map((v) => v.x);
 }
 
+/** Пункты-действия: каждое слово запроса — начало какого-то слова (середина слова не считается) */
+function findActions(words: string[], maps: SearchSource['maps']): Hit[] {
+  const found = actions(maps).flatMap((a) => {
+    if (a.need && !words.some((w) => a.need!.some((n) => w.startsWith(n)))) return [];
+    const text = `${a.title} ${a.words}`;
+    const each = words.map((w) => score(text, [w]));
+    return each.every((s) => s !== null && s < 2) ? [{ a, s: each.reduce<number>((sum, s) => sum + s!, 0) }] : [];
+  });
+  found.sort((x, y) => x.s - y.s);
+  return found.slice(0, LIMITS.action)
+    .map(({ a }) => ({ kind: 'action', id: a.id, title: a.title, sub: a.sub, href: a.href, icon: a.icon, act: a.act }));
+}
+
 /** Поиск по всему сайту. Пустой запрос — пусто; короче MIN_QUERY — только разделы. */
 export function searchAll(q: string, src: SearchSource): HitGroup[] {
   const words = tokens(q);
@@ -85,7 +102,8 @@ export function searchAll(q: string, src: SearchSource): HitGroup[] {
   const groups: HitGroup[] = [];
   const push = (kind: HitKind, hits: Hit[]) => { if (hits.length) groups.push({ kind, title: TITLES[kind], hits }); };
 
-  push('route', rank(src.routes, (r) => [r.label, r.short, r.hint], (r) => r.label, words, LIMITS.route)
+  if (long) push('action', findActions(words, src.maps));
+  push('route', rank(src.routes, (r) => [r.label, r.short, r.hint, ROUTE_WORDS[r.id]], (r) => r.label, words, LIMITS.route)
     .map((r) => ({ kind: 'route', id: r.id, title: r.label, sub: r.hint, href: `#/${r.id}`, icon: r.icon })));
   if (!long) return groups;
 

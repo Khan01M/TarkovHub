@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useData, State, Img } from '../ui';
 import { wikiUrl } from '../wiki';
-import { getGameMode, rub } from '../api';
+import { getGameMode, loadMaps, loadTasks, rub } from '../api';
 import { storedLevel, levelChanges } from '../questAvail';
 import { readRaids, locName } from '../logimport';
 import { useProgress, useLazyNumber } from '../progress';
@@ -15,6 +15,8 @@ import ServerStatus from '../components/ServerStatus';
 import RaidStats from '../components/RaidStats';
 import { toast } from '../components/Toast';
 import { ObjIcon } from '../icons';
+import { useChipInView, useCurrentMap } from '../currentMap';
+import { canonMap, questMaps, questsByMap } from '../mapQuests';
 
 
 
@@ -33,7 +35,17 @@ export default function Overview() {
   // Текущие = открытые сейчас у торговцев (то же правило, что на странице «Квесты»)
   const open = useOpenTaskIds(progress.done);
   const openIds = open.ids;
-  const current = useMemo(() => (data && openIds ? data.tasks.filter((t) => openIds.has(t.id)) : []), [data, openIds]);
+  // Локации квестов — из общего списка: правило «квесты на карте» одно на все страницы
+  const tasks = useData(loadTasks).data?.tasks;
+  const current = useMemo<CurTask[]>(() => {
+    if (!data || !openIds) return [];
+    const maps = new Map((tasks || []).map((t) => [t.id, questMaps(t)]));
+    return data.tasks.filter((t) => openIds.has(t.id)).map((t) => ({ ...t, maps: maps.get(t.id) }));
+  }, [data, openIds, tasks]);
+  // Карта общая с «Рейдом» и «Картами»
+  const maps = useData(loadMaps).data?.maps;
+  const cur = useCurrentMap(maps || NO_MAPS, mode);
+  const goMap = cur.pick;
   // Ни одной отметки квеста — список «текущих» показывает всё, что открыто с самого начала игры
   // Плашку показываем, только когда отметки точно загружены: пока проверяется вход и читается аккаунт,
   // отметки ещё локальные — у вошедшего игрока она бы мигнула (тот же приём, что на главной)
@@ -49,7 +61,7 @@ export default function Overview() {
   const noMarks = useMemo(() => marksReady && !!data && !data.tasks.some((t) => progress.done[t.id] || progress.done['a:' + t.id]),
     [marksReady, data, progress.done]);
   const canSignIn = auth.status === 'signedOut' || (auth.status === 'error' && !auth.userId);
-  const mapRows = useMemo(() => (data ? calcMapRows(data, current) : []), [data, current]);
+  const mapRows = useMemo<MapRow[]>(() => (tasks && openIds ? questsByMap(tasks, openIds).maps.map((g) => ({ name: g.map, tasks: g.tasks.length })) : []), [tasks, openIds]);
   // Галочка «выполнен» прямо в списке: квест сразу уходит из текущих, поэтому всегда тост с «Отменить»
   // (побочные отметки «взят»/«провален» ставит и откатывает setMarksUndoable)
   const markDone = (t: QuestTask) => {
@@ -60,7 +72,7 @@ export default function Overview() {
   return (
     <section>
       <PageHeader route="overview" sub="Ваш план на рейд: открытые задания, на какую карту идти и что взять с собой." />
-      <RaidHeader rows={openIds && data ? mapRows : null} busy={loading || progress.loading || open.loading} levelInput={
+      <RaidHeader rows={openIds && data ? mapRows : null} busy={loading || progress.loading || open.loading} goMap={goMap} levelInput={
         <label className="small ov-level" title="Текущие задания — те, что открыты сейчас у торговцев: по уровню, лояльности и выполненным квестам. Лояльность и фракция — на странице «Квесты».">Мой уровень{' '}
           <input className="search level-input" type="number" min={1} max={79} placeholder="любой" disabled={!progress.canEdit} {...levelInput} />
         </label>
@@ -90,9 +102,9 @@ export default function Overview() {
       <State loading={!data && (loading || progress.loading || open.loading)} error={error || (open.error && `список квестов не загрузился (${open.error}) — текущие задания не посчитать`)} />
       {data && (
         <>
-          {openIds && <RaidItems data={data} current={current} done={progress.done} />}
+          {openIds && <RaidItems data={data} current={current} done={progress.done} chosen={cur.chosen ? cur.name : ''} pick={cur.pick} />}
           <div className={data.goonReports.length ? 'ov-grid' : ''}>
-            {openIds && <MapPriority rows={mapRows} />}
+            {openIds && <MapPriority rows={mapRows} goMap={goMap} />}
             {data.goonReports.length > 0 && <GoonTracker data={data} />}
           </div>
           {!data.goonReports.length && <GoonTracker data={data} />}
@@ -110,20 +122,21 @@ export default function Overview() {
 }
 
 // ---------- Шапка рейда: куда идти и что взять ----------
-type MapRow = { id: string; name: string; tasks: number; objectives: number };
-const goMap = (id: string) => { try { localStorage.setItem('mapById', id); } catch { /* ignore */ } };
+type MapRow = { name: string; tasks: number };
+type CurTask = QuestTask & { maps?: string[] };
+const NO_MAPS: never[] = [];
 const scrollToBlock = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start',
   behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 const toRaidItems = () => scrollToBlock('ov-raid');
 const toCurrent = () => scrollToBlock('ov-current');
 
-function RaidHeader({ rows, busy, levelInput }: { rows: MapRow[] | null; busy: boolean; levelInput: ReactNode }) {
+function RaidHeader({ rows, busy, goMap, levelInput }: { rows: MapRow[] | null; busy: boolean; goMap: (map: string) => void; levelInput: ReactNode }) {
   return (
     <div className="card ov-raidhead">
       <div className="ov-raidhead-row">
         <span className="ov-raidhead-label">Куда идти</span>
         {rows && rows.length > 0 && rows.slice(0, 3).map((r) => (
-          <a key={r.id} href="#/maps" className="ov-mapchip" onClick={() => goMap(r.id)} title={`${r.name}: текущих заданий — ${r.tasks}. Откроется схема с точками заданий`}>
+          <a key={r.name} href="#/maps" className="ov-mapchip" onClick={() => goMap(r.name)} title={`${r.name}: текущих заданий — ${r.tasks}. Откроется схема с точками заданий`}>
             {r.name} <b>{r.tasks}</b>
           </a>
         ))}
@@ -139,24 +152,10 @@ function RaidHeader({ rows, busy, levelInput }: { rows: MapRow[] | null; busy: b
   );
 }
 
-/** Карты по числу текущих заданий (обязательные цели), топ-10 */
-function calcMapRows(data: QuestData, current: QuestTask[]): MapRow[] {
-  const per: Record<string, { tasks: Set<string>; objectives: number }> = {};
-  for (const t of current) for (const o of t.objectives) {
-    if (o.optional) continue;
-    for (const m of new Set(o.maps)) {
-      const r = (per[m] ||= { tasks: new Set(), objectives: 0 });
-      r.tasks.add(t.id); r.objectives++;
-    }
-  }
-  return Object.entries(per).map(([id, r]) => ({ id, name: data.mapNames[id] || id, tasks: r.tasks.size, objectives: r.objectives }))
-    .filter((r) => r.name).sort((a, b) => b.tasks - a.tasks || b.objectives - a.objectives).slice(0, 10);
-}
-
 // ---------- Приоритет карт ----------
 // Топ-3 уже в «Куда идти», поэтому полный список свёрнут: на телефоне закрыт, на ПК открыт
 const wide = () => !window.matchMedia?.('(max-width: 640px)').matches;
-function MapPriority({ rows }: { rows: MapRow[] }) {
+function MapPriority({ rows, goMap }: { rows: MapRow[]; goMap: (map: string) => void }) {
   const max = Math.max(1, ...rows.map((r) => r.tasks));
   const [open] = useState(wide);
   return (
@@ -165,7 +164,7 @@ function MapPriority({ rows }: { rows: MapRow[] }) {
       <p className="muted small">Где больше всего ваших текущих заданий.</p>
       {rows.length === 0 && <div className="muted small">Нет заданий, привязанных к картам.</div>}
       {rows.map((r, i) => (
-        <a key={r.id} href={`#/maps`} onClick={() => goMap(r.id)} className="prio-row">
+        <a key={r.name} href={`#/maps`} onClick={() => goMap(r.name)} className="prio-row">
           <span className="prio-n">{i + 1}</span>
           <span className="grow">{r.name}</span>
           <span className="prio-bar"><i style={{ width: `${(r.tasks / max) * 100}%` }} /></span>
@@ -328,20 +327,33 @@ function taskNeeds(data: QuestData, current: QuestTask[], done: Record<string, b
   return out;
 }
 
-function RaidItems({ data, current, done }: { data: QuestData; current: QuestTask[]; done: Record<string, boolean> }) {
+function RaidItems({ data, current, done, chosen, pick }: {
+  data: QuestData; current: CurTask[]; done: Record<string, boolean>; chosen: string; pick: (map: string) => void;
+}) {
   const [by, setBy] = useState<'map' | 'quest'>(() => { try { return (localStorage.getItem('raidBy') as 'map' | 'quest') || 'map'; } catch { return 'map'; } });
   const setByS = (v: 'map' | 'quest') => { setBy(v); try { localStorage.setItem('raidBy', v); } catch { /* ignore */ } };
-  const needs = useMemo(() => taskNeeds(data, current, done), [data, current, done]);
+  // Карты — по названию, ночные и «21+» варианты вместе с основной; скрытых (обучение) среди локаций квеста нет
+  const needs = useMemo(() => taskNeeds(data, current, done).map((r) => {
+    const own = questMaps(r.task as CurTask);
+    return { ...r, maps: [...new Set(r.maps.map((m) => canonMap(data.mapNames[m])))].filter((m) => own.includes(m)) };
+  }), [data, current, done]);
   const ANY = '*';
   // Карты с числом заданий, которым что-то нужно; «*» — задания без конкретной карты
   const maps = useMemo(() => {
     const c: Record<string, number> = {};
     for (const r of needs) for (const m of r.maps.length ? r.maps : [ANY]) c[m] = (c[m] || 0) + 1;
-    return Object.entries(c).sort((a, b) => b[1] - a[1] || (data.mapNames[a[0]] || 'я').localeCompare(data.mapNames[b[0]] || 'я', 'ru'));
-  }, [needs, data]);
-  const [map, setMap] = useState('');
-  const activeMap = maps.some(([m]) => m === map) ? map : maps[0]?.[0] || '';
-  const mapName = (m: string) => (m === ANY ? 'Любая карта' : data.mapNames[m] || m);
+    // Выбранная карта есть в ленте всегда, даже если брать на неё нечего
+    if (chosen) c[chosen] ||= 0;
+    const last = (m: string) => Number(m === ANY);
+    return Object.entries(c).sort((a, b) => b[1] - a[1] || last(a[0]) - last(b[0]) || a[0].localeCompare(b[0], 'ru'));
+  }, [needs, chosen]);
+  // «Любая карта» — не карта: другим страницам не передаётся
+  const [any, setAny] = useState(false);
+  const activeMap = any && maps.some(([m]) => m === ANY) ? ANY : chosen || maps[0]?.[0] || '';
+  const setMap = (m: string) => { setAny(m === ANY); if (m !== ANY) pick(m); };
+  const mapName = (m: string) => (m === ANY ? 'Любая карта' : m);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  useChipInView(chipsRef, by + activeMap);
   const onMap = needs.filter((r) => (r.maps.length ? r.maps.includes(activeMap) : activeMap === ANY));
   const [openQ, setOpenQ] = useState<string | null>(null);
 
@@ -390,15 +402,17 @@ function RaidItems({ data, current, done }: { data: QuestData; current: QuestTas
 
       {by === 'map' && needs.length > 0 && (
         <>
-          <div className="chips">
-            {maps.map(([m, n]) => <button key={m} className={m === activeMap ? 'chip on' : 'chip'} onClick={() => setMap(m)}>{mapName(m)} <b>{n}</b></button>)}
+          <p className="muted small">Число у карты — задания, для которых нужны ключи, маркеры или закладки.</p>
+          <div className="chips" ref={chipsRef} role="group" aria-label="Карта рейда">
+            {maps.map(([m, n]) => <button key={m} className={m === activeMap ? 'chip on' : 'chip'} aria-pressed={m === activeMap} onClick={() => setMap(m)}>{mapName(m)} <b>{n}</b></button>)}
           </div>
           <div className="raid-total">
             <h4>Взять на {mapName(activeMap)}</h4>
+            {onMap.length === 0 && <div className="muted small">Для заданий на этой карте ключи, маркеры и закладки не нужны.</div>}
             {Object.entries(total.keys).map(([id, x]) => <Row key={'k' + id} id={id} alts={x.alts} note={`ключ · ${x.tasks.join(', ')}`} />)}
             {Object.entries(total.cnt).map(([id, x]) => <Row key={'c' + id} id={id} n={x.n} note={x.tasks.join(', ')} />)}
           </div>
-          <h4>По заданиям на этой карте</h4>
+          {onMap.length > 0 && <h4>По заданиям на этой карте</h4>}
           <div className="raid-tasks">
             {onMap.map((r) => (
               <details key={r.task.id} className="raid-task">
@@ -457,21 +471,19 @@ function RaidHistory({ mode }: { mode: string }) {
 
 // ---------- Текущие задания ----------
 function CurrentList({ data, current, canEdit, onDone }: {
-  data: QuestData; current: QuestTask[]; canEdit: boolean; onDone: (t: QuestTask) => void;
+  data: QuestData; current: CurTask[]; canEdit: boolean; onDone: (t: QuestTask) => void;
 }) {
+  // Квест на нескольких картах стоит в каждой — число у карты то же, что в «Рейде», «Квестах» и «Картах»
   const groups = useMemo(() => {
-    const g: Record<string, QuestTask[]> = {};
-    for (const t of current) {
-      const ms = [...new Set(t.objectives.filter((o) => !o.optional).flatMap((o) => o.maps))].filter((m) => data.mapNames[m]);
-      const key = ms.length === 1 ? data.mapNames[ms[0]] : ms.length === 0 ? 'Любая карта' : 'Несколько карт';
-      (g[key] ||= []).push(t);
-    }
-    return Object.entries(g).sort((a, b) => b[1].length - a[1].length);
-  }, [data, current]);
+    const g = questsByMap(current, new Set(current.map((t) => t.id)));
+    const list = g.maps.map((x): [string, CurTask[]] => [x.map, x.tasks]);
+    if (g.any.length) list.push(['Любая карта', g.any]);
+    return list;
+  }, [current]);
   return (
     <div className="card ov-block" id="ov-current">
       <h3>Текущие задания ({current.length})</h3>
-      <p className="muted small">Галочка слева — квест выполнен (ошиблись — «Отменить» во всплывающем сообщении). Цели по одной — на странице <a className="link" href="#/quests">Квесты</a>, точки заданий — на <a className="link" href="#/maps">Картах</a> (слой «Квесты»).</p>
+      <p className="muted small">Галочка слева — квест выполнен (ошиблись — «Отменить» во всплывающем сообщении). Цели по одной — на странице <a className="link" href="#/quests">Квесты</a>, точки заданий — на <a className="link" href="#/maps">Картах</a> (слой «Квесты»). Задание на нескольких картах показано в каждой.</p>
       {current.length === 0 && <div className="muted small">Открытых заданий сейчас нет. Проверьте уровень выше и лояльность у торговцев на странице «Квесты» — возможно, следующие задания ждут повышения.</div>}
       {groups.map(([name, list]) => (
         <details key={name} open={groups.length <= 3}>

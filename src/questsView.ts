@@ -1,4 +1,7 @@
 // Мелкая логика вкладки «Квесты», вынесенная ради тестов.
+import type { Task } from './api';
+import { storedLevel, type Avail } from './questAvail';
+import { norm } from './ui';
 
 // Только что отмеченные квесты держим в списке, пока не сменились фильтры (key — снимок фильтров).
 // Значение — был ли квест «взят» в момент первой отметки: по нему сортируем, чтобы карточка не прыгала.
@@ -14,3 +17,37 @@ export function holdId(h: Held, key: string, id: string, active: boolean): Held 
   if (!ids.has(id)) ids.set(id, active);
   return { key, ids };
 }
+
+// ---------- поиск по всем квестам ----------
+
+/** norm + одна буква «х»: в данных «Груз Х» написан кириллицей, а «Груз X. Часть 3» — латиницей */
+export const questNorm = (s: string) => norm(s).replace(/x/g, 'х');
+
+/** Подходит ли квест под запрос (nq — уже после questNorm): название или текст целей; пустой запрос подходит всем */
+export const matchQuest = (t: Pick<Task, 'name' | 'objectives'>, nq: string): boolean =>
+  !nq || questNorm(t.name).includes(nq) || t.objectives.some((o) => questNorm(o.description).includes(nq));
+
+/** Найденное вне фильтров: все квесты под запрос, которых нет в списке shown. Сначала совпадения в названии.
+ *  Без запроса — пусто: страница показывает только свой список. */
+export function outsideFilters(all: Task[], shown: Task[], nq: string): Task[] {
+  if (!nq) return [];
+  const ids = new Set(shown.map((t) => t.id));
+  const inName = (t: Task) => Number(questNorm(t.name).includes(nq));
+  return all.filter((t) => !ids.has(t.id) && matchQuest(t, nq))
+    .sort((a, b) => inName(b) - inName(a) || a.name.localeCompare(b.name, 'ru'));
+}
+
+/** Подпись к найденному квесту. Причина — первая из Avail.why; открытому подпись не нужна.
+ *  Квесты чужой фракции в расчёт доступности не входят (st нет) — о них говорим отдельно. */
+export function statusNote(t: Pick<Task, 'faction'>, st: Avail | undefined, faction: string): string {
+  if (st?.state === 'done') return 'выполнен';
+  if (faction && t.faction && t.faction !== faction) return `закрыт: нужно играть за ${t.faction}`;
+  if (st?.state !== 'locked') return '';
+  if (!st.why.length) return 'закрыт';
+  const [first, ...rest] = st.why;
+  return `закрыт: ${first.startsWith('выполнить') ? 'нужно ' : ''}${first}${rest.length ? ` и ещё условий: ${rest.length}` : ''}`;
+}
+
+/** «Открытые сейчас» посчитаны вслепую: уровень не указан и нет ни одного выполненного, взятого или проваленного квеста */
+export const listInexact = (tasks: Pick<Task, 'id'>[], done: Record<string, boolean>): boolean =>
+  !storedLevel(done) && !tasks.some((t) => done[t.id] || done['a:' + t.id] || done['f:' + t.id]);

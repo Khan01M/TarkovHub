@@ -1,6 +1,6 @@
 import { ownerLock, saveFailText } from '../account';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useData, State, Search, norm } from '../ui';
+import { useData, State, Search } from '../ui';
 import { wikiUrl } from '../wiki';
 import { num, loadTasks, getGameMode, GameMode } from '../api';
 import { useProgress, useTeam, Teammate, readLegacy, archiveLegacy, addLocal, readLocal, uploadMarks, useLazyNumber } from '../progress';
@@ -9,7 +9,7 @@ import { forFaction, playerLevel, playerLL, availabilityFor, storedLevel, levelC
 import { parseLogs, marksFromLogs, LogResult, saveRaids } from '../logimport';
 import { canAutoApply, closeReview, disconnectWatch, importChanges, keepUnknown, ownerOf, pauseWatch, pickFolder, resumeWatch, useLogWatch, watchSupported } from '../logwatch';
 import { isTaken, parsePicked, takenByAll, togglePicked } from '../together';
-import { holdId, NO_HELD, syncHeld } from '../questsView';
+import { holdId, listInexact, matchQuest, NO_HELD, outsideFilters, questNorm, statusNote, syncHeld } from '../questsView';
 import { desktop } from '../position';
 import type { Task } from '../api';
 import PageHeader from '../components/PageHeader';
@@ -147,28 +147,37 @@ export default function Quests() {
   // пока не сменились фильтры или вы не ушли со страницы
   const filterKey = [scope, view, activeTrader, activeMap, kappa, hideDone, friendsOn, q, togetherRaw, viewing, faction].join('|');
   const [heldState, setHeld] = useState(NO_HELD);
+  // То же для найденных поиском вне фильтров: после отметки карточка остаётся в своём блоке
+  const [asideState, setAside] = useState(NO_HELD);
   // Фильтры сменились — сбрасываем сразу (сброс состояния во время отрисовки, как советует React)
   const synced = syncHeld(heldState, filterKey);
   if (synced !== heldState) setHeld(synced);
   const held = synced.ids;
-  const hold = (id: string) => setHeld((h) => holdId(h, filterKey, id, !!avail[id]?.active));
+  const asideSynced = syncHeld(asideState, filterKey);
+  if (asideSynced !== asideState) setAside(asideSynced);
+  const aside = asideSynced.ids;
+  const hold = (id: string) => (outside.some((t) => t.id === id) ? setAside : setHeld)((h) => holdId(h, filterKey, id, !!avail[id]?.active));
   const activeNow = (id: string) => (held.has(id) ? !!held.get(id) : !!avail[id]?.active);
 
   // Всё, кроме «Выполнили друзья», — от этого списка считается число на его чипе
+  const nq = questNorm(q.trim());
   const baseList = useMemo(() => {
-    const nq = norm(q);
     return tasks
       .filter((t) => (!activeTrader || t.trader === activeTrader) && onMap(t, activeMap) && (!kappa || t.kappaRequired) && (!hideDone || !done[t.id] || held.has(t.id)))
       .filter((t) => !onlyOpen || avail[t.id]?.state === 'open' || held.has(t.id))
       .filter((t) => !togetherOn || together.has(t.id) || held.has(t.id))
-      .filter((t) => !nq || norm(t.name).includes(nq) || t.objectives.some((o) => norm(o.description).includes(nq)));
-  }, [tasks, q, activeTrader, activeMap, kappa, hideDone, done, onlyOpen, avail, togetherOn, together, held]);
+      .filter((t) => matchQuest(t, nq) && !aside.has(t.id));
+  }, [tasks, nq, aside, activeTrader, activeMap, kappa, hideDone, done, onlyOpen, avail, togetherOn, together, held]);
   const friendsCount = useMemo(() => baseList.filter((t) => byFriends.has(t.id)).length, [baseList, byFriends]);
   const list = useMemo(() => baseList
     .filter((t) => !friendsOn || byFriends.has(t.id) || held.has(t.id))
     .sort((a, b) => (onlyOpen ? Number(activeNow(b.id)) - Number(activeNow(a.id)) : 0) || a.loyalty - b.loyalty || a.minPlayerLevel - b.minPlayerLevel || a.name.localeCompare(b.name, 'ru')),
   // activeNow читает held и avail — они в зависимостях
   [baseList, friendsOn, byFriends, held, onlyOpen, avail]);
+
+  // Поиск идёт по всем квестам: что не прошло фильтры (выполнен, закрыт, другой торговец или фракция) — отдельным блоком ниже
+  const outside = useMemo(() => outsideFilters(data?.tasks || [], list, nq), [data, list, nq]);
+  const nothing = list.length === 0 && outside.length === 0;
 
   const groups = useMemo(() => {
     if (!byLoyalty) return [];
@@ -185,6 +194,7 @@ export default function Quests() {
     });
   }, [byLoyalty, list, traderInfo, activeTrader, tasks, done]);
 
+  const meRef = useRef<HTMLDetailsElement>(null); // блок «уровень, ЛЛ, фракция» — его открывает плашка «Список неточный»
   const doneCount = tasks.filter((t) => done[t.id]).length;
   // Инструкция открыта, пока её не закрывали и не отмечено ни одного квеста (флаг howtoSeen на устройстве).
   // Решаем один раз, когда загрузились квесты и прогресс, — чтобы блок не схлопывался под пальцем.
@@ -205,10 +215,11 @@ export default function Quests() {
     const ak = 'a:' + t.id;
     // «Взят в игре» — только у открытого или уже взятого: «a:» открывает квест в обход замков.
     // Только что переключённый не прячем — снятую по ошибке галочку можно вернуть.
-    const canTake = !readOnly && !done[t.id] && (avail[t.id]?.state === 'open' || !!done[ak] || held.has(t.id));
+    const canTake = !readOnly && !done[t.id] && (avail[t.id]?.state === 'open' || !!done[ak] || held.has(t.id) || aside.has(t.id));
     // Оставлен в списке после отметки, хотя под фильтр уже не подходит — приглушаем
     const dim = held.has(t.id) && ((hideDone && !!done[t.id]) || (onlyOpen && avail[t.id]?.state !== 'open') || (togetherOn && !together.has(t.id)) || (friendsOn && !byFriends.has(t.id)));
     const st = avail[t.id];
+    const note = nq && !done[t.id] ? statusNote(t, st, faction) : ''; // у выполненного — штамп «выполнен»
     // Справка по цепочке у открытых и выполненных — одной строкой; у закрытых всё это — в «Что мешает»
     const info = [
       t.experience ? `${num(t.experience)} опыта` : '',
@@ -230,8 +241,9 @@ export default function Quests() {
             {!byLoyalty && t.loyalty > 1 && <span className="badge ll">ЛЛ{t.loyalty}</span>}
             {t.id in unsaved && <span className="badge bad">не сохранено</span>}
             {avail[t.id]?.active && <span className="badge open">взят</span>}
-            {!onlyOpen && avail[t.id]?.state === 'open' && !avail[t.id]?.active && <span className="badge open">открыт</span>}
-            {!onlyOpen && avail[t.id]?.state === 'locked' && <span className="badge lock" title={avail[t.id].why.join('; ')}>🔒 закрыт</span>}
+            {(!onlyOpen || nq) && avail[t.id]?.state === 'open' && !avail[t.id]?.active && <span className="badge open">открыт</span>}
+            {note && <span className="badge lock" title={st?.why.join('; ')}>🔒 {note}</span>}
+            {!onlyOpen && !nq && avail[t.id]?.state === 'locked' && <span className="badge lock" title={avail[t.id].why.join('; ')}>🔒 закрыт</span>}
             {/* Кто из команды уже выполнил — плашкой в шапке, цветом «выполнено»; полный список имён — в раскрытой карточке */}
             {finishers.length > 0 && (
               <span className="fd-pill" title={`Уже выполнил(и): ${finishers.map((o) => o.name).join(', ')}`}>
@@ -341,10 +353,18 @@ export default function Quests() {
         <button className={onlyOpen ? 'on' : ''} onClick={() => setScope('open')}>Открытые сейчас <b>{openCount('', '')}</b></button>
         <button className={!onlyOpen ? 'on' : ''} onClick={() => setScope('all')}>Все квесты <b>{tasks.length}</b></button>
       </div>
+      {onlyOpen && !readOnly && data && progress.canEdit && a.status !== 'loading' && listInexact(data.tasks, done) && (
+        <div className="alert warn pg-note" role="note">Список неточный: укажите уровень или подключите логи.
+          <div>
+            <button className="btn small" onClick={() => { const d = meRef.current; if (d) { d.open = true; setTimeout(() => d.querySelector('input')?.focus(), 60); } }}>Указать уровень</button>
+            <button className="btn ghost small" onClick={() => { const el = document.querySelector('.log-import'); if (el instanceof HTMLDetailsElement) el.open = true; el?.scrollIntoView({ block: 'center' }); }}>К импорту логов</button>
+          </div>
+        </div>
+      )}
       {onlyOpen ? (
         <>
           {/* Уровень, ЛЛ и фракция — одной строкой-сводкой; раскрывает сам пользователь */}
-          <details className="q-me">
+          <details className="q-me" ref={meRef}>
             <summary>
               <span>ур. {level}{activeTrader ? ` · ЛЛ${llOf(activeTrader)} у ${activeTrader}` : ''} · {faction || 'обе фракции'}</span>
               {!readOnly && !setByUser && <span className="muted q-me-auto">авто</span>}
@@ -417,7 +437,7 @@ export default function Quests() {
         </div>
       </div>
       {/* При пустом списке сброс — только в q-empty, чтобы не было двух одинаковых кнопок */}
-      {panelActive.length > 0 && !(data && list.length === 0) && (
+      {panelActive.length > 0 && !(data && nothing) && (
         <div className="chips pg-wrap q-active" role="group" aria-label="Включённые фильтры">
           {panelActive.map((f) => (
             <button key={f.id} className="chip on" onClick={() => clearFilter(f.id)} aria-label={`Снять фильтр: ${f.label}`}>{f.label} ✕</button>
@@ -441,16 +461,17 @@ export default function Quests() {
       )}
       {togetherOn && together.size > 0 && <div className="small muted pg-note" title="«Взят» сайт узнаёт из импорта логов игры или из отметки «Квест взят в игре» в карточке">Взяты и у вас, и у {pickedNames} — можно делать в одном рейде.</div>}
       <State loading={loading} error={error} />
-      {data && list.length === 0 && (
+      {data && nothing && (
         <div className="q-empty">
-          {togetherOn && together.size === 0
+          {nq ? <RefEmpty text={`По запросу «${q.trim()}» квестов нет`} hint="Искали по всем квестам: названия и цели." />
+            : togetherOn && together.size === 0
             ? <RefEmpty text={`Общих взятых квестов с ${pickedNames} нет`} hint="«Взят» сайт узнаёт из импорта логов игры или из отметки «Квест взят в игре» в карточке квеста." />
             : anyFilter ? <RefEmpty text="Под выбранные фильтры квестов нет" hint={`Включено: ${active.map((f) => f.id === 'trader' ? `торговец ${f.label}` : f.label).join(', ')}.`} />
             : onlyOpen ? <RefEmpty text="Открытых квестов нет" hint="Проверьте уровень ЧВК и лояльность — или откройте все квесты." />
             : <RefEmpty text="Ничего не найдено" />}
           {(onlyOpen || anyFilter) && (
             <div className="q-empty-acts">
-              {onlyOpen && <button className="btn small" onClick={() => setScope('all')}>Показать все квесты</button>}
+              {onlyOpen && !nq && <button className="btn small" onClick={() => setScope('all')}>Показать все квесты</button>}
               {anyFilter && <button className="btn ghost small" onClick={resetFilters}>Сбросить фильтры</button>}
             </div>
           )}
@@ -469,6 +490,15 @@ export default function Quests() {
         ))
       ) : (
         <div className="list">{list.map(card)}</div>
+      )}
+      {outside.length > 0 && (
+        <div className="ll-group">
+          <div className="ll-head">
+            <span className="grow">{list.length > 0 ? 'Ещё нашлось среди всех квестов' : active.some((f) => f.id !== 'q') || !onlyOpen ? 'Под фильтры не подходит, но есть среди всех квестов' : 'Среди открытых нет, но есть среди всех квестов'}</span>
+            <span className="small">{outside.length}</span>
+          </div>
+          <div className="list">{outside.map(card)}</div>
+        </div>
       )}
     </section>
   );

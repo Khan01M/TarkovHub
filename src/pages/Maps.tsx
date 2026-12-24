@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData, State } from '../ui';
 import { wikiUrl } from '../wiki';
-import { loadMaps, getGameMode } from '../api';
+import { loadMaps, loadTasks, getGameMode } from '../api';
 import { useProgress } from '../progress';
 import { loadQuestData, useOpenTaskIds, QuestTask } from '../questdata';
 import { Img } from '../ui';
@@ -16,6 +16,8 @@ import { PinMark, QuestPin } from '../components/Pin';
 import { ObjIcon } from '../icons';
 import PageHeader from '../components/PageHeader';
 import { extractGroups } from '../raid';
+import { takeMapLink, useChipInView, useCurrentMap } from '../currentMap';
+import { canonMap, pointsOn, questMaps, questsOnMap } from '../mapQuests';
 import { floorOf, floorName, floorSpread, floorsOf } from '../mapFloors';
 import { useShared } from '../storage';
 import SharedAlert from '../components/SharedAlert';
@@ -40,21 +42,18 @@ export default function Maps() {
   const { data, error, loading, reload } = useData(loadMaps);
   const mapRef = useRef<HTMLDivElement>(null);
   const maps = useMemo(() => (data?.maps || []).filter((m: any) => m.name).sort((a: any, b: any) => a.name.localeCompare(b.name, 'ru')), [data]);
-  const [sel, setSel] = useState<string>(() => { try { return localStorage.getItem('map') || ''; } catch { return ''; } });
-  // Переход из «Обзора»: карта выбрана по id; из «Квестов»: по названию, и квест, который выделить
+  // Карта общая с «Рейдом» и «Обзором»
+  const cur = useCurrentMap<any>(maps, getGameMode());
+  const map = cur.map;
+  const mapsRef = useRef<HTMLDivElement>(null);
+  useChipInView(mapsRef, map?.id || '');
+  // Переход по ссылке «На карте →»: карта и квест, который выделить
   const pendingTask = useRef<{ map: string; task: string } | null>(null);
   useEffect(() => {
-    if (!maps.length) return;
-    let id = '', name = '', task = '';
-    try {
-      id = localStorage.getItem('mapById') || ''; name = localStorage.getItem('mapByName') || ''; task = localStorage.getItem('mapTask') || '';
-      ['mapById', 'mapByName', 'mapTask'].forEach((k) => localStorage.removeItem(k));
-    } catch { /* ignore */ }
-    const m = (id && maps.find((x: any) => x.id === id)) || (name && maps.find((x: any) => x.name === name));
-    if (m) { pick(m.normalizedName); pendingTask.current = task ? { map: m.id, task } : null; }
+    const link = takeMapLink<any>(maps);
+    if (link) { pick(link.map.normalizedName); pendingTask.current = link.task ? { map: link.map.id, task: link.task } : null; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maps]);
-  const map = maps.find((m: any) => m.normalizedName === sel) || maps[0];
   // Боссы, у которых есть страница в «Боссах» (там тот же список data.bosses) — только на них ставим ссылку
   const bossPages = useMemo(() => new Set((data?.bosses || []).map((b) => b.normalizedName)), [data]);
 
@@ -79,14 +78,27 @@ export default function Maps() {
   const openIds = open.ids;
   // Пока текущие не посчитаны — загрузка или ошибка вместо «текущих квестов нет»
   const openWait = { loading: open.loading || progress.loading, error: open.error || (progress.loadError && `прогресс не загрузился: ${progress.loadError}`) || null, retry: progress.loadError ? progress.reload : undefined };
-  // Квесты, у которых есть точки на этой карте
+  // Квесты этой карты — то же правило и число, что в «Рейде», «Квестах» и на «Обзоре»
+  const tasksD = useData(loadTasks);
+  const onMap = useMemo(() => {
+    if (!tasksD.data || !map) return null;
+    if (questScope === 'all') return tasksD.data.tasks.filter((t) => questMaps(t).includes(canonMap(map.name)));
+    return openIds && questsOnMap(tasksD.data.tasks, openIds, map.name);
+  }, [tasksD.data, openIds, map, questScope]);
+  // Из них — с точками на схеме (у ночного Завода и Эпицентра 21+ схема та же, что у основной карты)
   const mapQuests = useMemo(() => {
-    if (!qd.data || !map) return [] as { task: QuestTask; objs: QuestTask['objectives'] }[];
-    const pool = questScope === 'current' ? qd.data.tasks.filter((t) => openIds?.has(t.id)) : qd.data.tasks;
-    return pool.map((task) => ({ task, objs: task.objectives.filter((o) => o.points.some((p) => p.map === map.id)) }))
+    if (!qd.data || !map || !onMap) return [] as { task: QuestTask; objs: QuestTask['objectives'] }[];
+    const ids = new Set(onMap.map((t) => t.id));
+    const variants = new Set<string>(maps.filter((m: any) => canonMap(m.name) === canonMap(map.name)).map((m: any) => m.id));
+    return qd.data.tasks.filter((t) => ids.has(t.id))
+      .map((task) => ({ task, objs: task.objectives.map((o) => ({ ...o, points: pointsOn(o.points, map.id, variants) })).filter((o) => o.points.length > 0) }))
       .filter((q) => q.objs.length > 0)
       .sort((a, b) => a.task.trader.localeCompare(b.task.trader, 'ru') || a.task.minPlayerLevel - b.task.minPlayerLevel);
-  }, [qd.data, openIds, map, questScope]);
+  }, [qd.data, onMap, maps, map]);
+  const noPoint = useMemo(() => {
+    const has = new Set(mapQuests.map((q) => q.task.id));
+    return (onMap || []).filter((t) => !has.has(t.id)).map((t) => t.name).sort((a, b) => a.localeCompare(b, 'ru'));
+  }, [onMap, mapQuests]);
   // Квест из перехода «На карте →» выделяем, когда открыта его карта и список квестов посчитан
   // (эффект стоит после сброса выделения при смене карты — иначе сброс его затрёт)
   useEffect(() => {
@@ -101,7 +113,7 @@ export default function Maps() {
     const out: QuestPin[] = [];
     if (!map) return out;
     for (const { task, objs } of mapQuests) for (const o of objs) {
-      for (const p of o.points) if (p.map === map.id) out.push({ x: p.pos.x, z: p.pos.z, y: p.pos.y, taskId: task.id, name: task.name, label: o.description, type: o.type, done: !!progress.done[task.id] });
+      for (const p of o.points) out.push({ x: p.pos.x, z: p.pos.z, y: p.pos.y, taskId: task.id, name: task.name, label: o.description, type: o.type, done: !!progress.done[task.id] });
     }
     return out;
   }, [mapQuests, map, progress.done]);
@@ -251,7 +263,7 @@ export default function Maps() {
   };
   useEffect(() => setMarking(false), [map?.id]);
 
-  const pick = (n: string) => { setSel(n); try { localStorage.setItem('map', n); } catch { /* ignore */ } setTrack([]); };
+  const pick = (n: string) => { cur.pick(n); setTrack([]); };
 
   // Интеграция с игрой (только в версии для ПК)
   useEffect(() => {
@@ -313,7 +325,7 @@ export default function Maps() {
       <State loading={loading} error={error} onRetry={reload} />
       {map && (
         <>
-          <div className="chips rr-mapsel" role="group" aria-label="Выбор карты">
+          <div className="chips rr-mapsel" ref={mapsRef} role="group" aria-label="Выбор карты">
             {maps.map((m: any) => <button key={m.id} className={m.id === map.id ? 'chip on' : 'chip'} aria-pressed={m.id === map.id} onClick={() => pick(m.normalizedName)}>{m.name}</button>)}
           </div>
           <div className="map-layout">
@@ -340,7 +352,7 @@ export default function Maps() {
                 </button>
                 <button type="button" className={show.quests ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show.quests}
                   title="Точки заданий: что найти, отметить или заложить" onClick={() => setShow((s) => ({ ...s, quests: !s.quests }))}>
-                  <i className="q-pin" />Квесты <b>{mapQuests.length}</b>
+                  <i className="q-pin" />Квесты <b>{onMap ? onMap.length : '…'}</b>
                 </button>
                 {hasMapImage(map.normalizedName) && (
                   <button type="button" className={show.loot ? 'chip r3-layer on' : 'chip r3-layer'} aria-pressed={show.loot}
@@ -407,7 +419,7 @@ export default function Maps() {
             </div>
             <div className="side">
               {show.quests && qd.data && (
-                <MapQuestList quests={mapQuests} data={qd.data} selected={selTask} onSelect={(id) => chooseTask(id, true)}
+                <MapQuestList quests={mapQuests} total={onMap ? onMap.length : null} noPoint={noPoint} data={qd.data} selected={selTask} onSelect={(id) => chooseTask(id, true)}
                   scope={questScope} setScope={setScope} done={progress.done} toggle={progress.toggle} canEdit={progress.canEdit} wait={openWait} />
               )}
               <div className="card rr-intel" key={'intel-' + map.id}>
@@ -609,16 +621,16 @@ function GameDirSetting() {
   );
 }
 
-function MapQuestList({ quests, data, selected, onSelect, scope, setScope, done, toggle, canEdit, wait }: {
-  quests: { task: QuestTask; objs: QuestTask['objectives'] }[]; data: any; selected: string | null; onSelect: (id: string | null) => void;
+function MapQuestList({ quests, total, noPoint, data, selected, onSelect, scope, setScope, done, toggle, canEdit, wait }: {
+  quests: { task: QuestTask; objs: QuestTask['objectives'] }[]; total: number | null; noPoint: string[]; data: any; selected: string | null; onSelect: (id: string | null) => void;
   scope: 'current' | 'all'; setScope: (v: 'current' | 'all') => void; done: Record<string, boolean>; toggle: (id: string) => void; canEdit: boolean;
   wait: { loading: boolean; error: string | null; retry?: () => void };
 }) {
-  const waiting = scope === 'current' && (wait.loading || !!wait.error);
+  const waiting = (scope === 'current' || total === null) && (wait.loading || !!wait.error);
   return (
     <div className="card map-quests">
       <div className="ov-head">
-        <h3>Квесты на карте ({quests.length})</h3>
+        <h3>Квесты на карте: {total ?? '…'}{total ? ` · на схеме ${quests.length}` : ''}</h3>
         <div className="mode small-mode">
           <button className={scope === 'current' ? 'on' : ''} onClick={() => setScope('current')}>Текущие</button>
           <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>Все</button>
@@ -626,10 +638,17 @@ function MapQuestList({ quests, data, selected, onSelect, scope, setScope, done,
       </div>
       <p className="muted small">Нажмите на квест — карта покажет его точки. Нажмите на булавку на карте — откроется квест здесь.</p>
       {waiting && <State loading={wait.loading} error={wait.error} onRetry={wait.retry} />}
-      {quests.length === 0 && !waiting && <div className="muted small">{scope === 'current' ? 'Текущих квестов с точками на этой карте нет. Переключитесь на «Все».' : 'Квестов с точками на этой карте нет.'}</div>}
+      {quests.length === 0 && !waiting && <div className="muted small">{total ? 'Точек этих квестов на схеме нет.' : scope === 'current' ? 'Текущих квестов на этой карте нет. Переключитесь на «Все».' : 'Квестов на этой карте нет.'}</div>}
+      {noPoint.length > 0 && (
+        <details className="r3-desc small" key={scope} open={noPoint.length <= 8}>
+          <summary>Без точки на схеме: {noPoint.length}</summary>
+          {noPoint.join(', ')}
+        </details>
+      )}
       <div className="mq-list">
         {quests.map(({ task, objs }) => {
           const on = selected === task.id;
+          const here = new Set(objs.map((o) => o.id));
           const keys = objs.flatMap((o) => o.keys);
           const plant = objs.flatMap((o) => o.plant);
           const markers = objs.map((o) => o.marker).filter(Boolean) as string[];
@@ -645,9 +664,9 @@ function MapQuestList({ quests, data, selected, onSelect, scope, setScope, done,
                   <div className="small muted">Что сделать:</div>
                   <ol className="small">
                     {task.objectives.filter((o) => !o.optional).map((o) => (
-                      <li key={o.id} className={objs.includes(o) ? 'here' : ''}>
+                      <li key={o.id} className={here.has(o.id) ? 'here' : ''}>
                         <span className="obj-ico"><ObjIcon type={o.type} size={14} /></span>{o.description}{o.count && o.count > 1 ? ` (×${o.count})` : ''}
-                        {objs.includes(o) && <span className="badge ll">на этой карте</span>}
+                        {here.has(o.id) && <span className="badge ll">на этой карте</span>}
                       </li>
                     ))}
                   </ol>
