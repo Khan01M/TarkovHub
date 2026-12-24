@@ -409,8 +409,10 @@ export function useSaveState(mode: GameMode, userId?: string | null) {
     flush(mode, userId).catch(noop);
   }, [mode, userId]);
   const q = userId ? queueOf(mode, userId) : null;
-  if (!q) { const n = Object.keys(localUnsaved[mode]).length; return { unsaved: n, error: n ? LOCAL_FAIL : null, retry }; }
-  return { unsaved: Object.keys(q.pending).length, error: q.error, retry };
+  if (!q) { const n = Object.keys(localUnsaved[mode]).length; return { unsaved: n, error: n ? LOCAL_FAIL : null, volatile: n, retry }; }
+  const ids = Object.keys(q.pending);
+  // volatile — сколько из них не легло и в localStorage: такие пропадут вместе с вкладкой
+  return { unsaved: ids.length, error: q.error, volatile: ids.filter((id) => q.volatile.has(id)).length, retry };
 }
 
 /** Наложить на отметки то, что ещё не сохранено (своё и других вкладок), и то, что подтверждено после sinceSeq */

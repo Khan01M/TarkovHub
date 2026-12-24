@@ -22,7 +22,7 @@ import { ToastHost, toast, clearToast, hasUndoToast } from './components/Toast';
 import LogWatchApplier from './components/LogWatchApplier';
 import GlobalSearch, { REMOUNT_EVENT } from './components/GlobalSearch';
 import { useAuth, signIn, signOut, recheckAuth } from './auth';
-import { ownerLock } from './account';
+import { ownerLock, saveAlert } from './account';
 import { useSaveState } from './progress';
 import { failText } from './failText';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
@@ -231,19 +231,12 @@ function MarksAlert({ mode, own }: { mode: GameMode; own: boolean }) {
         <button className="btn small" disabled={busy} onClick={() => { setBusy(true); recheckAuth().finally(() => setBusy(false)); }}>{busy ? 'Проверяем…' : 'Повторить'}</button></div>
     );
   }
-  if (a.status !== 'allowed' && local.error) {
-    return (
-      <div className="alert" role="alert">Отметки не сохранились ({local.unsaved}): {local.error}. Они пропадут, если закрыть вкладку.{' '}
-        <button className="btn small" onClick={local.retry}>Повторить</button></div>
-    );
-  }
-  if (failed && !own) {
-    return (
-      <div className="alert" role="alert">Отметки не сохранились в аккаунт ({account.unsaved}): {account.error}. На этом устройстве они целы.{' '}
-        <button className="btn small" onClick={account.retry}>Повторить</button></div>
-    );
-  }
-  return null;
+  const alert = saveAlert({ signedIn: a.status === 'allowed', own, local, account });
+  if (!alert) return null;
+  return (
+    <div className="alert" role="alert">{alert.text}{' '}
+      <button className="btn small" onClick={alert.who === 'account' ? account.retry : local.retry}>Повторить</button></div>
+  );
 }
 
 function AuthButton({ mode }: { mode: GameMode }) {

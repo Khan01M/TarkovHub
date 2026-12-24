@@ -182,6 +182,21 @@ describe('ответ «сохранено»', () => {
   });
 });
 
+describe('сбой записи и в аккаунт, и на устройство', () => {
+  it('useSaveState считает отметки, которых нет даже в хранилище', async () => {
+    const u = login();
+    fake.fail = true;
+    await commitMarks('pve', u, {}, { X: true }).saved.catch(() => {});
+    const h = await renderHook(() => useSaveState('pve', u));
+    expect(h.out.current).toMatchObject({ unsaved: 1, volatile: 0 });
+    breakStorage();
+    await commitMarks('pve', u, { X: true }, { Y: true }).saved.catch(() => {});
+    await settle();
+    expect(h.out.current).toMatchObject({ unsaved: 2, volatile: 1 });
+    await h.unmount();
+  });
+});
+
 describe('сразу после входа', () => {
   it('ни одного кадра с правкой, пока прогресс аккаунта не прочитан', async () => {
     const h = await renderHook(() => useProgress('pve'));

@@ -1,4 +1,5 @@
 import { ownerLock, saveFailText } from '../account';
+import { failText } from '../failText';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useData, State, Search } from '../ui';
 import { wikiUrl } from '../wiki';
@@ -605,7 +606,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
         (watch ? ' Дальше новые квесты из логов отметятся сами, пока сайт открыт.' : ''));
       closeRes(r, who);
     } catch (err: any) {
-      setMsg(saveFailText(who, err?.message || String(err)));
+      setMsg(saveFailText(who, failText(err)));
     } finally { setBusy(false); }
   };
 
