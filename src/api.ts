@@ -16,10 +16,16 @@ const TTL_MS = 15 * 60 * 1000;
 
 export type GameMode = 'regular' | 'pve';
 
+// Режим у каждой вкладки свой: из localStorage берём его один раз, при открытии. Иначе вкладка с кнопкой PvE
+// после переключения соседней молча читала бы и писала PvP.
+let tabMode: GameMode | undefined;
 export function getGameMode(): GameMode {
-  try { return localStorage.getItem('gameMode') === 'pve' ? 'pve' : 'regular'; } catch { return 'regular'; }
+  if (tabMode) return tabMode;
+  try { tabMode = localStorage.getItem('gameMode') === 'pve' ? 'pve' : 'regular'; } catch { tabMode = 'regular'; }
+  return tabMode;
 }
 export function setGameMode(m: GameMode) {
+  tabMode = m;
   try { localStorage.setItem('gameMode', m); } catch { /* ignore */ }
   emitStatus(); // плашка «данные от …» — по режиму
 }
@@ -94,8 +100,7 @@ const MIN_SIZE: Record<string, [(d: any) => number, number]> = {
 };
 
 const NO_RU = new Set(['crafts']);
-async function dataset(name: string): Promise<{ data: any; ru: Dict }> {
-  const mode = getGameMode();
+async function dataset(name: string, mode: GameMode = getGameMode()): Promise<{ data: any; ru: Dict }> {
   // У некоторых наборов перевода нет (crafts_ru отвечает 404) — не запрашиваем, чтобы не сыпать ошибками в консоль
   const [main, ru] = await Promise.all([getJson(`${mode}/${name}`), NO_RU.has(name) ? Promise.resolve({} as Dict) : getRu(`${mode}/${name}_ru`)]);
   const data = main?.data ?? {};
@@ -166,7 +171,7 @@ const refreshing = new Map<string, Promise<any>>();
 // Ключи, у которых обновление не удалось, → время показанной копии (для плашки «данные от …»)
 const failedAt = new Map<string, number>();
 // Загрузчик по ключу — для повтора по событию online и по таймеру
-const loaders = new Map<string, () => Promise<any>>();
+const loaders = new Map<string, Loader<any>>();
 // Вложенный load() внутри загрузчика, который сейчас обновляется (terminal → loadItems): ему нужна свежая копия.
 // Загрузчики вызывают вложенные load() синхронно (в аргументах Promise.all), поэтому хватает счётчика.
 let refreshDepth = 0;
@@ -232,19 +237,23 @@ export function retryStale() {
 }
 try { if (typeof addEventListener === 'function') addEventListener('online', () => retryStale()); } catch { /* не браузер */ }
 
+/** Загрузчик набора; fixedMode — берёт данные именно этого режима, какой бы ни был выбран на сайте */
+type Loader<T> = (() => Promise<T>) & { fixedMode?: GameMode };
+
 /**
  * Один заход в сеть за набором. Результат сохраняется, только если он полный, свежий и для того же режима:
  * - перевод не загрузился (ruFails) или собран из запасной копии HTTP-кэша/service worker (staleHits) — не сохраняем;
  * - режим PvP/PvE сменился, пока ждали (загрузчик читает getGameMode() в момент вызова) — не сохраняем под чужим ключом.
+ *   Загрузчику с заданным режимом (fixedMode) переключатель сайта не важен.
  */
-async function fetchSet<T>(key: string, mode: GameMode, loader: () => Promise<T>): Promise<{ data: T; ok: boolean; sameMode: boolean }> {
+async function fetchSet<T>(key: string, mode: GameMode, loader: Loader<T>): Promise<{ data: T; ok: boolean; sameMode: boolean }> {
   const fails = ruFails, stales = staleHits;
   const modeBefore = getGameMode();
   let p: Promise<T>;
   refreshDepth++;
   try { p = loader(); } finally { refreshDepth--; }
   const d = await p;
-  const sameMode = modeBefore === mode && getGameMode() === mode;
+  const sameMode = loader.fixedMode === mode || (modeBefore === mode && getGameMode() === mode);
   if (!sameMode || ruFails !== fails || staleHits !== stales) return { data: d, ok: false, sameMode };
   (await store()).set(key, { t: Date.now(), data: d }).catch(() => { /* не сохранилось — работаем из памяти */ });
   return { data: d, ok: true, sameMode };
@@ -253,7 +262,7 @@ async function fetchSet<T>(key: string, mode: GameMode, loader: () => Promise<T>
 const keyMode = (key: string): GameMode => (key.endsWith(':pve') ? 'pve' : 'regular');
 
 /** Фоновое обновление набора, у которого уже есть показанная копия. Ошибка не бросается: остаётся старая копия. */
-function refresh<T>(key: string, loader: () => Promise<T>, shownAt: number): Promise<T | null> {
+function refresh<T>(key: string, loader: Loader<T>, shownAt: number): Promise<T | null> {
   const cur = refreshing.get(key);
   if (cur) return cur;
   const retryLater = () => { const e = done.get(key); if (e) e.t = Date.now() - TTL_MS + STALE_MS; };
@@ -286,8 +295,8 @@ function refresh<T>(key: string, loader: () => Promise<T>, shownAt: number): Pro
  * Загружает данные через loader с кэшем. Есть сохранённая копия — отдаёт её сразу (и обновляет в фоне, если старше TTL_MS);
  * нет — ждёт сеть. Без сети отдаёт последний сохранённый результат.
  */
-export function load<T>(name: string, loader: () => Promise<T>): Promise<T> {
-  const mode = getGameMode();
+export function load<T>(name: string, loader: Loader<T>): Promise<T> {
+  const mode = loader.fixedMode ?? getGameMode();
   const key = `${CACHE_PREFIX}${name}:${mode}`;
   collecting?.add(key);
   loaders.set(key, loader);
@@ -337,8 +346,8 @@ export function load<T>(name: string, loader: () => Promise<T>): Promise<T> {
  * Набор, проверенный сетью: если копия устарела, ждём фонового обновления (не удалось — отдаём копию).
  * Для автоприменения логов: квест нового патча, которого нет в старой копии справочника, иначе пропал бы молча.
  */
-export function loadSettled<T>(name: string, loadFn: () => Promise<T>): Promise<T> {
-  const key = `${CACHE_PREFIX}${name}:${getGameMode()}`;
+export function loadSettled<T>(name: string, loadFn: () => Promise<T>, mode: GameMode = getGameMode()): Promise<T> {
+  const key = `${CACHE_PREFIX}${name}:${mode}`;
   return loadFn().then(async (d) => {
     const r = refreshing.get(key);
     return r ? (((await r) as T | null) ?? d) : d;
@@ -348,8 +357,8 @@ export function loadSettled<T>(name: string, loadFn: () => Promise<T>): Promise<
 // ---------- торговцы ----------
 export type TraderInfo = { name: string; order: number; levels: { level: number; playerLevel: number; reputation: number }[] };
 
-async function traderInfo(): Promise<Record<string, TraderInfo>> {
-  const { data, ru } = await dataset('traders');
+async function traderInfo(mode?: GameMode): Promise<Record<string, TraderInfo>> {
+  const { data, ru } = await dataset('traders', mode);
   const out: Record<string, TraderInfo> = {};
   Object.values<any>(data).forEach((t, i) => {
     out[t.id] = {
@@ -557,10 +566,10 @@ export function taskMapNames(t: any, mapsRu: Record<string, string>): string[] {
   return out;
 }
 
-export const loadTasks = () => load<{ tasks: Task[]; traders: TraderInfo[] }>('tasks', async () => {
-  const mode = getGameMode();
+type TasksData = { tasks: Task[]; traders: TraderInfo[] };
+async function fetchTasks(mode: GameMode): Promise<TasksData> {
   const [{ data, ru }, info, mapsRu] = await Promise.all([
-    dataset('tasks'), traderInfo(), getRu(`${mode}/maps_ru`),
+    dataset('tasks', mode), traderInfo(mode), getRu(`${mode}/maps_ru`),
   ]);
   const traders: Record<string, string> = Object.fromEntries(Object.entries(info).map(([id, t]) => [id, t.name]));
   const fmt = (n: number) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(n);
@@ -602,9 +611,12 @@ export const loadTasks = () => load<{ tasks: Task[]; traders: TraderInfo[] }>('t
   }));
   const traderList = Object.values(info).sort((a, b) => a.order - b.order);
   return { tasks, traders: traderList };
-});
-/** Квесты, проверенные сетью (устаревшая копия — ждём обновления): для автоприменения логов */
-export const loadTasksFresh = () => loadSettled('tasks', loadTasks);
+}
+const tasksOf = (mode: GameMode): Loader<TasksData> => Object.assign(() => fetchTasks(mode), { fixedMode: mode });
+export const loadTasks = () => load<TasksData>('tasks', tasksOf(getGameMode()));
+/** Квесты режима mode (не обязательно выбранного на сайте), проверенные сетью (устаревшая копия — ждём обновления):
+ *  для автоприменения логов — события PvE сверяем со справочником PvE, даже если на сайте открыт PvP */
+export const loadTasksFresh = (mode: GameMode) => loadSettled('tasks', () => load<TasksData>('tasks', tasksOf(mode)), mode);
 
 // ---------- убежище ----------
 export type HideoutLevel = {

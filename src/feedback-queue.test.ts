@@ -57,6 +57,17 @@ beforeEach(() => {
   fake.rows.clear(); fake.calls = []; fake.gate = null; fake.fail = null; fake.failOnly = null; fake.rejectIds.clear();
 });
 
+/** Несохранённое игрока, как оно лежит в localStorage: по записи на отметку (или старый общий список) */
+const stored = (u: string) => {
+  const pre = `pending:pve:${u}`;
+  const out: Record<string, boolean> = JSON.parse(localStorage.getItem(pre) || '{}');
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)!;
+    if (k.startsWith(pre + ':')) out[k.slice(pre.length + 1)] = localStorage.getItem(k) === '1';
+  }
+  return out;
+};
+
 describe('откат поверх очереди pending', () => {
   it('запрос в пути — откат пишется обратным значением, а не снимается с очереди', async () => {
     const u = newUser();
@@ -115,7 +126,7 @@ describe('откат поверх очереди pending', () => {
     g.open(); fake.gate = null;
     await first.saved; await back.saved;
     expect(sent('B')).toBe(false);
-    expect(localStorage.getItem(`pending:pve:${u}`)).toBeNull();
+    expect(stored(u)).toEqual({});
   });
 
   it('ключ лежал в очереди до правки — откат возвращает его значение в очередь', async () => {
@@ -128,7 +139,7 @@ describe('откат поверх очереди pending', () => {
     const back = commitMarks('pve', u, fwd.next, { A: true }, fwd.queued);
     quiet(back.saved);
     expect(queueSnapshot('pve', u).pending).toEqual({ A: true });
-    expect(JSON.parse(localStorage.getItem(`pending:pve:${u}`)!)).toEqual({ A: true });
+    expect(stored(u)).toEqual({ A: true });
   });
 
   it('без аккаунта — правка и откат на устройстве', () => {
@@ -151,7 +162,7 @@ describe('деление пачки после 400', () => {
     expect(s.rejected.size).toBe(0);                           // A не числится отклонённым
     expect(s.rejectError).toBeNull();
     expect(s.error).toBe('нет прав');                          // значок «не сохранено», можно повторить
-    expect(JSON.parse(localStorage.getItem(`pending:pve:${u}`)!)).toEqual({ A: true, B: true });
+    expect(stored(u)).toEqual({ A: true, B: true });
     // откат A после предохранителя не снимается с очереди, а пишется
     const back = commitMarks('pve', u, fwd.next, { A: false }, fwd.queued);
     quiet(back.saved);
@@ -199,6 +210,6 @@ describe('деление пачки после 400', () => {
     expect(s.rejectError).toBeNull();
     expect(s.pending).toEqual({});
     expect(s.error).toBeNull();
-    expect(localStorage.getItem(`pending:pve:${u}`)).toBeNull();
+    expect(stored(u)).toEqual({});
   });
 });

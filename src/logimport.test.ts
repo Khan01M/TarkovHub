@@ -173,3 +173,47 @@ describe('marksFromLogs — что отметить выполненным', () 
     expect(m.unknown).toBe(1);
   });
 });
+
+describe('баг 6: режим переключили, не выходя из игры', () => {
+  const at = (time: string, s: string) => s.replace('2025-01-08 20:30:00.000', `2025-01-08 ${time}.000`);
+  const mode = (time: string, m: string) => `2025-01-08 ${time}.002|0.16.0.2.34510|Info|application|Session mode: ${m}\n`;
+
+  it('квесты и рейды — в тот режим, который был открыт в это время', async () => {
+    const out = await parseLogs([
+      file('application_000.log', mode('20:10:09', 'Regular') + appLine('2025-01-08 20:15:00', 'Woods', 'AAA111') + '\n'
+        + mode('21:00:00', 'Pve') + appLine('2025-01-08 21:15:00', 'Woods', 'BBB222') + '\n'),
+      file('push-notifications_000.log', at('20:30:00', push(12, 100, Q1)) + at('21:30:00', push(12, 200, Q2))),
+    ]);
+    const by = Object.fromEntries(out.map((r) => [r.mode, r]));
+    expect(by.regular.finished).toEqual([Q1]);
+    expect(by.pve.finished).toEqual([Q2]);
+    expect([by.regular.raids.length, by.pve.raids.length]).toEqual([1, 1]);
+  });
+
+  it('несколько application-файлов в папке — та же шкала времени', async () => {
+    const out = await parseLogs([
+      file('application_001.log', mode('21:00:00', 'Pve')),
+      file('application_000.log', mode('20:10:09', 'Regular')),
+      file('push-notifications_000.log', at('20:30:00', push(12, 100, Q1)) + at('21:30:00', push(12, 200, Q2))),
+    ]);
+    expect(out.map((r) => [r.mode, r.finished])).toEqual([['pve', [Q2]], ['regular', [Q1]]]);
+  });
+});
+
+describe('подозрение: сообщение без templateId', () => {
+  it('не забирает квест следующего сообщения', async () => {
+    const text = `{ "message": { "type": 12, "dt": 100, "text": "x" } }\n{ "message": { "type": 10, "dt": 200, "templateId": "${Q1} startedMessageText 0" } }\n`;
+    const [r] = await parseLogs([file('push-notifications_000.log', text)]);
+    expect(r.started).toEqual([Q1]);
+    expect(r.finished).toEqual([]);
+  });
+});
+
+describe('баг 10: «выполнен» выводим только из требования «выполнен»', () => {
+  it('требование «выполнен или провален» не доказывает, что квест выполнен', () => {
+    const task = (id: string, reqs: Task['reqs'] = []) => ({ id, name: id, reqs }) as unknown as Task;
+    const list = [task('A'), task('B'), task('C', [{ id: 'A', status: ['complete', 'failed'] }, { id: 'B', status: ['complete'] }] as Task['reqs'])];
+    const r = { mode: 'pve', finished: ['C'], started: [], failed: [], raids: [], sessions: 1, from: 0, to: 0 } as LogResult;
+    expect(marksFromLogs(r, list).inferred).toEqual(['B']);
+  });
+});

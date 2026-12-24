@@ -17,7 +17,10 @@ import { ObjIcon } from '../icons';
 import PageHeader from '../components/PageHeader';
 import { extractGroups } from '../raid';
 import { floorOf, floorName, floorSpread, floorsOf } from '../mapFloors';
+import { useShared } from '../storage';
+import SharedAlert from '../components/SharedAlert';
 
+const NO_MARKS = {};
 
 const FACTION: Record<string, { label: string; color: string; hint: string }> = {
   pmc: { label: 'ЧВК', color: '#5fbf6a', hint: 'Только для ЧВК. Какие из них открыты, зависит от точки появления' },
@@ -236,14 +239,15 @@ export default function Maps() {
     </div>
   ) : null;
   // Свои метки на карте (как флажки на бумажной карте): по одной карте, хранятся на устройстве
-  const [myAll, setMyAll] = useState<Record<string, { x: number; z: number; n: number }[]>>(() => { try { return JSON.parse(localStorage.getItem('mapMyMarks') || '{}'); } catch { return {}; } });
+  const [myAll, updateMy, myState] = useShared<Record<string, { x: number; z: number; n: number }[]>>('mapMyMarks', NO_MARKS);
   const [marking, setMarking] = useState(false);
   const myMarks = (map && myAll[map.normalizedName]) || [];
-  const saveMy = (v: typeof myAll) => { setMyAll(v); try { localStorage.setItem('mapMyMarks', JSON.stringify(v)); } catch { /* ignore */ } };
   const addMy = (x: number, z: number) => {
     if (!map) return;
-    const cur = myAll[map.normalizedName] || [];
-    saveMy({ ...myAll, [map.normalizedName]: [...cur, { x, z, n: (cur[cur.length - 1]?.n || 0) + 1 }].slice(-30) });
+    updateMy((all) => {
+      const cur = all[map.normalizedName] || [];
+      return { ...all, [map.normalizedName]: [...cur, { x, z, n: (cur[cur.length - 1]?.n || 0) + 1 }].slice(-30) };
+    });
   };
   useEffect(() => setMarking(false), [map?.id]);
 
@@ -305,6 +309,7 @@ export default function Maps() {
   return (
     <section className="ref-page rr-maps">
       <PageHeader route="maps" title="Карты локаций" sub="Выходы, точки квестов и боссы. Цвет выхода показывает, кому он доступен." />
+      <SharedAlert what="Метки на карте" state={myState} />
       <State loading={loading} error={error} onRetry={reload} />
       {map && (
         <>
@@ -361,7 +366,7 @@ export default function Maps() {
                     <span className="poi-chip my" aria-hidden="true">●</span>{marking ? 'Ставлю метки…' : 'Мои метки'}{myMarks.length ? <b>{myMarks.length}</b> : null}
                   </button>
                 )}
-                {myMarks.length > 0 && <button type="button" className="chip r3-layer ghost" onClick={() => map && saveMy({ ...myAll, [map.normalizedName]: [] })}>Очистить метки</button>}
+                {myMarks.length > 0 && <button type="button" className="chip r3-layer ghost" onClick={() => map && updateMy((all) => ({ ...all, [map.normalizedName]: [] }))}>Очистить метки</button>}
                 {(desktop || track.length > 0) && <span className="r3-layer-static small" title="Последняя отмеченная позиция"><i className="me" /> Вы</span>}
                 {marks.length > 0 && <a className="r3-layer-static small link" href="#/terminal" title="Зона, откуда можно перейти на карту «Терминал»"><i className="tm-mark" /> Терминал</a>}
               </div>

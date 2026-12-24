@@ -1,6 +1,7 @@
 // Карточка «Сюжет сейчас»: текущая глава, следующий шаг и отметка шага в один клик.
 // Стоит на Главной (where="home") и в «Обзоре» (where="overview"). Логика — storyNow.ts, отметки — общий прогресс,
 // как в разделе «Сюжет» (последний шаг засчитывает главу). После отметки — тост с «Отменить».
+import { ownerLock } from '../account';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getGameMode } from '../api';
 import { useProgress } from '../progress';
@@ -19,10 +20,10 @@ export default function StoryNow({ where }: { where: 'home' | 'overview' }) {
   const sawLoading = useRef('');
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (progress.source !== 'account') { setReady(progress.auth.status !== 'loading'); return; }
+    if (progress.source !== 'account') { setReady(!ownerLock(progress.auth)); return; }
     if (progress.loading) { sawLoading.current = who; setReady(false); return; }
     setReady(sawLoading.current === who && !progress.loadError);
-  }, [who, progress.source, progress.loading, progress.loadError, progress.auth.status]);
+  }, [who, progress.source, progress.loading, progress.loadError, progress.auth.status, progress.auth.userId]);
   const now = useMemo(() => storyNow(done), [done]);
 
   if (!ready) return null;

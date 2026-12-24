@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * Хранение состояния интерфейса.
@@ -37,6 +37,20 @@ export function writeKey<T>(store: Store | null, key: string, v: T, init: T, c: 
     if (c.enc(v) === c.enc(init)) store.removeItem(key);
     else store.setItem(key, c.enc(v));
   } catch { /* хранилище недоступно или переполнено — живём в памяти */ }
+}
+
+/** Записать в localStorage то, что терять нельзя (отметки). Не хватило места — убираем кэш данных tarkov.dev
+ *  (он скачается заново) и пробуем ещё раз. false — не записалось. */
+export function saveKey(key: string, raw: string): boolean {
+  try { localStorage.setItem(key, raw); return true; } catch { /* переполнено или недоступно */ }
+  try {
+    const cache: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith('data:')) cache.push(k); }
+    if (!cache.length) return false;
+    cache.forEach((k) => localStorage.removeItem(k));
+    localStorage.setItem(key, raw);
+    return true;
+  } catch { return false; }
 }
 
 /** Запасное хранилище в памяти: Safari private / песочница без sessionStorage */
@@ -79,6 +93,53 @@ export function useSession<T = string>(key: string, init: T, c: Codec<T> = str a
   return useKey(session, key, init, c);
 }
 
+// Общие значения (useShared), которые хранилище не приняло: ключ → изменённые поля объекта (undefined — поле убрали).
+// Живут, пока открыта вкладка, в том числе при переходе на другую страницу; пишутся со следующей правкой или по «Повторить».
+const unsavedShared = new Map<string, Record<string, unknown>>();
+const sharedListeners = new Set<(key: string) => void>();
+
+/** Значение на сейчас: то, что лежит в хранилище (могла записать и другая вкладка), и не записанное нами */
+function readShared<T extends object>(key: string, init: T): T {
+  let v = init;
+  try { const x = JSON.parse(localStorage.getItem(key) || 'null'); if (x && typeof x === 'object') v = x; } catch { /* испорчено */ }
+  const mine = unsavedShared.get(key);
+  if (!mine) return v;
+  const out = { ...v } as Record<string, unknown>;
+  for (const [f, x] of Object.entries(mine)) if (x === undefined) delete out[f]; else out[f] = x;
+  return out as T;
+}
+function writeShared<T extends object>(key: string, init: T, change: (cur: T) => T) {
+  const was = readShared(key, init), now = change(was);
+  const cur = was as Record<string, unknown>, next = now as Record<string, unknown>;
+  const mine = { ...unsavedShared.get(key) };
+  for (const f of new Set([...Object.keys(cur), ...Object.keys(next)])) if (cur[f] !== next[f]) mine[f] = next[f];
+  if (saveKey(key, JSON.stringify(next))) unsavedShared.delete(key);
+  else if (Object.keys(mine).length) unsavedShared.set(key, mine);
+  sharedListeners.forEach((l) => l(key));
+}
+
+/** Состояние записи общего значения: unsaved — хранилище не приняло последние изменения, retry — записать снова */
+export type SharedState = { unsaved: boolean; retry: () => void };
+
+/** Общее для вкладок значение в localStorage (JSON-объект целиком в одном ключе): изменение считаем от того, что
+ *  там лежит сейчас, а не от своей старой копии, и видим правки других вкладок. Третьим отдаёт состояние записи —
+ *  страница обязана показать его игроку (components/SharedAlert.tsx). init — постоянный объект. */
+export function useShared<T extends object>(key: string, init: T) {
+  const [v, setV] = useState<T>(() => readShared(key, init));
+  useEffect(() => {
+    const put = () => setV(readShared(key, init));
+    const f = (e: StorageEvent) => { if (e.key === key || e.key === null) put(); };
+    const l = (k: string) => { if (k === key) put(); };
+    window.addEventListener('storage', f);
+    sharedListeners.add(l);
+    return () => { window.removeEventListener('storage', f); sharedListeners.delete(l); };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const update = useCallback((change: (cur: T) => T) => writeShared(key, init, change), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const retry = useCallback(() => update((cur) => cur), [update]);
+  const state: SharedState = { unsaved: unsavedShared.has(key), retry };
+  return [v, update, state] as const;
+}
+
 /** Реестр ключей: против опечаток и коллизий с done:, data:v9:, map* и т.п. */
 export const K = {
   quests: { q: 's:quests:q', map: 's:quests:map', kappa: 's:quests:kappa', hideDone: 's:quests:hideDone', friendsDone: 's:quests:friendsDone', howtoSeen: 'ui:quests:howtoSeen' },
@@ -88,8 +149,10 @@ export const K = {
   bosses: { q: 's:bosses:q' },
   guides: { q: 's:guides:q', tag: 's:guides:tag' },
   promo: { scope: 'ui:promo:scope', hideUsed: 's:promo:hideUsed' },
-  // Слежение за папкой Logs (logwatch.ts): размеры/время файлов, неприменённые папки, время последнего события, пауза, режимы без решения в окне первого чтения
-  logwatch: { files: 'lw:files', dirty: 'lw:dirty', since: 'lw:since', paused: 'lw:paused', review: 'lw:review' },
+  // Слежение за папкой Logs (logwatch.ts): размеры/время файлов, неприменённые папки, пауза, режимы без решения в окне первого чтения,
+  // чей прогресс вели последним, до какого события применили (по владельцам), события квестов не из справочника (по владельцам).
+  // since — старый формат без владельца: достаётся первому владельцу, дальше не пишем
+  logwatch: { files: 'lw:files', dirty: 'lw:dirty', since: 'lw:since', paused: 'lw:paused', review: 'lw:review', owner: 'lw:owner', marks: 'lw:marks', unknown: 'lw:unknown' },
 } as const;
 
 /** Прокрутка списка: сохранить перед уходом на деталь, восстановить при возврате */

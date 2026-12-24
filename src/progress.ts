@@ -6,7 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameMode } from './api';
 import { getAuth, getClient, onAuth, useAuth } from './auth';
 import type { AuthState } from './auth';
+import { ownerLock } from './account';
 import { exclusiveCleanup, uploadPlan, withSideMarks } from './questAvail';
+import { saveKey } from './storage';
 
 type Marks = Record<string, true>;
 
@@ -22,8 +24,28 @@ export function readLocal(mode: GameMode): Marks {
     return out;
   } catch { return {}; }
 }
-function writeLocal(mode: GameMode, m: Marks) {
-  try { localStorage.setItem(localKey(mode), JSON.stringify(m)); } catch { /* ignore */ }
+
+// Без аккаунта: изменения, которые хранилище не приняло (переполнено, запрещено). Живут, пока открыта вкладка,
+// и дописываются при следующей правке или по «Повторить».
+const LOCAL_FAIL = 'браузер не сохранил отметки на устройстве: хранилище переполнено или недоступно';
+const localUnsaved: Record<GameMode, Record<string, boolean>> = { regular: {}, pve: {} };
+const localListeners = new Set<(mode: GameMode) => void>();
+const isEmpty = (o: object) => !Object.keys(o).length;
+
+/** Отметки устройства на сейчас: то, что лежит в хранилище (могла записать и другая вкладка), и не записанное нами */
+function freshLocal(mode: GameMode): Marks {
+  const m = readLocal(mode);
+  for (const [id, v] of Object.entries(localUnsaved[mode])) if (v) m[id] = true; else delete m[id];
+  return m;
+}
+/** Записать изменения поверх свежих отметок устройства. false — хранилище не приняло, изменения остались в памяти. */
+function saveLocal(mode: GameMode, changes: [string, boolean][]): boolean {
+  const all = { ...localUnsaved[mode], ...Object.fromEntries(changes) };
+  localUnsaved[mode] = all;
+  const ok = saveKey(localKey(mode), JSON.stringify(freshLocal(mode)));
+  if (ok) localUnsaved[mode] = {};
+  localListeners.forEach((l) => l(mode));
+  return ok;
 }
 
 /** Отметки из старой версии (общие для PvP и PvE). Учитываются только true. */
@@ -42,10 +64,9 @@ export function archiveLegacy() {
   } catch { /* ignore */ }
 }
 
+/** Добавить отметки на устройство. Не записались — бросает ошибку. */
 export function addLocal(mode: GameMode, ids: string[]) {
-  const m = readLocal(mode);
-  for (const id of ids) m[id] = true;
-  writeLocal(mode, m);
+  if (!saveLocal(mode, ids.map((id) => [id, true]))) throw new Error(LOCAL_FAIL);
 }
 
 // ---------- сервер ----------
@@ -116,41 +137,72 @@ export async function uploadMarks(mode: GameMode, userId: string, ids: string[])
 // Желаемое значение каждой несохранённой отметки лежит в localStorage — переживает F5 и потерю сети.
 // Пишем пачками и по одной пачке за раз: следующая уходит только после ответа на предыдущую,
 // поэтому записи одного ключа не обгоняют друг друга, а побеждает последнее значение.
-// Несколько вкладок: в localStorage каждая дописывает свои ключи поверх общего значения и удаляет
-// только подтверждённые; несохранённое из других вкладок показываем (foreign), но не отправляем.
+// Несколько вкладок: каждая отметка лежит в localStorage отдельной записью «pending:режим:игрок:ключ» = 1 или 0.
+// Общего списка нет намеренно: вкладка, переписавшая его по устаревшей копии, возвращала бы уже подтверждённые
+// отметки или стирала чужие. Несохранённое из других вкладок показываем (foreign), но не отправляем.
+// Там всегда последнее по времени значение ключа, поэтому перед отправкой сверяемся с ним (reconcile).
 type Pending = Record<string, boolean>;
 type Queue = {
   pending: Pending;                                   // ключ → желаемое значение, ещё не подтверждено сервером
   foreign: Pending;                                   // несохранённое другими вкладками (только показ)
   written: Map<string, { seq: number; v: boolean }>;  // что и когда подтверждено (для чтения, идущего параллельно)
-  inherited: Set<string>;                             // ключи из localStorage, не правленные в этой вкладке
+  volatile: Set<string>;                              // ключи, которые не удалось записать в localStorage: есть только в памяти
   rejected: Set<string>;                              // ключи, которые сервер отклонил окончательно
   rejectError: string | null;
   sending: Set<string>;                               // ключи, запрос по которым сейчас в пути
   tried: Set<string>;                                 // ключи, хоть раз переданные на сервер без подтверждения:
                                                       // запрос мог дойти (ответ потерян, удаление прошло раньше вставки)
   seq: number; error: string | null; running: Promise<void> | null;
-  listeners: Set<(foreign?: Pending) => void>;
+  listeners: Set<(foreign?: Pending, lost?: boolean) => void>;
 };
 const queues = new Map<string, Queue>();
 const pendingKey = (mode: GameMode, userId: string) => `pending:${mode}:${userId}`;
 
-function readPending(k: string): Pending {
+/** Старый формат: все отметки одним JSON. Читаем и разбираем, новое в него не пишем */
+function readOldPending(k: string): Pending {
   const out: Pending = {};
   try {
     for (const [id, v] of Object.entries(JSON.parse(localStorage.getItem(k) || '{}'))) if (typeof v === 'boolean') out[id] = v;
   } catch { /* ignore */ }
   return out;
 }
-/** Слить в localStorage: set — свои новые значения поверх, drop — убрать, если значение то же */
-function mergePending(k: string, set: [string, boolean][], drop: [string, boolean][] = []) {
+function readPending(k: string): Pending {
+  const out = readOldPending(k);
+  const pre = k + ':';
   try {
-    const cur = readPending(k);
-    for (const [id, v] of set) cur[id] = v;
-    for (const [id, v] of drop) if (cur[id] === v) delete cur[id];
-    if (Object.keys(cur).length) localStorage.setItem(k, JSON.stringify(cur));
-    else localStorage.removeItem(k);
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) { const x = localStorage.key(i); if (x?.startsWith(pre)) keys.push(x); }
+    for (const x of keys) {
+      const raw = localStorage.getItem(x);
+      if (raw === '1' || raw === '0') out[x.slice(pre.length)] = raw === '1';
+    }
   } catch { /* ignore */ }
+  return out;
+}
+/** Убрать из старого списка ключи (со значением v; undefined — с любым) */
+function dropOld(k: string, items: [string, boolean | undefined][]) {
+  const old = readOldPending(k);
+  const gone = items.filter(([id, v]) => id in old && (v === undefined || old[id] === v));
+  if (!gone.length) return;
+  for (const [id] of gone) delete old[id];
+  if (isEmpty(old)) localStorage.removeItem(k); else saveKey(k, JSON.stringify(old));
+}
+/** Убрать из localStorage значения, которые больше не ждут отправки; другое значение (записала другая вкладка) остаётся */
+function dropPending(k: string, items: [string, boolean][]) {
+  try {
+    for (const [id, v] of items) if (localStorage.getItem(`${k}:${id}`) === (v ? '1' : '0')) localStorage.removeItem(`${k}:${id}`);
+    dropOld(k, items);
+  } catch { /* хранилище недоступно */ }
+}
+/** Положить свои значения в localStorage. Не записалось — ключ живёт только в памяти (volatile), а прежнее его
+ *  значение убираем: иначе после F5 оно ушло бы на сервер вместо нового. */
+function persist(q: Queue, k: string, set: [string, boolean][]) {
+  for (const [id, v] of set) {
+    if (saveKey(`${k}:${id}`, v ? '1' : '0')) { q.volatile.delete(id); continue; }
+    q.volatile.add(id);
+    try { localStorage.removeItem(`${k}:${id}`); } catch { /* хранилище недоступно */ }
+  }
+  try { dropOld(k, set.map(([id]) => [id, undefined])); } catch { /* хранилище недоступно */ }
 }
 
 function queueOf(mode: GameMode, userId: string): Queue {
@@ -158,31 +210,57 @@ function queueOf(mode: GameMode, userId: string): Queue {
   let q = queues.get(k);
   if (!q) {
     const pending = readPending(k);
-    q = { pending, foreign: {}, written: new Map(), inherited: new Set(Object.keys(pending)), rejected: new Set(), rejectError: null, sending: new Set(),
+    q = { pending, foreign: {}, written: new Map(), volatile: new Set(), rejected: new Set(), rejectError: null, sending: new Set(),
       // Несохранённое из прошлой загрузки страницы могло уже уйти на сервер — считаем отправленным
       tried: new Set(Object.keys(pending)), seq: 0, error: null, running: null, listeners: new Set() };
     queues.set(k, q);
   }
   return q;
 }
-const notify = (q: Queue, foreign?: Pending) => q.listeners.forEach((l) => l(foreign));
+const notify = (q: Queue, foreign?: Pending, lost?: boolean) => q.listeners.forEach((l) => l(foreign, lost));
 
-/** Другая вкладка поменяла свой несохранённый список: берём из него то, чего нет у нас.
- *  Унаследованные ключи (взяты из localStorage, здесь не правились) сверяем с ним: значение
- *  сменилось — берём новое, ключ исчез (другая вкладка сохранила) — не досылаем устаревшее. */
+/** Сверить свой несохранённый список с localStorage: значение сменила другая вкладка — берём новое; ключ исчез
+ *  (она его сохранила) — не досылаем устаревшее. lost — такие ключи были: что на сервере, знает только он. */
+function reconcile(q: Queue, k: string): { changed: boolean; lost: boolean } {
+  const ls = readPending(k);
+  const n = { ...q.pending };
+  let changed = false, lost = false;
+  for (const id of Object.keys(n)) {
+    // Свой volatile-ключ в хранилище не лежит; если он там есть — его позже записала другая вкладка
+    if (q.volatile.has(id)) { if (!(id in ls)) continue; q.volatile.delete(id); }
+    if (ls[id] === n[id]) continue;
+    changed = true;
+    if (id in ls) { n[id] = ls[id]; q.tried.add(id); } // та вкладка могла уже отправить
+    else { delete n[id]; q.tried.delete(id); lost = true; }
+  }
+  if (changed) { q.pending = n; if (isEmpty(n)) q.error = null; }
+  const f: Pending = {};
+  for (const [id, v] of Object.entries(ls)) if (!(id in n)) f[id] = v;
+  q.foreign = f;
+  return { changed, lost };
+}
+
+/** Другая вкладка поменяла свой несохранённый список: сверяемся и показываем то, чего нет у нас */
 function syncForeign(mode: GameMode, userId: string) {
   const q = queueOf(mode, userId);
-  const ls = readPending(pendingKey(mode, userId));
-  const n = { ...q.pending };
-  for (const id of [...q.inherited]) {
-    if (id in ls) n[id] = ls[id];
-    else { delete n[id]; q.inherited.delete(id); }
-  }
-  q.pending = n;
-  const f: Pending = {};
-  for (const [id, v] of Object.entries(ls)) if (!(id in q.pending)) f[id] = v;
-  q.foreign = f;
-  notify(q, f);
+  const { lost } = reconcile(q, pendingKey(mode, userId));
+  notify(q, q.foreign, lost);
+}
+
+// Каждая отметка — отдельное событие storage, а импорт пишет их сотнями: первое применяем сразу, остальные разом
+const SYNC_MS = 50;
+const syncing = new Map<string, boolean>(); // ключ очереди → за время паузы пришло что-то ещё
+/** Обработчик события storage: касается ли оно несохранённого этого игрока, и если да — сверяемся */
+function onPendingEvent(key: string | null, mode: GameMode, userId: string) {
+  const k = pendingKey(mode, userId);
+  if (key !== null && key !== k && !key.startsWith(k + ':')) return;
+  if (syncing.has(k)) { syncing.set(k, true); return; }
+  const run = () => {
+    syncing.set(k, false);
+    setTimeout(() => { const again = syncing.get(k); syncing.delete(k); if (again) run(); }, SYNC_MS);
+    syncForeign(mode, userId);
+  };
+  run();
 }
 
 /** Отправить всё несохранённое. Промис завершается, когда очередь пуста, или с ошибкой (временной). */
@@ -198,12 +276,12 @@ function flush(mode: GameMode, userId: string): Promise<void> {
     const n = { ...q.pending };
     q.seq++;
     for (const [id, v] of part) {
-      if (n[id] === v) { delete n[id]; q.inherited.delete(id); }
+      if (n[id] === v) { delete n[id]; q.volatile.delete(id); }
       q.written.set(id, { seq: q.seq, v });
       q.tried.delete(id); // на сервере теперь точно v
     }
     q.pending = n; q.error = null;
-    mergePending(k, [], part);
+    dropPending(k, part);
     notify(q);
   };
   // Пачку, которую сервер отклонил, делим пополам до одиночных ключей; одиночный — убираем из очереди.
@@ -232,7 +310,7 @@ function flush(mode: GameMode, userId: string): Promise<void> {
       const sig = e.code + '|' + e.message;
       if (last && last.sig === sig && last.id !== id) {
         const prev = last;
-        if (!(prev.id in q.pending)) { q.pending = { ...q.pending, [prev.id]: prev.v }; mergePending(k, [[prev.id, prev.v]]); }
+        if (!(prev.id in q.pending)) { q.pending = { ...q.pending, [prev.id]: prev.v }; persist(q, k, [[prev.id, prev.v]]); }
         q.tried.add(prev.id); // ключ уже уходил на сервер: откат должен идти записью, а не снятием с очереди
         q.rejected.delete(prev.id);
         if (!q.rejected.size) q.rejectError = null;
@@ -246,12 +324,12 @@ function flush(mode: GameMode, userId: string): Promise<void> {
       if (q.pending[id] === v) {
         const n = { ...q.pending };
         delete n[id];
-        q.pending = n;
+        q.pending = n; q.volatile.delete(id);
         q.rejected.add(id); q.rejectError = e.message;
       }
       q.error = null;
       q.tried.delete(id); // одиночный ключ отклонён — сервер его не применил
-      mergePending(k, [], part);
+      dropPending(k, part);
       notify(q);
     }
   };
@@ -259,6 +337,9 @@ function flush(mode: GameMode, userId: string): Promise<void> {
   q.running = (async () => {
     try {
       for (;;) {
+        // Событие storage могло ещё не прийти, а другая вкладка — уже поменять или сохранить эти ключи
+        const { changed, lost } = reconcile(q, k);
+        if (changed) notify(q, q.foreign, lost);
         const part = Object.entries(q.pending).slice(0, UPSERT_CHUNK);
         if (!part.length) break;
         await send(part);
@@ -278,8 +359,8 @@ function flush(mode: GameMode, userId: string): Promise<void> {
 function enqueue(mode: GameMode, userId: string, changes: [string, boolean][]): Promise<void> {
   const q = queueOf(mode, userId);
   q.pending = { ...q.pending };
-  for (const [id, v] of changes) { q.pending[id] = v; delete q.foreign[id]; q.rejected.delete(id); q.inherited.delete(id); }
-  mergePending(pendingKey(mode, userId), changes);
+  for (const [id, v] of changes) { q.pending[id] = v; delete q.foreign[id]; q.rejected.delete(id); }
+  persist(q, pendingKey(mode, userId), changes);
   notify(q);
   return flush(mode, userId);
 }
@@ -292,38 +373,43 @@ function dropUnsent(mode: GameMode, userId: string, items: [string, boolean][]):
   const drop = items.filter(([id, v]) => q.pending[id] === v && !q.sending.has(id) && !q.tried.has(id));
   if (!drop.length) return new Set();
   const n = { ...q.pending };
-  for (const [id] of drop) { delete n[id]; q.inherited.delete(id); }
+  for (const [id] of drop) { delete n[id]; q.volatile.delete(id); }
   q.pending = n;
   if (!Object.keys(n).length) q.error = null;
-  mergePending(pendingKey(mode, userId), [], drop);
+  dropPending(pendingKey(mode, userId), drop);
   notify(q);
   return new Set(drop.map(([id]) => id));
 }
 
 /** Лёгкая подписка на очередь сохранений (для значка в шапке): без чтения прогресса с сервера.
- *  unsaved — сколько отметок ещё не ушло в аккаунт, error — последняя ошибка записи, retry — отправить снова. */
+ *  unsaved — сколько отметок ещё не ушло в аккаунт, error — последняя ошибка записи, retry — отправить снова.
+ *  Без userId — то же про отметки на устройстве, которые не приняло хранилище. */
 export function useSaveState(mode: GameMode, userId?: string | null) {
   const [, rerender] = useState(0);
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      const l = () => rerender((x) => x + 1);
+      localListeners.add(l);
+      return () => { localListeners.delete(l); };
+    }
     const q = queueOf(mode, userId);
-    const k = pendingKey(mode, userId);
     const f = () => rerender((x) => x + 1);
     q.listeners.add(f);
     // Сверяемся с другими вкладками: то, что они уже сохранили, у нас несохранённым не считается
     syncForeign(mode, userId);
     f(); // очередь могла измениться между отрисовкой и подпиской
-    const storage = (e: StorageEvent) => { if (e.key === k) syncForeign(mode, userId); };
+    const storage = (e: StorageEvent) => onPendingEvent(e.key, mode, userId);
     window.addEventListener('storage', storage);
     return () => { q.listeners.delete(f); window.removeEventListener('storage', storage); };
   }, [mode, userId]);
   const retry = useCallback(() => {
-    if (!userId) return;
+    if (!userId) { saveLocal(mode, []); return; }
     syncForeign(mode, userId);
     flush(mode, userId).catch(noop);
   }, [mode, userId]);
   const q = userId ? queueOf(mode, userId) : null;
-  return { unsaved: q ? Object.keys(q.pending).length : 0, error: q?.error || null, retry };
+  if (!q) { const n = Object.keys(localUnsaved[mode]).length; return { unsaved: n, error: n ? LOCAL_FAIL : null, retry }; }
+  return { unsaved: Object.keys(q.pending).length, error: q.error, retry };
 }
 
 /** Наложить на отметки то, что ещё не сохранено (своё и других вкладок), и то, что подтверждено после sinceSeq */
@@ -336,7 +422,7 @@ function overlay(m: Marks, q: Queue, sinceSeq: number) {
 
 const noop = () => { /* ошибку показывает saveError */ };
 /** Отклонённый промис, который не считается «необработанным», если вызывающий его не ждёт */
-const quietReject = (msg: string) => { const p = Promise.reject(new Error(msg)); p.catch(noop); return p; };
+const quietReject = (msg: string) => { const p: Promise<number> = Promise.reject(new Error(msg)); p.catch(noop); return p; };
 
 // ---------- хук для страницы квестов ----------
 export type ProgressSource = 'local' | 'account';
@@ -374,17 +460,36 @@ export type MarkEdit = { saved: Promise<number>; undo: (() => UndoResult) | null
 /** Записать изменения отметок как есть (без побочных): account — в очередь аккаунта, иначе на устройство.
  *  Для отката undoOf — ключи, которые лежали в очереди ещё до исходной правки: их пишем заново; остальные,
  *  если их ни разу не передавали на сервер, просто снимаем с очереди (не пишем туда-обратно).
- *  queued в ответе — такие ключи для будущего отката этой правки. next — новые отметки. */
+ *  queued в ответе — такие ключи для будущего отката этой правки. next — новые отметки.
+ *  saved: 0 — всё сохранено (сервером или на устройстве); N > 0 — столько отметок сервер отклонил насовсем;
+ *  отклонён — не сохранено: сеть, временный отказ сервера (отметки ждут в очереди) или хранилище устройства. */
 export function commitMarks(mode: GameMode, account: string | null, cur: Record<string, true>, all: Changes, undoOf?: Set<string>) {
   const queued = new Set<string>();
   const { next, real, prev } = diffMarks(cur, all);
-  if (!real.length) return { saved: Promise.resolve(0), next, prev, queued };
-  if (!account) { writeLocal(mode, next); return { saved: Promise.resolve(0), next, prev, queued }; }
+  const ids = Object.keys(all);
+  if (!account) {
+    // Менять нечего, но прошлая запись этих же отметок не удалась — «сохранено» ответить нельзя, пишем ещё раз
+    if (!real.length && !ids.some((id) => id in localUnsaved[mode])) return { saved: Promise.resolve(0), next, prev, queued };
+    // Пишем только свои изменения поверх свежих отметок: копия этой вкладки могла отстать от другой
+    const saved = saveLocal(mode, real) ? Promise.resolve(0) : quietReject(LOCAL_FAIL);
+    return { saved, next: freshLocal(mode), prev, queued };
+  }
   const q = queueOf(mode, account);
+  // То же для аккаунта: отметки уже на экране, но ещё не на сервере — досылаем и ждём; отклонённые насовсем считаем
+  const changed = new Set(real.map(([id]) => id));
+  const waiting = ids.filter((id) => !changed.has(id) && (id in q.pending || id in q.foreign));
+  if (!real.length) {
+    const saved = (waiting.length ? enqueue(mode, account, waiting.map((id) => [id, all[id]])) : Promise.resolve())
+      .then(() => ids.filter((id) => q.rejected.has(id)).length);
+    saved.catch(noop);
+    return { saved, next, prev, queued };
+  }
   for (const [id] of real) if (id in q.pending || id in q.foreign) queued.add(id);
   const dropped = undoOf ? dropUnsent(mode, account, real.filter(([id]) => !undoOf.has(id)).map(([id, v]) => [id, !v])) : new Set<string>();
-  const send = real.filter(([id]) => !dropped.has(id));
-  const saved = (send.length ? enqueue(mode, account, send) : Promise.resolve()).then(() => send.filter(([id]) => q.rejected.has(id)).length);
+  // Вместе с новыми — те, что уже на экране, но ещё не сохранены: иначе «сохранено» было бы неправдой
+  const send = [...real.filter(([id]) => !dropped.has(id)), ...waiting.map((id): [string, boolean] => [id, all[id]])];
+  const sent = ids.filter((id) => !dropped.has(id));
+  const saved = (send.length ? enqueue(mode, account, send) : Promise.resolve()).then(() => sent.filter((id) => q.rejected.has(id)).length);
   saved.catch(noop); // вызывающий может не ждать — ошибку покажет saveError
   return { saved, next, prev, queued };
 }
@@ -400,14 +505,22 @@ export function queueSnapshot(mode: GameMode, userId: string) {
 type Peer = { mode: GameMode; account: string | null; sync: (prev: MarkDiff) => void };
 const peers = new Set<Peer>();
 
+// Вернулись на вкладку — перечитываем аккаунт (отметки могли поменять на другом устройстве), но не чаще
+const REREAD_MS = 60_000;
+
 export function useProgress(mode: GameMode) {
   const auth = useAuth();
   const account = auth.status === 'allowed' && auth.userId ? auth.userId : null;
   const source: ProgressSource = account ? 'account' : 'local';
 
   const [done, setDone] = useState<Marks>(() => readLocal(mode));
-  const [loading, setLoading] = useState(false);
+  const [reading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Чей прогресс прочитан и на экране. Вход подтвердился — до первого чтения (в том числе в кадре до эффекта)
+  // на экране ещё отметки устройства, менять их как отметки аккаунта нельзя.
+  const owner = `${mode}|${account || ''}`;
+  const [readFor, setReadFor] = useState<string | null>(null);
+  const loading = reading || (!!account && readFor !== owner && !loadError);
   const gen = useRef(0);
   const doneRef = useRef(done);
   doneRef.current = done;
@@ -415,11 +528,24 @@ export function useProgress(mode: GameMode) {
   loadErrorRef.current = loadError;
 
   const apply = (n: Marks) => { doneRef.current = n; setDone(n); };
+  const busy = useRef(false);  // идёт обычная загрузка (reload)
+  const readAt = useRef(0);    // когда последний раз читали аккаунт
+
+  /** Прочитанное с сервера → на экран: поверх — несохранённое и сохранённое за время чтения */
+  const accept = (m: Marks, q: Queue, since: number, account: string) => {
+    overlay(m, q, since);
+    // Задвоенные уровень/лояльность (после переноса или старой гонки записей) чистим
+    const fix = Object.entries(exclusiveCleanup(m));
+    for (const [id] of fix) delete m[id];
+    apply(m);
+    if (fix.length) enqueue(mode, account, fix).catch(noop);
+  };
 
   const reload = useCallback(async () => {
     const my = ++gen.current;
     setLoadError(null);
-    if (!account) { apply(readLocal(mode)); setLoading(false); return; }
+    if (!account) { busy.current = false; apply(freshLocal(mode)); setReadFor(owner); setLoading(false); return; }
+    busy.current = true; readAt.current = Date.now();
     setLoading(true);
     const q = queueOf(mode, account);
     // Сначала сверяемся с несохранённым других вкладок, потом досылаем своё — независимо от того, удастся ли чтение
@@ -429,12 +555,8 @@ export function useProgress(mode: GameMode) {
     try {
       const m = await fetchRemote(mode, account);
       if (my !== gen.current) return;
-      overlay(m, q, since);
-      // Задвоенные уровень/лояльность (после переноса или старой гонки записей) чистим
-      const fix = Object.entries(exclusiveCleanup(m));
-      for (const [id] of fix) delete m[id];
-      apply(m);
-      if (fix.length) enqueue(mode, account, fix).catch(noop);
+      accept(m, q, since, account);
+      setReadFor(owner);
     } catch (e: any) {
       if (my !== gen.current) return;
       // Прогресс из аккаунта не прочитан: правка заблокирована, показываем хотя бы несохранённое поверх того, что есть
@@ -443,35 +565,71 @@ export function useProgress(mode: GameMode) {
       apply(m);
       setLoadError(e?.message || String(e));
     } finally {
-      if (my === gen.current) setLoading(false);
+      if (my === gen.current) { busy.current = false; setLoading(false); }
     }
-  }, [mode, account]);
+  }, [mode, account]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { reload(); }, [reload]);
+
+  /** Перечитать аккаунт незаметно: без «Загружаю…» и блокировки; не вышло — остаётся то, что на экране */
+  const reread = useCallback(async () => {
+    if (!account || busy.current) return;
+    const my = ++gen.current;
+    readAt.current = Date.now();
+    const q = queueOf(mode, account);
+    const since = q.seq;
+    try {
+      const m = await fetchRemote(mode, account);
+      if (my === gen.current) accept(m, q, since, account);
+    } catch (e: any) { console.warn('quest_progress: не перечитан', e?.message || e); }
+  }, [mode, account]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Состояние очереди (несохранённые отметки и ошибки) — общее для всех страниц
   const [, rerender] = useState(0);
   useEffect(() => {
-    if (!account) return;
+    if (!account) {
+      // Отметки на устройстве поменяли: другая вкладка, перенос старых отметок, соседний экземпляр
+      const l = (m: GameMode) => { if (m === mode) apply(freshLocal(mode)); };
+      const storage = (e: StorageEvent) => { if (e.key === localKey(mode) || e.key === null) apply(freshLocal(mode)); };
+      localListeners.add(l);
+      window.addEventListener('storage', storage);
+      return () => { localListeners.delete(l); window.removeEventListener('storage', storage); };
+    }
     const q = queueOf(mode, account);
-    const k = pendingKey(mode, account);
-    const f = (foreign?: Pending) => {
+    const f = (foreign?: Pending, lost?: boolean) => {
       if (foreign) { const m = { ...doneRef.current }; overlay(m, q, Infinity); apply(m); }
       rerender((x) => x + 1);
+      // Наш ключ сохранила другая вкладка: какое значение на сервере, узнаём у него
+      if (lost) { if (busy.current) reload(); else reread(); }
     };
     q.listeners.add(f);
     // Сеть вернулась — досылаем; если прогресс не прочитался — читаем заново
     const online = () => { if (loadErrorRef.current) reload(); else flush(mode, account).catch(noop); };
-    const storage = (e: StorageEvent) => { if (e.key === k) syncForeign(mode, account); };
+    const storage = (e: StorageEvent) => onPendingEvent(e.key, mode, account);
+    // Вернулись на вкладку: досылаем своё и смотрим, что изменилось на других устройствах
+    const back = () => {
+      if (document.visibilityState !== 'visible' || busy.current || Date.now() - readAt.current < REREAD_MS) return;
+      if (loadErrorRef.current) { reload(); return; }
+      syncForeign(mode, account);
+      flush(mode, account).catch(noop);
+      if (Date.now() - readAt.current >= REREAD_MS) reread(); // syncForeign мог уже начать чтение
+    };
     window.addEventListener('online', online);
     window.addEventListener('storage', storage);
-    return () => { q.listeners.delete(f); window.removeEventListener('online', online); window.removeEventListener('storage', storage); };
-  }, [mode, account, reload]);
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      q.listeners.delete(f);
+      window.removeEventListener('online', online); window.removeEventListener('storage', storage);
+      window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back);
+    };
+  }, [mode, account, reload, reread]);
 
-  // Править можно, когда отметки загружены (в аккаунте — прочитаны с сервера)
-  const canEdit = !loading && !(account && loadError);
-  const canEditRef = useRef(canEdit);
-  canEditRef.current = canEdit;
+  // Править можно, когда известно, чьи это отметки, и они загружены (в аккаунте — прочитаны с сервера)
+  const locked = ownerLock(auth) || (loading || (account && loadError) ? 'Прогресс из аккаунта не загружен — отметки пока нельзя менять' : null);
+  const canEdit = !locked;
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
 
   const accountRef = useRef(account);
   accountRef.current = account;
@@ -493,7 +651,7 @@ export function useProgress(mode: GameMode) {
 
   /** Записать изменения как есть (без побочных отметок); см. commitMarks */
   const commit = useCallback((all: Changes, undoOf?: Set<string>) => {
-    if (!canEditRef.current) return { saved: quietReject('прогресс из аккаунта не загружен — отметки пока нельзя менять'), prev: [] as MarkDiff, queued: new Set<string>() };
+    if (lockedRef.current) return { saved: quietReject(lockedRef.current), prev: [] as MarkDiff, queued: new Set<string>() };
     const r = commitMarks(mode, account, doneRef.current, all, undoOf);
     if (r.prev.length) {
       apply(r.next);
@@ -502,10 +660,17 @@ export function useProgress(mode: GameMode) {
     return r;
   }, [mode, account]);
 
+  /** Отметки, от которых считаем изменение: без аккаунта — свежие с устройства (другая вкладка могла их поменять) */
+  const current = useCallback(() => {
+    if (!account && !lockedRef.current) apply(freshLocal(mode));
+    return doneRef.current;
+  }, [mode, account]);
+
   /** Как setMarks, но с откатом: undo возвращает прежние значения именно тех ключей, что поменялись
    *  (вместе с побочными «a:»/«f:»), если их с тех пор не меняли ещё раз. */
   const setMarksUndoable = useCallback((changes: Changes | ((cur: Record<string, true>) => Changes)): MarkEdit => {
-    const all = withSideMarks(typeof changes === 'function' ? changes(doneRef.current) : changes);
+    const cur = current();
+    const all = withSideMarks(typeof changes === 'function' ? changes(cur) : changes);
     const { saved, prev, queued } = commit(all);
     if (!prev.length) return { saved, undo: null };
     const who = account;
@@ -513,32 +678,34 @@ export function useProgress(mode: GameMode) {
     const undo = (): UndoResult => {
       // Сменился вход — откат относится к чужому аккаунту
       if (used || accountRef.current !== who) return 'gone';
-      if (!canEditRef.current) return 'busy';
+      if (lockedRef.current) return 'busy';
       used = true;
-      commit(undoChanges(doneRef.current, prev), queued).saved.catch(noop);
+      commit(undoChanges(current(), prev), queued).saved.catch(noop);
       return 'ok';
     };
     return { saved, undo };
-  }, [commit, account]);
+  }, [commit, current, account]);
 
   /** Задать сразу несколько отметок (например, уровни модуля убежища). changes можно посчитать
-   *  от текущих отметок функцией. В аккаунте промис завершается, когда всё отправлено, или с ошибкой;
-   *  результат — сколько из этих отметок сервер не принял окончательно. */
+   *  от текущих отметок функцией. Промис завершается, когда всё сохранено (в аккаунте — подтверждено сервером);
+   *  результат — сколько из этих отметок сервер не принял окончательно. Не сохранено или правка сейчас
+   *  запрещена — промис отклонён с причиной. */
   const setMarks = useCallback((changes: Changes | ((cur: Record<string, true>) => Changes)): Promise<number> =>
     setMarksUndoable(changes).saved, [setMarksUndoable]);
 
   const toggle = useCallback((id: string) => {
-    setMarks((cur) => ({ [id]: !cur[id] })).catch(noop);
+    const v = !doneRef.current[id]; // то, что видел игрок: свежие отметки могут отличаться
+    setMarks({ [id]: v }).catch(noop);
   }, [setMarks]);
 
   const retry = useCallback(() => {
-    if (account) flush(mode, account).catch(noop);
+    if (account) flush(mode, account).catch(noop); else saveLocal(mode, []);
   }, [mode, account]);
 
   const q = account ? queueOf(mode, account) : null;
   // «Не сохранено» показываем, только если запись не удалась (пока запрос идёт, это не ошибка)
-  const unsaved: Changes = q?.error ? q.pending : {};
-  const saveError = q?.error || null;
+  const unsaved: Changes = q ? (q.error ? q.pending : {}) : localUnsaved[mode];
+  const saveError = q ? q.error : isEmpty(localUnsaved[mode]) ? null : LOCAL_FAIL;
   // Отметки, которые сервер не принял окончательно (убраны из очереди)
   const rejected = q ? q.rejected.size : 0;
   const rejectError = q?.rejectError || null;

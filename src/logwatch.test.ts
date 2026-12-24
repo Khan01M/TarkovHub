@@ -140,7 +140,7 @@ describe('planAuto — что применить автоматически', ()
 
 describe('autoToastText', () => {
   it('пустые части не пишем, режим — если не совпадает с выбранным', () => {
-    expect(autoToastText({ changes: {}, done: 2, taken: 1, failed: 0 }, 'pve', 'pve')).toBe('По логам: +2 выполнено, 1 взято');
-    expect(autoToastText({ changes: {}, done: 0, taken: 0, failed: 3 }, 'pve', 'regular')).toBe('По логам (PvE): 3 провалено');
+    expect(autoToastText({ done: 2, taken: 1, failed: 0 }, 'pve', 'pve')).toBe('По логам: +2 выполнено, 1 взято');
+    expect(autoToastText({ done: 0, taken: 0, failed: 3 }, 'pve', 'regular')).toBe('По логам (PvE): 3 провалено');
   });
 });

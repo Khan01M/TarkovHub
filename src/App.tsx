@@ -21,7 +21,8 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { ToastHost, toast, clearToast, hasUndoToast } from './components/Toast';
 import LogWatchApplier from './components/LogWatchApplier';
 import GlobalSearch, { REMOUNT_EVENT } from './components/GlobalSearch';
-import { useAuth, signIn, signOut } from './auth';
+import { useAuth, signIn, signOut, recheckAuth } from './auth';
+import { ownerLock } from './account';
 import { useSaveState } from './progress';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
 import { Icon } from './icons';
@@ -102,6 +103,7 @@ export default function App() {
       <ToastHost />
       {/* Слежение за папкой Logs: новые события применяются, пока открыт сайт, на любой странице */}
       <LogWatchApplier siteMode={mode} />
+      <MarksAlert mode={mode} />
       <ServerAlert />
       <main className="content" key={current.id + mode + visit}>
         <ErrorBoundary key={current.id + mode + visit}>
@@ -171,6 +173,35 @@ function MoreMenu({ variant, current }: { variant: 'top' | 'tab'; current: strin
 function logout() {
   signOut().then((ok) => { if (!ok) toast('Не удалось выйти — проверьте сеть и попробуйте ещё раз'); },
     (e) => { console.warn('signOut:', e); toast('Не удалось выйти — проверьте сеть и попробуйте ещё раз'); });
+}
+
+/** Почему отметки сейчас не меняются или не сохранились — на любой странице */
+function MarksAlert({ mode }: { mode: GameMode }) {
+  const a = useAuth();
+  const lock = ownerLock(a);
+  const local = useSaveState(mode, null);
+  const [slow, setSlow] = useState(false); // обычная проверка входа длится доли секунды — не мигаем
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (a.status !== 'loading') return;
+    const t = setTimeout(() => setSlow(true), 1500);
+    return () => clearTimeout(t);
+  }, [a.status]);
+  if (lock && a.status === 'loading') return slow ? <div className="alert info" role="status">{lock}.</div> : null;
+  if (lock) {
+    return (
+      <div className="alert" role="status">{lock}. Причина: {a.error}. Проверяем снова сами, пока сайт открыт.{' '}
+        <button className="btn small" disabled={busy} onClick={() => { setBusy(true); recheckAuth().finally(() => setBusy(false)); }}>{busy ? 'Проверяем…' : 'Повторить'}</button></div>
+    );
+  }
+  if (a.status !== 'allowed' && local.error) {
+    return (
+      <div className="alert" role="alert">Отметки не сохранились ({local.unsaved}): {local.error}. Они пропадут, если закрыть вкладку.{' '}
+        <button className="btn small" onClick={local.retry}>Повторить</button></div>
+    );
+  }
+  return null;
 }
 
 function AuthButton({ mode }: { mode: GameMode }) {

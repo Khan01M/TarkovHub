@@ -143,7 +143,7 @@ export default function Terminal() {
           {progress.source === 'account' ? <>Отметки сохраняются в аккаунте <b>{auth.name}</b> — друзья видят их в разделе «Команда».</> : <>Отметки сохраняются на этом устройстве.</>}
         </div>
       </div>
-      {progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
+      {progress.source === 'account' && progress.saveError && <div className="alert">Не удалось сохранить: {progress.saveError} <button className="btn small" onClick={progress.retry}>Повторить</button></div>}
       {progress.loadError && <div className="alert">Не удалось загрузить прогресс: {progress.loadError}. Пока он не загружен, отметки менять нельзя. <button className="btn small" onClick={progress.reload}>Повторить</button></div>}
 
       <nav className="chips pg-toc tm-toc" aria-label="Разделы страницы">
@@ -355,7 +355,7 @@ function TeamBlock({ progress, team, rule, setRule, spoilers }: {
   if (progress.source !== 'account') {
     return (
       <div className="card small muted">
-        {auth.status === 'signedOut' || auth.status === 'error'
+        {auth.status === 'signedOut' || (auth.status === 'error' && !auth.userId)
           ? <>Здесь видно, кто из друзей готов к Терминалу: на какой он главе, есть ли пропуск и выбран ли путь.
               Для этого все <button className="linkbtn" onClick={signIn}>входят через Discord</button> и отмечают свои шаги у себя.</>
           : auth.status === 'denied' ? <>У аккаунта <b>{auth.name}</b> нет доступа: вход только для игроков из списка.</>
