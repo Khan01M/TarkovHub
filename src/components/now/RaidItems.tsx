@@ -32,8 +32,10 @@ function taskNeeds(data: QuestData, current: QuestTask[], done: Record<string, b
   return out;
 }
 
-export default function RaidItems({ data, current, done, chosen, pick }: {
+export default function RaidItems({ data, current, done, chosen, pick, bare }: {
   data: QuestData; current: CurTask[]; done: Record<string, boolean>; chosen: string; pick: (map: string) => void;
+  /** Заголовок уже есть снаружи (свёрнутая строка «Рейда») */
+  bare?: boolean;
 }) {
   const [by, setBy] = useState<'map' | 'quest'>(() => { try { return (localStorage.getItem('raidBy') as 'map' | 'quest') || 'map'; } catch { return 'map'; } });
   const setByS = (v: 'map' | 'quest') => { setBy(v); try { localStorage.setItem('raidBy', v); } catch { /* ignore */ } };
@@ -97,7 +99,7 @@ export default function RaidItems({ data, current, done, chosen, pick }: {
   return (
     <div className="card ov-block ov-raid" id="ov-raid">
       <div className="ov-head">
-        <h3>Что взять в рейд</h3>
+        {!bare && <h3>Что взять в рейд</h3>}
         <div className="seg small-seg">
           <button className={by === 'map' ? 'on' : ''} onClick={() => setByS('map')}>По локациям</button>
           <button className={by === 'quest' ? 'on' : ''} onClick={() => setByS('quest')}>По квестам</button>
