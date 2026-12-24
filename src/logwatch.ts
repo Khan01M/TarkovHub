@@ -8,6 +8,7 @@
 // и покрыта тестами; работа с браузером — ниже, к window/document обращаемся только при вызове.
 import { useSyncExternalStore } from 'react';
 import type { GameMode, Task } from './api';
+import type { AuthState } from './auth';
 import { marksFromLogs, parseLogs, type LogResult } from './logimport';
 import { flag, json, readKey, writeKey, K } from './storage';
 
@@ -107,6 +108,10 @@ export function planAuto(r: LogResult, tasks: Task[], cur: Record<string, true>,
   return { changes, done: ids.length, taken: set('a:'), failed: set('f:') };
 }
 
+/** Можно ли применять сейчас: прогресс загружен и точно известно, чей он (аккаунт или это устройство) */
+export const canAutoApply = (p: { canEdit: boolean; auth: AuthState }) =>
+  p.canEdit && p.auth.status !== 'loading' && !(p.auth.status === 'error' && !!p.auth.userId);
+
 /** «По логам: +2 выполнено, 1 взят…» — пустые части не пишем */
 export function autoToastText(p: AutoPlan, mode: GameMode, siteMode: GameMode) {
   const parts = [p.done && `+${p.done} выполнено`, p.taken && `${p.taken} взято`, p.failed && `${p.failed} провалено`].filter(Boolean);
@@ -167,6 +172,9 @@ const readSeen = () => readKey<Seen>(ls(), K.logwatch.files, {}, json(isSeen));
 const writeSeen = (v: Seen) => writeKey<Seen>(ls(), K.logwatch.files, v, {}, json(isSeen));
 const readDirty = () => readKey<string[]>(ls(), K.logwatch.dirty, [], json(isList));
 const writeDirty = (v: string[]) => writeKey<string[]>(ls(), K.logwatch.dirty, v, [], json(isList));
+/** Режимы, по которым окно первого чтения ещё ждёт «Применить» или «Отмена» (переживает перезагрузку) */
+const readWaiting = () => readKey<string[]>(ls(), K.logwatch.review, [], json(isList));
+const writeWaiting = (v: string[]) => writeKey<string[]>(ls(), K.logwatch.review, v, [], json(isList));
 const readPaused = () => readKey(ls(), K.logwatch.paused, false, flag);
 const writePaused = (v: boolean) => writeKey(ls(), K.logwatch.paused, v, false, flag);
 /** Время последнего применённого события по режиму: более ранние события автоматически не применяем */
@@ -207,6 +215,8 @@ function set(p: Partial<WatchState>) {
 }
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 const snapshot = () => state;
+/** Текущее состояние вне React (тесты) */
+export const getWatchState = snapshot;
 
 /** Состояние слежения для компонентов */
 export function useLogWatch() {
@@ -262,8 +272,14 @@ function fail(e: unknown) {
 // baselining — идёт первое чтение: опрос в это время не запускаем (иначе применил бы всю историю без окна).
 let gen = 0;
 let baselining = false;
-/** Первое чтение после выбора папки: всё, что есть, — в окно «Применить», дальше — только новое */
-async function baseline() {
+const DAY_MS = 86_400_000; // запас на расхождение часов: время события — серверное, время файла — этого ПК
+/**
+ * Чтение папки целиком. Режим, за которым ещё не следили, — в окно «Применить» и ждёт решения.
+ * Режим, за которым уже следили (папку выбрали ещё раз), — события после since применяем сами, как при опросе.
+ * since здесь не двигаем: иначе всё, что не успели применить до перезагрузки, пропало бы молча.
+ * showAll — показать в окне и уже отслеживаемые режимы (папку выбрал игрок).
+ */
+async function baseline(showAll: boolean) {
   if (!handle) return;
   const my = ++gen;
   baselining = true;
@@ -273,9 +289,15 @@ async function baseline() {
     const { list, res } = await retryStale(async () => { const list = await walk(h); return { list, res: await parse(list) }; });
     if (my !== gen) return;
     writeSeen(pickChanged(list.map((x) => ({ path: x.path, size: x.file.size, mtime: x.file.lastModified })), {}).next);
-    writeDirty([]);
-    for (const r of res) setSince(r.mode, maxAt(r));
-    set({ busy: false, review: res.length ? res : null, empty: !res.length, checkedAt: Date.now(), pending: {} });
+    const waiting = res.filter((r) => !getSince(r.mode));
+    const pending: WatchState['pending'] = {};
+    for (const r of res) if (!waiting.includes(r) && maxAt(r) > getSince(r.mode)) pending[r.mode] = r;
+    // Пока не применили — помним папки, где могут быть события позже since (см. checkNow)
+    const from = Math.min(...Object.values(pending).map((r) => getSince(r.mode))) * 1000 - DAY_MS;
+    writeDirty([...new Set(list.filter((x) => x.file.lastModified >= from).map((x) => dirOf(x.path)))]);
+    writeWaiting(waiting.map((r) => r.mode));
+    const review = showAll ? res : waiting;
+    set({ busy: false, review: review.length ? review : null, empty: !res.length, checkedAt: Date.now(), pending });
   } catch (e) { if (my === gen) fail(e); } finally { if (my === gen) baselining = false; }
 }
 
@@ -284,7 +306,9 @@ let running = false;
 export async function checkNow() {
   if (!handle || state.status !== 'watching' || running || baselining) return;
   // Состояния файлов нет (очистили хранилище) — не применяем всю историю молча, а показываем окно
-  if (!Object.keys(readSeen()).length) { await baseline(); return; }
+  if (!Object.keys(readSeen()).length) { await baseline(true); return; }
+  // Вкладку закрыли, не ответив в окне первого чтения, — показываем его снова
+  if (readWaiting().some((m) => !state.review?.some((r) => r.mode === m))) { await baseline(false); return; }
   running = true;
   const my = gen;
   try {
@@ -299,11 +323,17 @@ export async function checkNow() {
     if (my !== gen) return;
     if (dirs.length) {
       const pending = { ...state.pending };
-      for (const r of res) pending[r.mode] = pending[r.mode] ? mergeResults(pending[r.mode]!, r) : r;
+      let review = state.review;
+      const waiting = readWaiting();
+      for (const r of res) {
+        // Окно режима ещё открыто — новое добавляем в него: примени мы только новое, since перескочил бы через старое
+        if (waiting.includes(r.mode) && review?.some((x) => x.mode === r.mode)) review = review.map((x) => (x.mode === r.mode ? mergeResults(x, r) : x));
+        else pending[r.mode] = pending[r.mode] ? mergeResults(pending[r.mode]!, r) : r;
+      }
       writeSeen(next);
       // Пока не применили — помним папки: если вкладку закроют раньше, перечитаем при следующем запуске
       if (res.length) writeDirty([...new Set([...readDirty(), ...dirs])]);
-      set({ pending, checkedAt: Date.now(), error: null });
+      set({ pending, review, checkedAt: Date.now(), error: null });
     } else {
       writeSeen(next);
       set({ checkedAt: Date.now(), error: null });
@@ -324,10 +354,21 @@ export function markApplied(mode: GameMode, r: LogResult) {
   if (!state.pending.regular && !state.pending.pve) writeDirty([]);
 }
 
-/** Окно первого чтения: убрать итог режима (применили или «Отмена») */
-export function closeReview(mode?: GameMode) {
-  const rest = mode ? (state.review || []).filter((r) => r.mode !== mode) : [];
-  set({ review: rest.length ? rest : null, empty: false });
+/** Окно первого чтения: по итогу r решили (применили или «Отмена») — убрать его, дальше только новое */
+export function closeReview(r: LogResult) {
+  const cur = state.review?.find((x) => x.mode === r.mode);
+  const rest = (state.review || []).filter((x) => x.mode !== r.mode);
+  const pending = { ...state.pending };
+  const waiting = readWaiting();
+  // Уже отслеживаемому режиму since не двигаем: его события применяются сами, и могли ещё не успеть
+  if (waiting.includes(r.mode)) {
+    setSince(r.mode, maxAt(r));
+    writeWaiting(waiting.filter((m) => m !== r.mode));
+    // Пока применяли, опрос добавил новое — его в r не было, применим отдельно
+    if (cur && maxAt(cur) > maxAt(r)) pending[r.mode] = cur;
+    if (!Object.keys(pending).length && !rest.length) writeDirty([]);
+  }
+  set({ review: rest.length ? rest : null, empty: false, pending });
 }
 
 // ---------- опрос по таймеру ----------
@@ -379,7 +420,7 @@ export async function pickFolder() {
   writePaused(false);
   try { await saveHandle(h); } catch { /* не сохранилось — проследим до закрытия вкладки */ }
   set({ status: 'watching', folder: h.name, error: null });
-  await baseline();
+  await baseline(true);
 }
 
 /** «Продолжить следить»: после перезапуска браузера (разрешение) или после паузы */
@@ -408,7 +449,7 @@ export async function disconnectWatch() {
   handle = null;
   gen++;
   baselining = false;
-  writeSeen({}); writeDirty([]); writePaused(false);
+  writeSeen({}); writeDirty([]); writeWaiting([]); writePaused(false);
   writeKey(ls(), K.logwatch.since, {}, {}, json(isSince));
   set({ status: 'off', folder: '', checkedAt: null, error: null, review: null, empty: false, pending: {} });
   try { await dropHandle(); } catch { /* ignore */ }

@@ -509,7 +509,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
     } catch (err: any) { setMsg('Не удалось прочитать логи: ' + (err?.message || err)); } finally { setBusy(false); }
   };
   const choose = () => { setMsg(null); pickFolder(); };
-  const closeRes = (m: GameMode) => (watch ? closeReview(m) : setLocalRes(null));
+  const closeRes = (r: LogResult) => (watch ? closeReview(r) : setLocalRes(null));
 
   // Применяем всё, что есть в логах, к текущему режиму: выполненные (+ предыдущие по цепочкам),
   // взятые сейчас («a:»), проваленные («f:»), а историю рейдов — на это устройство
@@ -526,7 +526,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
         (raids ? `, рейдов в истории: ${raids} (см. Обзор)` : '') + '.' +
         (notAccepted ? ` Сервер не принял отметок: ${notAccepted} — подробности в панели прогресса.` : '') +
         (watch ? ' Дальше новые квесты из логов отметятся сами, пока сайт открыт.' : ''));
-      closeRes(r.mode);
+      closeRes(r);
     } catch (err: any) {
       setMsg('Не удалось сохранить в аккаунт: ' + (err?.message || err) + '. Отметки остались на экране и на этом устройстве — нажмите «Повторить» в панели прогресса, когда появится связь.');
     } finally { setBusy(false); }
@@ -573,7 +573,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
           ) : (
             <button className="btn small" disabled={busy || !progress.canEdit} onClick={() => apply(r, fresh)}>Применить к {r.mode === 'pve' ? 'PvE' : 'PvP'}</button>
           )}
-          <button className="btn ghost small" disabled={busy} onClick={() => closeRes(r.mode)}>Отмена</button>
+          <button className="btn ghost small" disabled={busy} onClick={() => closeRes(r)}>Отмена</button>
         </div>
       </div>
     );

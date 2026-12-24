@@ -88,8 +88,8 @@ export const K = {
   bosses: { q: 's:bosses:q' },
   guides: { q: 's:guides:q', tag: 's:guides:tag' },
   promo: { scope: 'ui:promo:scope', hideUsed: 's:promo:hideUsed' },
-  // Слежение за папкой Logs (logwatch.ts): размеры/время файлов, неприменённые папки, время последнего события, пауза
-  logwatch: { files: 'lw:files', dirty: 'lw:dirty', since: 'lw:since', paused: 'lw:paused' },
+  // Слежение за папкой Logs (logwatch.ts): размеры/время файлов, неприменённые папки, время последнего события, пауза, режимы без решения в окне первого чтения
+  logwatch: { files: 'lw:files', dirty: 'lw:dirty', since: 'lw:since', paused: 'lw:paused', review: 'lw:review' },
 } as const;
 
 /** Прокрутка списка: сохранить перед уходом на деталь, восстановить при возврате */
