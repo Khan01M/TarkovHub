@@ -8,8 +8,6 @@ export type QuestFilterState = {
   /** Включён ли «Взяты вместе с» */
   together: boolean;
   onlyOpen: boolean;
-  /** Режим «по лояльности»: там торговец выбран всегда, это не фильтр */
-  byLoyalty: boolean;
   /** «Выполнили друзья» (страница передаёт true, только если есть команда) */
   friendsDone?: boolean;
 };
@@ -23,16 +21,15 @@ export type ActiveFilter = {
 
 export function activeFilters(f: QuestFilterState): ActiveFilter[] {
   const out: ActiveFilter[] = [];
-  // В «открытых» торговец — чипы сверху, в «списком» — выпадающий список в блоке фильтров
-  if (!f.byLoyalty && f.trader) out.push({ id: 'trader', label: f.trader, panel: !f.onlyOpen });
-  // Карта — так же: в «открытых» ряд чипов сверху, в «всех квестах» — выпадающий список в блоке
-  if (f.map) out.push({ id: 'map', label: mapLabel(f.map), panel: !f.onlyOpen });
+  // Торговец и карта — два списка над квестами, выбор виден и без чипа
+  if (f.trader) out.push({ id: 'trader', label: f.trader, panel: false });
+  if (f.map) out.push({ id: 'map', label: mapLabel(f.map), panel: false });
   if (f.kappa) out.push({ id: 'kappa', label: 'Нужны для Каппы', panel: true });
   // В «открытых» выполненных и так нет — флаг не мешает и не считается
   if (f.hideDone && !f.onlyOpen) out.push({ id: 'hideDone', label: 'Без выполненных', panel: true });
   if (f.friendsDone) out.push({ id: 'friendsDone', label: 'Выполнили друзья', panel: true });
   if (f.q.trim()) out.push({ id: 'q', label: `«${f.q.trim()}»`, panel: false });
-  if (f.together) out.push({ id: 'together', label: 'Взяты вместе', panel: false });
+  if (f.together) out.push({ id: 'together', label: 'Взяты вместе', panel: true });
   return out;
 }
 
@@ -99,7 +96,7 @@ export function countByMap(tasks: MapTask[]): { byMap: Map<string, number>; any:
 
 export type MapChip = { value: string; label: string; count: number };
 
-/** Чипы карт для «Открытых сейчас»: локации по алфавиту (порядок не прыгает от отметок), без нулевых,
+/** Карты для списка выбора: локации по алфавиту (порядок не прыгает от отметок), без нулевых,
  *  кроме выбранной; «Любая карта» — в конце, если такие квесты есть или она выбрана. «Все» рисует страница. */
 export function mapChips(counts: { byMap: Map<string, number>; any: number }, maps: string[], selected: string): MapChip[] {
   const out: MapChip[] = maps

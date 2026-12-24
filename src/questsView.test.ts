@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from './api';
 import { availabilityFor, forFaction } from './questAvail';
-import { holdId, listInexact, matchQuest, NO_HELD, outsideFilters, questNorm, statusNote, syncHeld } from './questsView';
+import { holdId, listInexact, matchQuest, NO_HELD, outsideFilters, PAGE, portion, questNorm, runs, statusNote, syncHeld } from './questsView';
 
 describe('holdId / syncHeld', () => {
   it('копит отмеченные при тех же фильтрах', () => {
@@ -85,6 +85,31 @@ describe('поиск по всем квестам', () => {
   });
   it('фракция не выбрана — квест фракции как обычный', () => {
     expect(statusNote(all[3], availabilityFor(all, done).bear, '')).toBe('');
+  });
+});
+
+describe('portion — первая порция списка', () => {
+  const many = Array.from({ length: 120 }, (_, i) => ({ id: `q${i}`, name: `Квест ${i}` }));
+  it('короткий список — целиком, длинный — первые limit', () => {
+    expect(portion(many.slice(0, 50), PAGE, '', null)).toHaveLength(50);
+    expect(portion(many, PAGE, '', null).map((t) => t.id)).toEqual(many.slice(0, PAGE).map((t) => t.id));
+    expect(portion(many, 2 * PAGE, '', null)).toHaveLength(100);
+    expect(portion(many, 3 * PAGE, '', null)).toHaveLength(120);
+  });
+  it('квест с названием ровно как запрос не теряется за порцией', () => {
+    const r = portion(many, PAGE, questNorm('Квест 99'), null);
+    expect(r).toHaveLength(PAGE + 1);
+    expect(r[PAGE].id).toBe('q99');
+  });
+  it('раскрытый квест остаётся на экране', () => {
+    expect(portion(many, PAGE, '', 'q70')[PAGE].id).toBe('q70');
+  });
+});
+
+describe('runs — ступени пути', () => {
+  it('соседние с одним ключом вместе, порядок прежний', () => {
+    expect(runs([1, 1, 2, 3, 3], String).map((r) => [r.key, r.items.length])).toEqual([['1', 2], ['2', 1], ['3', 2]]);
+    expect(runs([], String)).toEqual([]);
   });
 });
 

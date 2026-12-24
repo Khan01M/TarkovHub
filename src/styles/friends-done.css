@@ -1,5 +1,5 @@
 /* «Квесты»: кто из команды уже выполнил квест — плашка в шапке карточки и чип-фильтр «Выполнили друзья».
-   Цвет — статус «выполнено» (--st-done*), шрифт не меньше 12 px, касание чипа не меньше 40 px. */
+   Цвет — статус «выполнено» (--st-done*), шрифт не меньше 13 px. */
 
 /* inline-flex: зачёркивание названия у выполненного квеста (.quest.done .title) на плашку не переходит */
 .fd-pill {
@@ -7,7 +7,7 @@
   max-width: 100%; margin: 2px 6px 2px 0; padding: 2px 10px 2px 3px;
   border-radius: 99px; border: 1px solid color-mix(in srgb, var(--st-done) 45%, var(--panel));
   background: var(--st-done-bg); color: var(--st-done);
-  font-size: 12px; font-weight: 600; line-height: 18px; text-decoration: none;
+  font-size: 13px; font-weight: 600; line-height: 18px; text-decoration: none;
 }
 .fd-faces { display: inline-flex; align-items: center; flex: none; }
 .fd-faces .avatar { box-shadow: 0 0 0 2px var(--st-done-bg); }
@@ -22,6 +22,6 @@
 .fd-all { margin: 0 0 8px; color: var(--st-done); }
 .fd-all .small { font-size: 13px; }
 
-/* Чип фильтра: касание не меньше 40 px; включённый — цветом «выполнено», а не акцентом */
-.fd-chip { min-height: 40px; display: inline-flex; align-items: center; }
+/* Чип фильтра: включённый — цветом «выполнено», а не акцентом */
+.fd-chip { min-height: 44px; display: inline-flex; align-items: center; }
 .fd-chip.on { background: var(--st-done-bg); border-color: var(--st-done); color: var(--st-done); }

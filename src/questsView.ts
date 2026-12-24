@@ -48,6 +48,29 @@ export function statusNote(t: Pick<Task, 'faction'>, st: Avail | undefined, fact
   return `закрыт: ${first.startsWith('выполнить') ? 'нужно ' : ''}${first}${rest.length ? ` и ещё условий: ${rest.length}` : ''}`;
 }
 
+// ---------- порция списка и путь торговца ----------
+
+/** Сколько карточек рисуем сразу: одна буква в поиске даёт почти весь список */
+export const PAGE = 50;
+
+/** Первые limit квестов. Квест с названием ровно как запрос (переход из общего поиска) и раскрытый (openId)
+ *  показываем всегда, даже если по порядку они дальше. */
+export function portion<T extends Pick<Task, 'id' | 'name'>>(list: T[], limit: number, nq: string, openId: string | null): T[] {
+  if (list.length <= limit) return list;
+  return list.filter((t, i) => i < limit || t.id === openId || (!!nq && questNorm(t.name) === nq));
+}
+
+/** Соседние квесты с одинаковым ключом — в одну ступень; порядок списка не меняется */
+export function runs<T>(list: T[], keyOf: (t: T) => string): { key: string; items: T[] }[] {
+  const out: { key: string; items: T[] }[] = [];
+  for (const t of list) {
+    const key = keyOf(t);
+    const last = out[out.length - 1];
+    if (last && last.key === key) last.items.push(t); else out.push({ key, items: [t] });
+  }
+  return out;
+}
+
 /** «Открытые сейчас» посчитаны вслепую: уровень не указан и нет ни одного выполненного, взятого или проваленного квеста */
 export const listInexact = (tasks: Pick<Task, 'id'>[], done: Record<string, boolean>): boolean =>
   !storedLevel(done) && !tasks.some((t) => done[t.id] || done['a:' + t.id] || done['f:' + t.id]);

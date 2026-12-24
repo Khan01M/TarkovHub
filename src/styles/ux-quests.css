@@ -1,3 +1,118 @@
 /* Квесты: список, фильтры, путь торговца (пакет W3-D).
    Подключён в main.tsx последним, после hideout-*.css. Классы — ux-quests-*, общие элементы — k-* из kit.tsx.
    Цвета — только токены темы; движение — transform/opacity, выключать при prefers-reduced-motion. */
+
+/* --- Заголовок: сколько выполнено --- */
+.ux-quests-bar { display: inline-block; width: 72px; height: 6px; margin-left: 8px; vertical-align: 1px; overflow: hidden; border-radius: 3px; background: var(--sunken); }
+.ux-quests-bar i { display: block; height: 100%; background: var(--st-done); transform-origin: left center; }
+.ux-quests-sync:empty { display: none; }
+
+/* --- Управление: поиск и «Открытые / Все», под ними списки и две кнопки --- */
+.ux-quests-bar1, .ux-quests-bar2 { display: flex; gap: 8px; margin: 0 0 8px; }
+.ux-quests-bar1 .search { flex: 1 1 0; min-width: 0; min-height: var(--k-hit); }
+.ux-quests-bar1 .search::placeholder { color: var(--muted); opacity: 1; }
+.ux-quests-bar1 .k-seg { flex: none; }
+.ux-quests-bar1 .k-seg b { margin-left: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ux-quests-bar2 select { flex: 1 1 0; min-width: 0; min-height: var(--k-hit); text-overflow: ellipsis; }
+.ux-quests-btn.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--k-hit); margin: 0; padding: 0 12px;
+  font-size: 14px; font-weight: 400; white-space: nowrap; color: var(--text); border-color: var(--line); }
+.ux-quests-btn[aria-expanded="true"] { border-color: var(--line-strong); background: var(--panel2); }
+.ux-quests-btn b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ux-quests-cnt { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-size: 13px; line-height: 20px; text-align: center; }
+.ux-quests-btn > svg.ux-quests-chev { flex: none; color: var(--muted); fill: none; stroke: currentColor; }
+.ux-quests-btn > svg.ux-quests-chev path { stroke-dasharray: none; stroke-width: 2; }
+[aria-expanded="true"] > .ux-quests-chev { transform: rotate(180deg); }
+
+.ux-quests-panel { display: grid; gap: 12px; margin: 0 0 8px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.ux-quests-panel[hidden] { display: none; }
+.ux-quests-panel > * { margin: 0; }
+.ux-quests-panel .k-seg { justify-self: start; }
+.ux-quests-panel :is(.chip, .team-chip) { min-height: var(--k-hit); }
+.ux-quests-panel :is(.ll-pick button, .me-stats input) { height: var(--k-hit); min-width: var(--k-hit); }
+.ux-quests-panel .ll-pick { flex-wrap: wrap; }
+.ux-quests .q-active { margin: 0 0 8px; }
+.ux-quests .q-active .chip { min-height: var(--k-hit); }
+
+.ux-quests-inexact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 12px 6px 24px; }
+.ux-quests-inexact > span { flex: 1 1 220px; }
+.ux-quests-inexact .btn.small { min-height: 40px; margin: 0; }
+
+/* --- Сворачиваемые строки: логи, Оружейник, «Как пользоваться» --- */
+.ux-quests .ux-quests-fold { margin: 0 0 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.ux-quests .ux-quests-fold > summary { display: flex; align-items: center; gap: 12px; min-height: var(--k-hit); margin: 0; padding: 0 12px; list-style: none; cursor: pointer; font-size: 14px; color: var(--text); }
+.ux-quests-fold > summary::-webkit-details-marker { display: none; }
+.ux-quests-fold > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ux-quests-fold[open] > summary::after { transform: translateY(4px) rotate(225deg); }
+.ux-quests-fold > summary > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ux-quests-go { color: var(--k-link); }
+.ux-quests-fold-body { padding: 4px 12px 12px; }
+ol.ux-quests-fold-body { display: grid; gap: 8px; margin: 0; padding-left: 32px; max-width: 76ch; line-height: 1.5; }
+.ux-quests-file.btn { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--k-hit); }
+.ux-quests-foot { margin-top: 24px; }
+
+/* Рамка есть у самой строки: уголки внутри лишние */
+.ux-quests-fold-body::before, .ux-quests-fold-body::after { display: none; }
+.ux-quests-fold-body .pg-logs-help > summary { display: flex; align-items: center; min-height: var(--k-hit); }
+.ux-quests-foot :is(.gs-title, .chip) { min-height: var(--k-hit); }
+.ux-quests-foot .gs-body .link.small { display: inline-flex; align-items: center; min-height: var(--k-hit); }
+
+/* --- Путь торговца: линия слева, узел на каждой ступени лояльности --- */
+.ux-quests-trader { display: flex; align-items: baseline; gap: 12px; margin: 24px 0 4px; font-size: 22px; }
+.ux-quests-step { position: relative; padding: 0 0 12px 40px; }
+.ux-quests-step::before { content: ''; position: absolute; left: 13px; top: 8px; bottom: -8px; width: 2px; background: var(--line-strong); }
+.ux-quests-step.past::before { background: var(--st-done); }
+.ux-quests > div:last-of-type > .ux-quests-step::before { bottom: 0; }
+.ux-quests-head { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 36px; padding: 4px 0; }
+.ux-quests-head h3 { margin: 0; font-size: 17px; line-height: 1.3; }
+.ux-quests-num { margin-left: auto; font-size: 14px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ux-quests-node { position: absolute; left: -40px; top: 4px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid var(--line-strong); background: var(--bg); color: var(--muted); font: 600 15px/1 var(--font-head); }
+.ux-quests-node .q-lock { margin: 0; }
+.past > .ux-quests-head > .ux-quests-node { border-color: var(--st-done); color: var(--st-done); }
+.now > .ux-quests-head > .ux-quests-node { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.ux-quests-here { font-size: 14px; font-weight: 600; color: var(--accent); }
+.ux-quests-aside { margin-top: 24px; }
+.ux-quests-more.btn { display: block; width: 100%; min-height: var(--k-hit); margin: 12px 0 0; }
+
+/* Весь путь одной полосой: узлы — уровни лояльности, нажатие прокручивает к ступени */
+.ux-quests-route { display: flex; margin: 4px 0 8px; }
+.ux-quests-route button { position: relative; display: flex; flex: 1 1 0; align-items: center; gap: 8px; min-width: 0; min-height: var(--k-hit); padding: 0; border: 0; background: none; color: var(--muted);
+  font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.ux-quests-route button:last-child { flex: 0 0 auto; }
+.ux-quests-route button:not(:last-child)::after { content: ''; flex: 1 1 0; height: 2px; margin-right: 8px; background: var(--line-strong); }
+.ux-quests-route button.past::after { background: var(--st-done); }
+.ux-quests-route button.now { color: var(--text); font-weight: 600; }
+.ux-quests-route button:hover { color: var(--text); }
+.ux-quests-route button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ux-quests-route .ux-quests-node { position: static; flex: none; }
+.past > .ux-quests-node { border-color: var(--st-done); color: var(--st-done); }
+.now > .ux-quests-node { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.ux-quests-step { scroll-margin-top: 72px; }
+
+/* --- Строка квеста: разделитель 1 px вместо рамки, цветная полоса слева — состояние --- */
+.ux-quests .list { gap: 0 24px; }
+.ux-quests .card.quest { margin: 0; padding: 10px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: inset 3px 0 0 var(--q6-rail); }
+.ux-quests .card.quest::before, .ux-quests .card.quest::after { display: none; }
+.ux-quests .card.quest.q-held { background: var(--dim-bg); }
+.ux-quests .quest :is(.badge, .fd-pill) { font-size: 13px; }
+.ux-quests-facts { display: flex; flex-wrap: wrap; gap: 0 14px; }
+@media (hover: hover) { .ux-quests .card.quest:hover { background: var(--panel); } }
+
+@media (max-width: 999px) {
+  .ux-quests-bar2 { flex-wrap: wrap; }
+  .ux-quests-bar2 select { flex: 1 1 calc(50% - 4px); }
+  .ux-quests-bar2 .ux-quests-btn { flex: 1 1 auto; }
+}
+@media (max-width: 640px) {
+  .ux-quests-bar1 { flex-wrap: wrap; }
+  .ux-quests-bar1 .search, .ux-quests-bar1 .k-seg { flex: 1 1 100%; }
+  .ux-quests-panel .k-seg { justify-self: stretch; }
+  .ux-quests-inexact .btn.small { flex: 1 1 auto; min-height: var(--k-hit); }
+  .ux-quests-step { padding-left: 34px; }
+  .ux-quests-node { left: -34px; width: 26px; height: 26px; }
+  .ux-quests-step::before { left: 12px; }
+  .ux-quests .card.quest { padding: 10px 4px 10px 10px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ux-quests-chev, .ux-quests-fold > summary::after { transition: transform .15s; }
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { activeFilters, allMaps, ANY_MAP, countByMap, doneByFriends, friendsDoneText, mapChips, onMap, QuestFilterState, questMaps, validMap } from './questFilters';
 import { taskMapNames } from './api';
 
-const base: QuestFilterState = { q: '', map: '', kappa: false, hideDone: false, trader: '', together: false, onlyOpen: true, byLoyalty: false };
+const base: QuestFilterState = { q: '', map: '', kappa: false, hideDone: false, trader: '', together: false, onlyOpen: true };
 const ids = (f: Partial<QuestFilterState>) => activeFilters({ ...base, ...f }).map((x) => x.id);
 const panel = (f: Partial<QuestFilterState>) => activeFilters({ ...base, ...f }).filter((x) => x.panel).map((x) => x.id);
 
@@ -12,13 +12,11 @@ describe('activeFilters', () => {
     expect(ids({ q: '   ' })).toEqual([]);
   });
 
-  it('карта и Каппа — в блоке фильтров во «Всех квестах»', () => {
-    expect(panel({ map: 'Берег', kappa: true, onlyOpen: false })).toEqual(['map', 'kappa']);
-  });
-
-  it('карта: в «открытых» — фильтр, но чип сверху, не в блоке; «Любая карта» — своей подписью', () => {
-    expect(ids({ map: 'Берег' })).toEqual(['map']);
-    expect(panel({ map: 'Берег', kappa: true })).toEqual(['kappa']);
+  it('карта и торговец — фильтры, но выбраны в списках сверху: в счётчик блока не входят', () => {
+    for (const onlyOpen of [true, false]) {
+      expect(ids({ map: 'Берег', trader: 'Прапор', onlyOpen })).toEqual(['trader', 'map']);
+      expect(panel({ map: 'Берег', trader: 'Прапор', kappa: true, onlyOpen })).toEqual(['kappa']);
+    }
     expect(activeFilters({ ...base, map: ANY_MAP })[0].label).toBe('Любая карта');
   });
 
@@ -27,17 +25,10 @@ describe('activeFilters', () => {
     expect(panel({ hideDone: true, onlyOpen: false })).toEqual(['hideDone']);
   });
 
-  it('торговец: в «открытых» — фильтр, но не в блоке; «по лояльности» — не фильтр', () => {
-    expect(ids({ trader: 'Прапор' })).toEqual(['trader']);
-    expect(panel({ trader: 'Прапор' })).toEqual([]);
-    expect(panel({ trader: 'Прапор', onlyOpen: false })).toEqual(['trader']);
-    expect(ids({ trader: 'Прапор', onlyOpen: false, byLoyalty: true })).toEqual([]);
-  });
-
-  it('поиск и «вместе с» — активные, но не в счётчике блока', () => {
+  it('поиск — активный, но не в счётчике блока; «вместе с» лежит в блоке', () => {
     const r = activeFilters({ ...base, q: ' ключ ', together: true });
     expect(r.map((x) => x.id)).toEqual(['q', 'together']);
-    expect(r.every((x) => !x.panel)).toBe(true);
+    expect(r.map((x) => x.panel)).toEqual([false, true]);
     expect(r[0].label).toBe('«ключ»');
   });
 });
