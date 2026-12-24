@@ -12,6 +12,7 @@ import Guides from './pages/Guides';
 import Promo from './pages/Promo';
 import Overview from './pages/Overview';
 import Hideout from './pages/Hideout';
+import Traders from './pages/Traders';
 import Needs from './pages/Needs';
 import Collector from './pages/Collector';
 import Terminal from './pages/Terminal';
@@ -30,7 +31,7 @@ import { ROUTES, Route, RouteId, moreRoutes, shortName } from './routes';
 
 // Компоненты страниц; подписи, иконки и группы разделов — в routes.ts
 const PAGES: Record<RouteId, () => JSX.Element> = {
-  home: Home, overview: Overview, quests: Quests, raid: Raid, maps: Maps, market: Market, weapons: Weapons,
+  home: Home, overview: Overview, quests: Quests, raid: Raid, maps: Maps, market: Market, traders: Traders, weapons: Weapons,
   bosses: Bosses, hideout: Hideout, needs: Needs, collector: Collector, story: Story, terminal: Terminal, promo: Promo, guides: Guides, news: News,
 };
 const MODE_NAME: Record<GameMode, string> = { regular: 'PvP', pve: 'PvE' };

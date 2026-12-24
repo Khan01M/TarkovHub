@@ -43,6 +43,11 @@ import './styles/r6-modal.css';
 import './styles/r6-page-raidref.css';
 import './styles/r6-page-story.css';
 import './styles/ui-w1a.css';
+// Новый вид сайта: общий набор элементов (k-*), затем убежище и торговцы
+import './styles/hideout-kit.css';
+import './styles/hideout-scene.css';
+import './styles/hideout-circle.css';
+import './styles/hideout-traders.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

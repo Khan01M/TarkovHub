@@ -99,9 +99,9 @@ const MIN_SIZE: Record<string, [(d: any) => number, number]> = {
   hideout: [(d) => size(d), 5],
 };
 
-const NO_RU = new Set(['crafts']);
+const NO_RU = new Set(['crafts', 'barters']);
 async function dataset(name: string, mode: GameMode = getGameMode()): Promise<{ data: any; ru: Dict }> {
-  // У некоторых наборов перевода нет (crafts_ru отвечает 404) — не запрашиваем, чтобы не сыпать ошибками в консоль
+  // У некоторых наборов перевода нет (crafts_ru и barters_ru отвечают 404) — не запрашиваем, чтобы не сыпать ошибками в консоль
   const [main, ru] = await Promise.all([getJson(`${mode}/${name}`), NO_RU.has(name) ? Promise.resolve({} as Dict) : getRu(`${mode}/${name}_ru`)]);
   const data = main?.data ?? {};
   const check = MIN_SIZE[name];
@@ -126,9 +126,9 @@ const MOB_RU: Record<string, string> = {
 // Где лежат: IndexedDB (база th-data), без неё — localStorage (см. dataCache.ts). Порядок «сначала кэш»:
 // сохранённая копия любой давности отдаётся сразу, а если ей больше TTL_MS — в фоне идёт обновление,
 // и useData (ui.tsx) перерисовывает страницу по onDataChange. Без копии — ждём сеть, как раньше.
-const CACHE_PREFIX = 'data:v9:';
+const CACHE_PREFIX = 'data:v10:';
 
-// Старые версии кэша (data:v2 … data:v8) никто не удаляет, а localStorage почти забит —
+// Старые версии кэша (data:v2 … data:v9) никто не удаляет, а localStorage почти забит —
 // чистим один раз при загрузке модуля. Трогаем только ключи data:*, пользовательские не трогаем.
 try {
   const old: string[] = [];
@@ -369,6 +369,22 @@ async function traderInfo(mode?: GameMode): Promise<Record<string, TraderInfo>> 
   return out;
 }
 
+/** Торговец с требованиями уровней лояльности — для ассортимента. commerce — оборот в рублях (сейчас в данных везде 0) */
+export type Trader = {
+  id: string; slug: string; name: string; image?: string; currency: string; order: number;
+  levels: { level: number; playerLevel: number; reputation: number; commerce: number }[];
+};
+export const loadTraders = () => load<{ traders: Trader[] }>('traders', async () => {
+  const { data, ru } = await dataset('traders');
+  const traders = Object.values<any>(data).map((t, i): Trader => ({
+    id: t.id, slug: t.normalizedName || '', name: tr(ru, t.name), image: t.imageLink || undefined, currency: t.currency || 'RUB', order: i,
+    levels: (t.levels || []).map((l: any) => ({
+      level: l.level, playerLevel: l.requiredPlayerLevel || 1, reputation: l.requiredReputation || 0, commerce: l.requiredCommerce || 0,
+    })),
+  }));
+  return { traders };
+});
+
 async function traderNames(): Promise<Record<string, string>> {
   const info = await traderInfo();
   return Object.fromEntries(Object.entries(info).map(([id, t]) => [id, t.name]));
@@ -376,10 +392,23 @@ async function traderNames(): Promise<Record<string, string>> {
 
 // ---------- предметы ----------
 export type Offer = { priceRUB: number; vendor: { name: string } };
+export type Currency = 'RUB' | 'USD' | 'EUR';
+/** Продажа за деньги у торговца: trader — id, level — нужный ЛЛ, task — id квеста, без которого товара нет */
+export type CashOffer = { trader: string; price: number; currency: Currency; priceRUB: number; level: number; task?: string; buyLimit?: number };
 export type Item = {
   id: string; name: string; shortName: string; iconLink?: string; wikiLink?: string; types: string[];
   width: number; height: number; avg24hPrice?: number; low24hPrice?: number; lastLowPrice?: number;
   changeLast48hPercent?: number; sellFor: Offer[]; buyFor: Offer[];
+  /** normalizedName на tarkov.dev */
+  slug?: string;
+  /** Базовая цена игры (её считает круг сектантов). В pve у части вещей 0 — брать через basePriceOf() из cultist.ts */
+  basePrice?: number;
+  /** Размер стопки, если больше 1 */
+  stack?: number;
+  /** Сколько предложений было на барахолке при последнем опросе */
+  fleaCount?: number;
+  /** Продажа за деньги у торговцев с условиями; нет таких — не задано */
+  offers?: CashOffer[];
   gun?: { caliber: string; fireRate: number; ergonomics: number; recoilVertical: number; recoilHorizontal: number; defaultAmmo?: string; preset?: string };
   ammo?: { caliber: string; damage: number; penetrationPower: number; armorDamage: number; initialSpeed: number; projectileCount: number };
 };
@@ -409,6 +438,13 @@ export const loadItems = () => load<{ items: Item[] }>('items', async () => {
       avg24hPrice: canFlea ? it.avg24hPrice : undefined, low24hPrice: canFlea ? it.low24hPrice : undefined,
       lastLowPrice: canFlea ? it.lastLowPrice : undefined, changeLast48hPercent: canFlea ? it.changeLast48hPercent : undefined,
       sellFor, buyFor,
+      slug: it.normalizedName || undefined, basePrice: it.basePrice || undefined,
+      stack: it.stackMaxSize > 1 ? it.stackMaxSize : undefined,
+      fleaCount: canFlea ? it.lastOfferCount ?? undefined : undefined,
+      offers: (it.buyFromTrader || []).length ? it.buyFromTrader.map((o: any): CashOffer => ({
+        trader: o.trader, price: o.price, currency: o.currency || 'RUB', priceRUB: o.priceRUB, level: o.minTraderLevel || 1,
+        task: o.taskUnlock || undefined, buyLimit: o.buyLimit || undefined,
+      })) : undefined,
     };
     if (p.propertiesType === 'ItemPropertiesWeapon' && types.includes('gun') && !types.includes('preset')) {
       item.gun = {
@@ -536,6 +572,8 @@ export type Task = {
   loyalty: number;
   /** Прочие требования к торговцам: «Лыжник ЛЛ2», «репутация у Лыжника ≥ 0,2» */
   traderReqs: string[];
+  /** Крафты и товары, которые открывает квест: id предмета; start — уже при взятии, а не при сдаче */
+  unlocks?: { id: string; start?: true }[];
 };
 
 // Варианты одной локации в целях квестов — в фильтре по картам это одна карта:
@@ -582,6 +620,13 @@ async function fetchTasks(mode: GameMode): Promise<TasksData> {
       if (id && !unlockBy[id]) unlockBy[id] = t.id;
     }
   }
+  const unlocksOf = (t: any): Task['unlocks'] => {
+    const ids = (r: any): string[] => [...(r?.craftUnlock || []), ...(r?.offerUnlock || [])]
+      .map((u: any) => (typeof u.item === 'string' ? u.item : u.item?.id)).filter(Boolean);
+    const start = new Set(ids(t.startRewards));
+    const out = [...[...start].map((id) => ({ id, start: true as const })), ...[...new Set(ids(t.finishRewards))].filter((id) => !start.has(id)).map((id) => ({ id }))];
+    return out.length ? out : undefined;
+  };
   const tasks: Task[] = Object.values<any>(all).map((t) => ({
     id: t.id, name: tr(ru, t.name), minPlayerLevel: t.minPlayerLevel || 1, kappaRequired: !!t.kappaRequired,
     experience: t.experience, wikiLink: t.wikiLink, trader: traders[t.trader] || '',
@@ -608,6 +653,7 @@ async function fetchTasks(mode: GameMode): Promise<TasksData> {
         if (r.requirementType === 'reputation') return `репутация у торговца ${name} ${r.compareMethod} ${fmt(Number(r.value))}`;
         return '';
       }).filter(Boolean),
+    unlocks: unlocksOf(t),
   }));
   const traderList = Object.values(info).sort((a, b) => a.order - b.order);
   return { tasks, traders: traderList };
@@ -626,13 +672,13 @@ export type HideoutLevel = {
   traders: { name: string; level: number }[];
   skills: { name: string; level: number }[];
 };
-export type Station = { id: string; name: string; image?: string; levels: HideoutLevel[] };
+export type Station = { id: string; name: string; image?: string; levels: HideoutLevel[]; /** normalizedName: 'workbench', 'cultist-circle' … */ slug?: string };
 
 export const loadHideout = () => load<{ stations: Station[] }>('hideout', async () => {
   const [{ data, ru }, info] = await Promise.all([dataset('hideout'), traderInfo()]);
   const list: any[] = Array.isArray(data) ? data : Object.values(data || {});
   const stations: Station[] = list.map((s) => ({
-    id: s.id, name: tr(ru, s.name), image: s.imageLink,
+    id: s.id, name: tr(ru, s.name), image: s.imageLink, slug: s.normalizedName || undefined,
     levels: (s.levels || []).map((l: any) => ({
       id: l.id, level: l.level, time: l.constructionTime || 0,
       items: (l.itemRequirements || []).map((r: any) => ({ id: r.item, count: r.count, fir: !!r.attributes?.foundInRaid })),
@@ -643,6 +689,61 @@ export const loadHideout = () => load<{ stations: Station[] }>('hideout', async 
     })).sort((a: HideoutLevel, b: HideoutLevel) => a.level - b.level),
   })).filter((s) => s.levels.length).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
   return { stations };
+});
+
+// ---------- крафты и бартеры ----------
+// Пустой набор — сменился формат: бросаем, чтобы осталась прежняя копия (в MIN_SIZE не вносим: крафты берёт и terminal.ts)
+const notEmpty = <T>(name: string, list: T[]): T[] => {
+  if (!list.length) throw new Error(`Набор ${name} пустой — формат данных мог измениться`);
+  return list;
+};
+
+/** items расходуются (count бывает дробным: фильтр воды 0,66), tools возвращаются. duration — секунды */
+export type Craft = {
+  id: string; station: string; level: number; duration: number; product: { id: string; count: number };
+  items: { id: string; count: number }[]; tools: { id: string; count: number }[];
+  /** Сюжетные предметы: их нет среди обычных, поэтому сразу с названием; consumed не задано — в данных не сказано */
+  questItems: { id: string; name: string; icon?: string; count: number; consumed?: boolean }[];
+  /** id квеста, без которого крафта нет */
+  task?: string;
+  /** Крафт только для этих изданий игры ([] — для всех) */
+  editions: string[];
+};
+export const loadCrafts = () => load<{ crafts: Craft[] }>('crafts', async () => {
+  const [{ data }, tasks] = await Promise.all([
+    dataset('crafts'),
+    dataset('tasks').catch(() => { ruFails++; return null; }), // только ради названий сюжетных предметов
+  ]);
+  const quest: Record<string, any> = tasks?.data.questItems || {};
+  const questName = (id: string) => (tasks && quest[id] ? tr(tasks.ru, quest[id].name).trim() : '') || 'Сюжетный предмет';
+  const crafts = Object.values<any>(data).map((c): Craft => {
+    const parts = (tool: boolean) => (c.requiredItems || []).filter((r: any) => !!r.attributes?.tool === tool).map((r: any) => ({ id: r.item, count: r.count }));
+    return {
+      id: c.id, station: c.station, level: c.level || 1, duration: c.duration || 0,
+      product: { id: c.productItem?.item, count: c.productItem?.count || 1 },
+      items: parts(false), tools: parts(true),
+      questItems: (c.requiredQuestItems || []).map((r: any) => ({
+        id: r.item, name: questName(r.item), icon: quest[r.item]?.iconLink || undefined, count: r.count || 1, consumed: typeof r.consumed === 'boolean' ? r.consumed : undefined,
+      })),
+      task: c.taskUnlock || undefined, editions: c.gameEditions || [],
+    };
+  }).filter((c) => c.product.id);
+  return { crafts: notEmpty('crafts', crafts) };
+});
+
+/** give — что отдать (minLevel — жетон не ниже уровня), get — что получить; trader — id, level — нужный ЛЛ */
+export type Barter = {
+  id: string; trader: string; level: number; task?: string; buyLimit?: number;
+  give: { id: string; count: number; minLevel?: number }[]; get: { id: string; count: number };
+};
+export const loadBarters = () => load<{ barters: Barter[] }>('barters', async () => {
+  const { data } = await dataset('barters');
+  const barters = Object.values<any>(data).map((b): Barter => ({
+    id: b.id, trader: b.trader, level: b.minTraderLevel || 1, task: b.taskUnlock || undefined, buyLimit: b.buyLimit || undefined,
+    give: (b.requiredItems || []).map((r: any) => ({ id: r.item, count: r.count, minLevel: Number(r.attributes?.minLevel) || undefined })),
+    get: { id: b.offeredItem?.item, count: b.offeredItem?.count || 1 },
+  })).filter((b) => b.get.id);
+  return { barters: notEmpty('barters', barters) };
 });
 
 // ---------- форматирование ----------

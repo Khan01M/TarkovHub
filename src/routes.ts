@@ -2,7 +2,7 @@
 // брали отсюда без циклов импорта (страницы сами импортируют PageHeader).
 import type { IconName } from './icons';
 
-export type RouteId = 'home' | 'overview' | 'quests' | 'raid' | 'maps' | 'market' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'collector' | 'story' | 'terminal' | 'promo' | 'guides' | 'news';
+export type RouteId = 'home' | 'overview' | 'quests' | 'raid' | 'maps' | 'market' | 'traders' | 'weapons' | 'bosses' | 'hideout' | 'needs' | 'collector' | 'story' | 'terminal' | 'promo' | 'guides' | 'news';
 export type GroupId = 'progress' | 'raid' | 'useful';
 
 /** Группы разделов — как на Главной */
@@ -38,8 +38,10 @@ export const ROUTES: Route[] = [
     card: 'Где появляются, с каким шансом и какой охраной', group: 'raid', top: true },
   { id: 'weapons', label: 'Оружие и патроны', short: 'Оружие', icon: 'weapons', hint: 'Стволы и пробитие патронов',
     card: 'Какой патрон пробивает броню, отдача и эргономика стволов', group: 'raid', top: true },
-  { id: 'hideout', label: 'Убежище', icon: 'hideout', hint: 'Что нужно для улучшений',
-    card: 'Что нужно для улучшений — какие предметы не продавать', group: 'progress' },
+  { id: 'hideout', label: 'Убежище', icon: 'hideout', hint: 'Постройка, крафты и круг сектантов',
+    card: 'Ваш бункер: что построено, крафты, круг сектантов и предметы для улучшений', group: 'progress' },
+  { id: 'traders', label: 'Торговцы', icon: 'market', hint: 'Что продают и как открыть товар',
+    card: 'Ассортимент и обмен: что вам доступно и что сделать, чтобы открыть остальное', group: 'raid' },
   { id: 'terminal', label: 'Терминал', icon: 'terminal', hint: 'Финал сюжета: готовность команды',
     card: 'Финал сюжета: пропуск, переход с Берега, готовность команды', group: 'progress' },
   { id: 'guides', label: 'Гайды', icon: 'guides', hint: 'Механики, заработок, лечение',

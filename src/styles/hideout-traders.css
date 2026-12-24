@@ -1,0 +1,54 @@
+/* Торговцы (pages/Traders.tsx): слева список торговцев, справа полки по уровням лояльности */
+.tr-cols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 32px; align-items: start; }
+.tr-rail { position: sticky; top: calc(var(--topbar-h) + 12px); display: flex; flex-direction: column; }
+.tr-rail a { display: block; min-height: 52px; padding: 7px 12px; border-left: 3px solid var(--line); line-height: 1.3; }
+.tr-rail a:hover { background: var(--panel2); }
+.tr-rail a[aria-current] { border-left-color: var(--accent); background: var(--panel); }
+.tr-rail b { display: block; font-family: var(--font-head); font-weight: 500; font-size: 17px; }
+.tr-rail small { color: var(--muted); font-size: 13px; }
+.tr-main { min-width: 0; }
+.tr-tools .search { flex: 1 1 100%; min-height: var(--k-hit); }
+.tr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 24px; }
+.tr-head h2 { margin: 0; font-size: 26px; line-height: 1.2; }
+.tr-head .k-grow { flex: 1 1 260px; }
+.tr-head p { margin: 2px 0 0; color: var(--muted); }
+.tr-head .k-reqs { flex: 1 1 100%; }
+.tr-head .k-levels button { width: 48px; flex: 0 0 auto; }
+.tr-shelf { margin-top: 28px; }
+.tr-shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding-bottom: 8px; border-bottom: 5px solid color-mix(in srgb, var(--st-warn) 26%, var(--sunken)); }
+.tr-shelf-head :is(h2, h3) { margin: 0; font-family: var(--font-head); font-weight: 500; font-size: 20px; }
+.tr-shelf-head p { flex: 1 1 100%; margin: 0; color: var(--muted); font-size: 14px; }
+.tr-goods { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 28px; }
+.tr-goods li { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
+.tr-good { display: flex; align-items: flex-start; gap: 12px; min-height: 52px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; line-height: 1.3; text-align: left; cursor: pointer; }
+.tr-good img { flex: none; background: var(--sunken); border-radius: var(--radius-s); }
+.tr-good:hover .tr-name { text-decoration: underline; text-underline-offset: 3px; }
+.tr-name { display: block; overflow-wrap: anywhere; }
+.tr-good small { display: block; color: var(--muted); font-size: 13px; }
+.tr-price { color: var(--k-link); font-weight: 500; }
+span.tr-price { color: var(--muted); }
+span.tr-price b { color: var(--text); font-weight: 500; }
+.tr-goods .locked .tr-good img { opacity: .45; }
+.tr-goods .locked .tr-name { color: var(--dim-text); }
+.tr-goods .locked .tr-price, .tr-goods .locked .tr-price b { color: var(--dim-text); }
+.tr-goods .k-reqs { padding-left: 56px; }
+.tr-goods .k-reqs li { display: grid; padding: 0; border: 0; font-size: 14px; }
+.tr-give { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 56px; color: var(--muted); font-size: 14px; }
+.tr-give button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--k-hit); padding: 2px 10px 2px 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--sunken); color: var(--text); font: inherit; cursor: pointer; }
+.tr-give button:hover { border-color: var(--accent); }
+.tr-give small { color: var(--muted); }
+
+@media (max-width: 860px) {
+  .tr-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tr-rail { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 0 8px; }
+  .tr-head { margin-top: 16px; }
+  .tr-goods { grid-template-columns: minmax(0, 1fr); }
+  .tr-head .k-levels { flex: 1 1 100%; }
+  .tr-head .k-levels button { flex: 1 1 44px; }
+}
+/* Телефон: имена в три колонки без подписи, чтобы товары были ближе; лояльность видна ниже у выбранного */
+@media (max-width: 640px) {
+  .tr-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 4px; }
+  .tr-rail a { display: flex; align-items: center; min-height: 44px; padding: 4px 6px 4px 8px; }
+  .tr-rail b { font-size: 15px; } .tr-rail small { display: none; }
+}
