@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loadTasksFresh, type GameMode } from '../api';
 import { useProgress } from '../progress';
 import { saveRaids } from '../logimport';
-import { autoToastText, getSince, initLogWatch, markApplied, planAuto, takePending, useLogWatch } from '../logwatch';
+import { autoToastText, canAutoApply, getSince, initLogWatch, markApplied, planAuto, takePending, useLogWatch } from '../logwatch';
 import { toast } from './Toast';
 
 export default function LogWatchApplier({ siteMode }: { siteMode: GameMode }) {
@@ -28,14 +28,15 @@ function ModeApplier({ mode, siteMode }: { mode: GameMode; siteMode: GameMode })
   site.current = siteMode;
   const { pending } = useLogWatch();
   const has = !!pending[mode];
-  const { canEdit } = progress;
+  // Вход ещё проверяется (или проверка не удалась): отметки ушли бы на устройство мимо аккаунта, а since — вперёд
+  const canEdit = canAutoApply(progress);
 
   useEffect(() => {
     if (!has || !canEdit) return;
     let alive = true;
     // Справочник, проверенный сетью: в старой копии нет квестов нового патча, а since сдвинется — события пропали бы молча
     loadTasksFresh().then(({ tasks }) => {
-      if (!alive || !pr.current.canEdit) return;
+      if (!alive || !canAutoApply(pr.current)) return;
       const r = takePending(mode);
       if (!r) return;
       if (r.raids.length) saveRaids(mode, r.raids);
