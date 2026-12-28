@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ServerAlert } from './components/ServerStatus';
-import { getGameMode, setGameMode, GameMode } from './api';
+import { getGameMode, setGameMode, GAME_MODES, MODE_NAME, GameMode } from './api';
 import Home from './pages/Home';
 import Market from './pages/Market';
 import Weapons from './pages/Weapons';
@@ -34,7 +34,6 @@ const PAGES: Record<RouteId, () => JSX.Element> = {
   home: Home, quests: Quests, raid: Raid, maps: Maps, market: Market, traders: Traders, weapons: Weapons,
   bosses: Bosses, hideout: Hideout, needs: Needs, collector: Collector, story: Story, terminal: Terminal, promo: Promo, guides: Guides, news: News,
 };
-const MODE_NAME: Record<GameMode, string> = { regular: 'PvP', pve: 'PvE' };
 
 // Роутинг через #hash — работает и на сайте, и в EXE (file://), и в APK.
 // Старый адрес (ALIASES) сразу меняем на новый: replaceState не добавляет запись, «Назад» не возвращает на старый.
@@ -100,9 +99,9 @@ export default function App() {
         <ThemeButton />
         {/* Подпись «Режим» видна только на широком экране (ui-w1a.css); на телефоне — aria-label и title группы */}
         <div className="mode" role="group" aria-label="Режим игры"
-          title="Режим игры. PvP — обычный онлайн, PvE — против ботов. У каждого режима свои цены, квесты и отметки прогресса">
+          title="Режим игры. PvP — обычный онлайн, Сезон — сезонный персонаж PvP, PvE — против ботов. У каждого режима свои цены, квесты и отметки прогресса">
           <span className="mode-label" aria-hidden="true">Режим</span>
-          {(['regular', 'pve'] as GameMode[]).map((m) => (
+          {GAME_MODES.map((m) => (
             <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)}>{MODE_NAME[m]}</button>
           ))}
         </div>

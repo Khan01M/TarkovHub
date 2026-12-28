@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useData, State, Search, norm, Img } from '../ui';
 import { wikiUrl } from '../wiki';
-import { loadTasks, loadItems, getGameMode, rub } from '../api';
+import { loadTasks, loadItems, getGameMode, rub, MODE_NAME } from '../api';
 import type { Item } from '../api';
 import { useProgress } from '../progress';
 import { ownerLock } from '../account';
@@ -129,7 +129,7 @@ export default function Collector() {
             )}
             <Fold head="Как отмечать">
               <p className="k-note">Нашли предмет в рейде, сразу нажмите «Нашёл». Он пропадёт из списка «Все предметы», а в «Квестах» цель станет выполненной.</p>
-              <p className="k-note">Отметки сохраняются {progress.source === 'account' ? <>в аккаунте <b>{progress.auth.name}</b></> : 'на этом устройстве'}, режим {mode === 'pve' ? 'PvE' : 'PvP'}.</p>
+              <p className="k-note">Отметки сохраняются {progress.source === 'account' ? <>в аккаунте <b>{progress.auth.name}</b></> : 'на этом устройстве'}, режим {MODE_NAME[mode]}.</p>
             </Fold>
           </div>
         </>

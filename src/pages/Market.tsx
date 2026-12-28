@@ -3,7 +3,7 @@ import { useSession, useStored, num as numC, K } from '../storage';
 import type { Codec } from '../storage';
 import { oneOf } from '../viewState';
 import { useData, State, Search, norm, Img } from '../ui';
-import { rub, num, loadItems } from '../api';
+import { rub, num, loadItems, getGameMode } from '../api';
 import { needWhere } from '../needs';
 import ItemModal, { traderSellOffers, useLazyNeeds } from '../components/ItemModal';
 import RefEmpty from '../components/RefEmpty';
@@ -38,6 +38,9 @@ export default function Market() {
   const lazy = useLazyNeeds(true);
   const needMap = lazy.needs && lazy.needs !== 'error' ? lazy.needs.needs : null;
 
+  // Барахолка сезона закрыта, пока игроки не выполнят общее задание: цен нет ни у одного предмета
+  const fleaClosed = getGameMode() === 'pvp-season' && !!data && !data.items.some((it: any) => it.avg24hPrice || it.lastLowPrice);
+
   const rows = useMemo(() => {
     const items = (data?.items || []).map((it: any) => {
       const traders = traderSellOffers(it);
@@ -51,7 +54,7 @@ export default function Market() {
       !it.types?.includes('preset') && (!cat || it.types?.includes(cat)) &&
       (!nq || norm(it.name).includes(nq) || norm(it.shortName).includes(nq)));
     const by: Record<string, (a: any, b: any) => number> = {
-      flea: (a, b) => b.flea - a.flea,
+      flea: (a, b) => b.flea - a.flea || (b.best?.priceRUB || 0) - (a.best?.priceRUB || 0),
       slot: (a, b) => b.perSlot - a.perSlot,
       trader: (a, b) => (b.best?.priceRUB || 0) - (a.best?.priceRUB || 0),
       change: (a, b) => (b.changeLast48hPercent || 0) - (a.changeLast48hPercent || 0),
@@ -78,6 +81,7 @@ export default function Market() {
           {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
+      {fleaClosed && <div className="alert info">Барахолка сезона пока закрыта: игроки вместе собирают топливо для Миротворца. Здесь — цены торговцев, а цены барахолки появятся сами, когда она откроется. <a className="link" href="#/guides/season-2">Подробнее</a></div>}
       <button type="button" className="mk-loot" aria-pressed={loot} onClick={toggleLoot}>
         <b className="mk-loot-name">Дорогой лут</b>
         <span className="mk-loot-text">{loot ? 'Показан по цене за клетку. Нажмите, чтобы вернуть весь список' : 'Что выгоднее нести из рейда: цена за клетку рюкзака'}</span>
@@ -97,7 +101,7 @@ export default function Market() {
           <li>В списке торговец сравнивается со средней ценой за 24 ч, а в окне предмета — с самым дешёвым лотом сейчас, поэтому вывод «где выгоднее» иногда отличается.</li>
         </ul>
       </details>
-      {data && rows.length > 0 && <p className="muted small mk-avg">Цена в списке — средняя на барахолке за 24 часа. Сколько просят сейчас, видно в окне предмета.</p>}
+      {data && rows.length > 0 && !fleaClosed && <p className="muted small mk-avg">Цена в списке — средняя на барахолке за 24 часа. Сколько просят сейчас, видно в окне предмета.</p>}
       <State loading={loading} error={error} />
       {data && rows.length === 0 && (
         <RefEmpty text={q ? `По запросу «${q}» ничего нет` : 'В этой категории ничего нет'}

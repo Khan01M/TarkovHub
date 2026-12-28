@@ -16,7 +16,7 @@ const marks = (...keys: string[]) => Object.fromEntries(keys.map((k) => [k, true
 
 /** Заглушка uploadMarks: «аккаунт» в памяти, повторная вставка не создаёт дублей */
 function fakeAccount() {
-  const rows: Record<GameMode, Set<string>> = { regular: new Set(), pve: new Set() };
+  const rows: Record<GameMode, Set<string>> = { regular: new Set(), 'pvp-season': new Set(), pve: new Set() };
   const calls: { mode: GameMode; ids: string[] }[] = [];
   const upload = async (mode: GameMode, _user: string, ids: string[]) => {
     if (!ids.length) return;

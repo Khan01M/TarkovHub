@@ -2,7 +2,7 @@
 // убежища, по своему прогрессу текущего режима (PvP/PvE). Расчёт — keepList.ts, список — components/KeepRows.tsx.
 import { useMemo, useState } from 'react';
 import { useData, State } from '../ui';
-import { loadHideout, loadTasks, loadItems, getGameMode } from '../api';
+import { loadHideout, loadTasks, loadItems, getGameMode, MODE_NAME } from '../api';
 import type { Item } from '../api';
 import { useProgress } from '../progress';
 import ItemModal, { useProgressState } from '../components/ItemModal';
@@ -115,7 +115,7 @@ export default function Needs() {
       <div className="ux-needs-help">
         <Fold head="Как считается список">
           <p className="k-note">
-            Режим {mode === 'pve' ? 'PvE' : 'PvP'}, {progress.source === 'account' ? <>отметки аккаунта <b>{progress.auth.name}</b></> : 'отметки на этом устройстве'}.
+            Режим {MODE_NAME[mode]}, {progress.source === 'account' ? <>отметки аккаунта <b>{progress.auth.name}</b></> : 'отметки на этом устройстве'}.
             Выполненные квесты, отмеченные цели и построенные уровни убежища не учитываются.
           </p>
           <p className="k-note">

@@ -3,7 +3,7 @@ import { failText } from '../failText';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useData, State, Search } from '../ui';
 import { wikiUrl } from '../wiki';
-import { num, loadTasks, getGameMode, GameMode } from '../api';
+import { num, loadTasks, getGameMode, GameMode, MODE_NAME } from '../api';
 import { useProgress, useTeam, Teammate, readLegacy, archiveLegacy, addLocal, readLocal, uploadMarks, useLazyNumber } from '../progress';
 import { signIn } from '../auth';
 import { forFaction, playerLevel, playerLL, availabilityFor, storedLevel, levelChanges, llChanges } from '../questAvail';
@@ -206,7 +206,7 @@ export default function Quests() {
   const meRef = useRef<HTMLDivElement>(null); // уровень, лояльность, фракция — сюда ведёт плашка «Список неточный»
   const editLevel = () => { setMeOpen(true); setTimeout(() => meRef.current?.querySelector('input')?.focus(), 60); };
   const doneCount = tasks.filter((t) => done[t.id]).length;
-  const modeLabel = mode === 'pve' ? 'PvE' : 'PvP';
+  const modeLabel = MODE_NAME[mode];
 
   const objDone = (t: (typeof tasks)[number]) => t.objectives.filter((o) => done['o:' + o.id]).length;
 
@@ -600,7 +600,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
       // Квесты, которых ещё нет в справочнике, отметятся, когда он обновится
       keepUnknown(r.mode, r, (id) => !!names[id], who);
       try { localStorage.setItem('logImported', '1'); } catch { /* ignore */ }
-      setMsg(`${notAccepted ? 'Сохранено не всё' : 'Готово'} (${r.mode === 'pve' ? 'PvE' : 'PvP'}): выполнено ${fresh}, взято ${r.started.filter((id) => names[id]).length}, провалено ${r.failed.filter((id) => names[id]).length}` +
+      setMsg(`${notAccepted ? 'Сохранено не всё' : 'Готово'} (${MODE_NAME[r.mode]}): выполнено ${fresh}, взято ${r.started.filter((id) => names[id]).length}, провалено ${r.failed.filter((id) => names[id]).length}` +
         (raids ? `, рейдов в истории: ${raids} («Статистика рейдов» на Главной)` : '') + '.' +
         (notAccepted ? ` Сервер не принял отметок: ${notAccepted} — подробности в панели прогресса.` : '') +
         (watch ? ' Дальше новые квесты из логов отметятся сами, пока сайт открыт.' : ''));
@@ -632,7 +632,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
     const fresh = [...m.fromLog, ...m.inferred].filter((id) => !(r.mode === mode && progress.done[id]));
     return (
       <div key={r.mode} className="alert info">
-        <b>{r.mode === 'pve' ? 'PvE' : 'PvP'}</b>: логи с {date(r.from)} по {date(r.to)}, игровых сессий: {r.sessions}.
+        <b>{MODE_NAME[r.mode]}</b>: логи с {date(r.from)} по {date(r.to)}, игровых сессий: {r.sessions}.
         Выполнено по логам: <b>{m.fromLog.length}</b>, взято сейчас: {r.started.filter((id) => names[id]).length}{r.failed.length > 0 && <>, провалено: {r.failed.filter((id) => names[id]).length}</>}, рейдов: {r.raids.length}
         {m.inferred.length > 0 && <>, предыдущих квестов по цепочкам: <b>{m.inferred.length}</b></>}.
         {m.unknown > 0 && <span className="muted"> Ивентовых и сюжетных сообщений без квеста в справочнике: {m.unknown}.</span>}
@@ -647,9 +647,9 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
         <div className="muted small">Будет обновлено: выполненные квесты (с предыдущими по цепочкам), взятые и проваленные квесты, история рейдов. В логах есть только то, что было за эти даты — более ранние квесты отметьте вручную. Уровень ЧВК, лояльность и убежище игра в логи не пишет — их задайте сами.</div>
         <div>
           {r.mode !== mode ? (
-            <span className="small"><b>Переключите режим на {r.mode === 'pve' ? 'PvE' : 'PvP'}</b> вверху страницы и {watch ? 'примените там — итог останется здесь.' : 'выберите папку ещё раз.'}</span>
+            <span className="small"><b>Переключите режим на {MODE_NAME[r.mode]}</b> вверху страницы и {watch ? 'примените там — итог останется здесь.' : 'выберите папку ещё раз.'}</span>
           ) : (
-            <button className="btn small" disabled={busy || !canAutoApply(progress)} onClick={() => apply(r, fresh.length)}>Применить к {r.mode === 'pve' ? 'PvE' : 'PvP'}</button>
+            <button className="btn small" disabled={busy || !canAutoApply(progress)} onClick={() => apply(r, fresh.length)}>Применить к {MODE_NAME[r.mode]}</button>
           )}
           <button className="btn ghost small" disabled={busy} onClick={() => closeRes(r)}>Отмена</button>
         </div>
@@ -752,8 +752,8 @@ function ProgressPanel({ progress }: { progress: Progress }) {
   const [synced, setSynced] = useState(() => { try { return !!syncedKey && !!localStorage.getItem(syncedKey); } catch { return false; } });
   useEffect(() => { try { setSynced(!!syncedKey && !!localStorage.getItem(syncedKey)); } catch { /* ignore */ } }, [syncedKey]);
 
-  const local = { regular: Object.keys(readLocal('regular')), pve: Object.keys(readLocal('pve')) };
-  const offerSync = source === 'account' && !synced && legacy.length === 0 && (local.regular.length + local.pve.length) > 0;
+  const local = { regular: Object.keys(readLocal('regular')), season: Object.keys(readLocal('pvp-season')), pve: Object.keys(readLocal('pve')) };
+  const offerSync = source === 'account' && !synced && legacy.length === 0 && (local.regular.length + local.season.length + local.pve.length) > 0;
 
   // Старые общие отметки → выбранный режим
   const moveLegacy = async (target: GameMode | null) => {
@@ -765,7 +765,7 @@ function ProgressPanel({ progress }: { progress: Progress }) {
       }
       archiveLegacy();
       setLegacy([]);
-      if (target) setMsg(`Перенесено отметок: ${legacy.length} (${target === 'pve' ? 'PvE' : 'PvP'}).`);
+      if (target) setMsg(`Перенесено отметок: ${legacy.length} (${MODE_NAME[target]}).`);
       progress.reload();
     } catch (e: any) {
       setMsg('Не удалось перенести: ' + (e?.message || e) + '. Попробуйте ещё раз.');
@@ -778,6 +778,7 @@ function ProgressPanel({ progress }: { progress: Progress }) {
     try {
       if (yes && auth.userId) {
         await uploadMarks('regular', auth.userId, local.regular);
+        await uploadMarks('pvp-season', auth.userId, local.season);
         await uploadMarks('pve', auth.userId, local.pve);
         setMsg('Отметки с этого устройства перенесены в аккаунт.');
       }
@@ -819,7 +820,7 @@ function ProgressPanel({ progress }: { progress: Progress }) {
 
       {offerSync && !progress.loading && (
         <div className="alert info">
-          На этом устройстве есть отметки: PvP — {local.regular.length}, PvE — {local.pve.length}. Перенести их в аккаунт?
+          На этом устройстве есть отметки: PvP — {local.regular.length}, Сезон — {local.season.length}, PvE — {local.pve.length}. Перенести их в аккаунт?
           Уже отмеченные в аккаунте квесты не задвоятся.
           <div>
             <button className="btn small" disabled={busy} onClick={() => syncDevice(true)}>Перенести</button>

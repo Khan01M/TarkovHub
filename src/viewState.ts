@@ -16,9 +16,9 @@ export function doneQuestCount(done: Record<string, boolean | undefined>): numbe
 
 // ---------- Промокоды ----------
 export type PromoTag = 'pve' | 'season' | 'pvp' | 'unknown';
-/** Какие коды подходят игроку в его режиме: PvP — обычный и сезонный PvP, PvE — PvE; «уточняется» — обоим */
+/** Какие коды подходят игроку в его режиме: свои для PvP, сезона и PvE; «уточняется» — всем */
 export function myPromoModes(mode: GameMode): PromoTag[] {
-  return mode === 'pve' ? ['pve', 'unknown'] : ['pvp', 'season', 'unknown'];
+  return [mode === 'pve' ? 'pve' : mode === 'pvp-season' ? 'season' : 'pvp', 'unknown'];
 }
 
 type OrderCode = { code: string; status: string; added?: string };

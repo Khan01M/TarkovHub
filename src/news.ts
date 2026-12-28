@@ -3,7 +3,7 @@
 // берём только записи с понятными полями, остальное молча отбрасываем.
 
 export type NewsKind = 'event' | 'wipe' | 'patch' | 'twitch' | 'sale' | 'maintenance';
-export type NewsMode = 'pvp' | 'pve';
+export type NewsMode = 'pvp' | 'season' | 'pve';
 
 export type NewsEvent = {
   id: string; title: string; kind: NewsKind;
@@ -61,7 +61,7 @@ function cleanEvent(x: any): NewsEvent | null {
     if (Number.isNaN(end) || end < start) return null;
   }
   const allDay = isDay(x.start) || isDay(x.end);
-  const modes = Array.isArray(x.modes) ? x.modes.filter((m: unknown): m is NewsMode => m === 'pvp' || m === 'pve') : [];
+  const modes = Array.isArray(x.modes) ? x.modes.filter((m: unknown): m is NewsMode => m === 'pvp' || m === 'season' || m === 'pve') : [];
   return {
     id: str(x.id, 64) || `${x.kind}:${title}:${start}`, title, kind: x.kind, start, end,
     summary: str(x.summary) || '', source: safeUrl(x.source), modes: [...new Set(modes)] as NewsMode[],
