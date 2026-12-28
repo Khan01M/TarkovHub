@@ -6,7 +6,9 @@ import { useProgress } from '../progress';
 import { loadQuestData, useOpenTaskIds, QuestTask } from '../questdata';
 import { Img } from '../ui';
 import { rub } from '../api';
-import { desktop, parseScreenshotName, Pos } from '../position';
+import { parseScreenshotName, Pos } from '../position';
+import { initShotWatch, onShot, pickShots, resumeShots, stopShots, useShotWatch, type ShotState } from '../shotwatch';
+import { raidLocation, useLogWatch } from '../logwatch';
 import { loadPois, POI_META, POI_KINDS, type Poi, type PoiKind } from '../mapLayers';
 import { connectLive, msgToPos, newCode, normCode, CODE_RE, type LiveConn, type LiveMsg } from '../livePos';
 import MapView, { hasMapImage, type MapMark } from '../components/MapView';
@@ -264,16 +266,22 @@ export default function Maps() {
 
   const pick = (n: string) => { cur.pick(n); setTrack([]); };
 
-  // Интеграция с игрой (только в версии для ПК)
-  useEffect(() => {
-    if (!desktop) return;
-    const off1 = desktop.onPosition((p) => setTrack((t) => [...t.slice(-19), p]));
-    const off2 = desktop.onMapDetected?.((nameId) => {
-      const m = maps.find((x: any) => x.nameId?.toLowerCase() === nameId.toLowerCase());
-      if (m) { pick(m.normalizedName); setHint(`Игра загрузила карту: ${m.name}`); }
-    });
-    return () => { off1?.(); off2?.(); };
-  }, [maps]);
+  // Позиция из папки скриншотов. Вместе с ней смотрим в логах (если папка подключена на «Квестах»), какая карта загружена
+  const shots = useShotWatch();
+  const sender = shots.status === 'watching'; // этот компьютер знает позицию и может её транслировать
+  useEffect(() => { initShotWatch(); }, []);
+  const lastLoc = useRef('');
+  const onShotRef = useRef<(p: Pos) => void>(() => {});
+  onShotRef.current = async (p) => {
+    const loc = await raidLocation();
+    if (loc && loc !== lastLoc.current) {
+      lastLoc.current = loc;
+      const m = maps.find((x: any) => x.nameId?.toLowerCase() === loc.toLowerCase());
+      if (m && m.normalizedName !== map?.normalizedName) { pick(m.normalizedName); setHint(`Игра загрузила карту: ${m.name}`); }
+    }
+    setTrack((t) => [...t.slice(-19), p]);
+  };
+  useEffect(() => onShot((p) => onShotRef.current(p)), []);
 
   const addManual = () => {
     const p = parseScreenshotName(manual.trim());
@@ -286,12 +294,10 @@ export default function Maps() {
     const fromUrl = normCode((location.hash.match(/\/live\/([A-Za-z0-9]+)/) || [])[1] || '');
     if (CODE_RE.test(fromUrl)) return fromUrl;
     try {
-      const c = localStorage.getItem('liveCode') || (desktop ? newCode() : '');
-      if (c) localStorage.setItem('liveCode', c);
-      return c;
-    } catch { return desktop ? newCode() : ''; }
+      return localStorage.getItem('liveCode') || '';
+    } catch { return ''; }
   });
-  const [liveOn, setLiveOn] = useState(() => !desktop && /\/live\//.test(location.hash));
+  const [liveOn, setLiveOn] = useState(() => /\/live\//.test(location.hash));
   const [liveState, setLiveState] = useState<'on' | 'off' | 'error'>('off');
   const [liveLast, setLiveLast] = useState<number | null>(null);
   const liveConn = useRef<LiveConn | null>(null);
@@ -310,12 +316,14 @@ export default function Maps() {
       .then((c) => { if (alive) liveConn.current = c; else c?.close(); });
     return () => { alive = false; liveConn.current?.close(); liveConn.current = null; setLiveState('off'); };
   }, [liveOn, liveCode]);
+  // Своего кода ещё нет — придумываем, когда подключили папку
+  useEffect(() => { if (sender && !CODE_RE.test(liveCode)) setLiveCode(newCode()); }, [sender, liveCode]);
   // ПК: отправляем каждую новую точку и смену карты
   const lastPt = track[track.length - 1];
   useEffect(() => {
-    if (!desktop || !liveOn || liveState !== 'on' || !map) return;
+    if (!sender || !liveOn || liveState !== 'on' || !map) return;
     liveConn.current?.send({ map: map.normalizedName, ...(lastPt ? { x: lastPt.x, y: lastPt.y, z: lastPt.z, yaw: lastPt.yaw } : {}), t: Date.now() });
-  }, [liveOn, liveState, map?.normalizedName, lastPt]);
+  }, [sender, liveOn, liveState, map?.normalizedName, lastPt]);
 
   const hasImage = !!map && hasMapImage(map.normalizedName);
   // Числа в ленте — открытые сейчас квесты, как на «Квестах»; пока не посчитаны, чисел нет
@@ -368,7 +376,7 @@ export default function Maps() {
                   <button type="button" className="btn" onClick={() => setMarking(false)}>Готово</button>
                 </div>
               )}
-              {liveOn && !desktop && (
+              {liveOn && !sender && (
                 <div className="ux-maps-strip" role="status">
                   {liveState === 'on' ? (liveLast ? 'Позиция приходит с ПК' : 'Связь с ПК есть, ждём скриншот из игры') : liveState === 'error' ? 'Нет связи с ПК' : 'Подключаемся к ПК…'}
                 </div>
@@ -446,17 +454,14 @@ export default function Maps() {
                     <li>Условия выходов (оплата, рубильник, без рюкзака) есть на подробной карте tarkov.dev.</li>
                     {marks.length > 0 && <li>Фиолетовый ромб показывает зону, откуда можно перейти на карту «Терминал».</li>}
                     <li>Если у карты есть этажи и подвалы, они переключаются списком на самой схеме.</li>
-                    {(desktop || track.length > 0) && <li>Красная точка показывает вашу последнюю позицию.</li>}
+                    {(sender || track.length > 0) && <li>Красная точка показывает вашу последнюю позицию.</li>}
                   </ul>
                 </details>
               </Section>
 
-              <WhereAmI open={!!desktop || track.length > 0}>
-                {desktop ? (
-                  <p className="k-note">Сделайте скриншот в игре (клавиша <kbd>PrtSc</kbd>), и точка появится на карте сама. Карта переключается при загрузке рейда, если в настройках указана папка игры.</p>
-                ) : (
-                  <p className="k-note">В версии для ПК позиция определяется сама по скриншотам. Здесь можно вставить имя файла скриншота из папки «Документы\Escape from Tarkov\Screenshots»: в нём записаны координаты.</p>
-                )}
+              <WhereAmI open={sender || shots.status === 'prompt' || track.length > 0}>
+                <ShotFolder s={shots} />
+                <p className="k-note">Можно и вручную: вставьте имя файла скриншота, в нём записаны координаты.</p>
                 <div className="toolbar">
                   <input className="search" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="2025-01-08[20-17]_-198.7, 2.5, -73.9_…png" aria-label="Имя файла скриншота или координаты" onKeyDown={(e) => e.key === 'Enter' && addManual()} />
                   <button className="btn" onClick={addManual}>Отметить</button>
@@ -468,9 +473,8 @@ export default function Maps() {
                     <button className="btn ghost" onClick={() => setTrack([])}>Очистить</button>
                   </div>
                 )}
-                {desktop && <DesktopSettings />}
               </WhereAmI>
-              <LiveCard code={liveCode} setCode={setLiveCode} on={liveOn} setOn={setLiveOn} state={liveState} last={liveLast} />
+              <LiveCard sender={sender} code={liveCode} setCode={setLiveCode} on={liveOn} setOn={setLiveOn} state={liveState} last={liveLast} />
             </div>
           </div>
           {layersOpen && (
@@ -497,13 +501,12 @@ function dedupe(bosses: any[]) {
   return [...m].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.chance - a.chance);
 }
 
-/** «Где я?»: в ПК-версии — открытая карточка; на сайте и телефоне — свёрнута, это нужно редко */
+/** «Где я?»: свёрнута, пока не подключена папка скриншотов и нет точек */
 function WhereAmI({ open, children }: { open: boolean; children: React.ReactNode }) {
   // open — только чтобы раскрыть карточку, когда появилась точка; сворачивает её лишь сам пользователь
   // (при смене карты точки сбрасываются, но карточка с подсказкой остаётся открытой)
   const [isOpen, setIsOpen] = useState(open);
   useEffect(() => { if (open) setIsOpen(true); }, [open]);
-  if (desktop) return <div className="card"><h3>Где я? <span className="badge ok">связь с игрой</span></h3>{children}</div>;
   return (
     <details className="card ref-whereami" open={isOpen} onToggle={(e) => setIsOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary><b>Где я на карте?</b> <span className="muted small">по скриншоту из игры</span></summary>
@@ -585,27 +588,25 @@ function MapCanvas({ map, track, show, quests = [], selected, onSelect }: { map:
   );
 }
 
-function DesktopSettings() {
-  const [dir, setDir] = useState('');
-  useEffect(() => { desktop?.getScreenshotsDir().then(setDir); }, []);
-  return (
-    <div className="small settings">
-      <div className="muted">Папка скриншотов: {dir || '—'}</div>
-      <button className="btn ghost small" onClick={async () => { const d = await desktop?.chooseScreenshotsDir(); if (d) setDir(d); }}>Изменить папку…</button>
-      <GameDirSetting />
-    </div>
-  );
-}
-
-function GameDirSetting() {
-  const api: any = desktop;
-  const [dir, setDir] = useState('');
-  useEffect(() => { api?.getGameDir?.().then((d: string) => setDir(d || '')); }, []);
-  if (!api?.getGameDir) return null;
+/** Подключение папки скриншотов: точка на карте ставится сама */
+function ShotFolder({ s }: { s: ShotState }) {
+  const logs = useLogWatch();
+  if (s.status === 'unsupported') return <p className="k-note">Чтобы точка появлялась сама, откройте сайт на компьютере в Chrome или Edge: там можно подключить папку скриншотов.</p>;
   return (
     <>
-      <div className="muted">Папка игры (для автоопределения карты): {dir || 'не найдена'}</div>
-      <button className="btn ghost small" onClick={async () => { const d = await api.chooseGameDir(); if (d) setDir(d); }}>Указать папку игры…</button>
+      {s.status === 'watching' ? (
+        <>
+          <p className="k-note"><span className="badge ok">подключено</span> Папка «{s.folder}». Нажмите <kbd>PrtSc</kbd> в рейде, и точка появится сама. Не закрывайте эту вкладку.</p>
+          {logs.status !== 'watching' && <p className="k-note">Чтобы карта тоже переключалась сама, подключите папку Logs в <a className="link" href="#/quests">«Квестах»</a>.</p>}
+        </>
+      ) : s.status === 'prompt' ? <p className="k-note">Браузер просит ещё раз разрешить чтение папки «{s.folder}».</p>
+        : <p className="k-note">Подключите папку «Документы\Escape from Tarkov\Screenshots», и ваша точка будет появляться на карте сама. Сайт читает только имена файлов.</p>}
+      {s.error && <div className="bad small" role="alert">{s.error}</div>}
+      <div className="toolbar">
+        {s.status === 'prompt' && <button className="btn primary" onClick={resumeShots}>Разрешить</button>}
+        <button className={s.status === 'off' || s.status === 'lost' ? 'btn primary' : 'btn ghost'} onClick={pickShots}>{s.status === 'off' ? 'Подключить папку' : 'Сменить папку'}</button>
+        {(s.status === 'watching' || s.status === 'prompt') && <button className="btn ghost" onClick={stopShots}>Отключить</button>}
+      </div>
     </>
   );
 }
@@ -693,8 +694,8 @@ function Need({ id, data, note }: { id: string; data: any; note: string }) {
 }
 
 /** Карточка трансляции: на ПК — «показывать на телефоне», на сайте/телефоне — «смотреть с ПК» */
-function LiveCard({ code, setCode, on, setOn, state, last }: {
-  code: string; setCode: (c: string) => void; on: boolean; setOn: (v: boolean) => void; state: 'on' | 'off' | 'error'; last: number | null;
+function LiveCard({ sender, code, setCode, on, setOn, state, last }: {
+  sender: boolean; code: string; setCode: (c: string) => void; on: boolean; setOn: (v: boolean) => void; state: 'on' | 'off' | 'error'; last: number | null;
 }) {
   const [draft, setDraft] = useState(code);
   const link = `${location.origin}${location.pathname}#/maps/live/${code}`;
@@ -702,7 +703,7 @@ function LiveCard({ code, setCode, on, setOn, state, last }: {
     : state === 'on' ? <span className="badge ok">подключено</span>
     : state === 'error' ? <span className="badge warn">нет связи</span>
     : <span className="badge">подключение…</span>;
-  if (desktop) return (
+  if (sender) return (
     <div className="card live-card">
       <h3>Карта на телефоне {status}</h3>
       <p className="small">Откройте на телефоне сайт → «Карты» → «Смотреть с ПК» и введите код. Точка и карта будут меняться вместе с вашими скриншотами в игре.</p>
@@ -719,7 +720,7 @@ function LiveCard({ code, setCode, on, setOn, state, last }: {
   return (
     <details className="card live-card" open={on}>
       <summary><b>Смотреть с ПК</b> <span className="muted small">позиция в реальном времени</span> {status}</summary>
-      <p className="small">Запустите Tarkov Hub для ПК, откройте «Карты» и нажмите «Начать трансляцию». Введите здесь код с экрана ПК.</p>
+      <p className="small">На компьютере откройте этот сайт в Chrome или Edge → «Карты» → «Где я на карте?», подключите папку скриншотов и нажмите «Начать трансляцию». Введите здесь код с экрана компьютера.</p>
       <div className="toolbar">
         <input className="search live-input" value={draft} maxLength={8} placeholder="Код, например K7MQ2X" aria-label="Код связи"
           onChange={(e) => setDraft(normCode(e.target.value))} onKeyDown={(e) => e.key === 'Enter' && ok && (setCode(normCode(draft)), setOn(true))} />

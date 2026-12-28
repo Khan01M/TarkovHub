@@ -1,6 +1,6 @@
 // Список промокодов: public/promocodes.json — встроенная копия из сборки, свежая берётся с сайта.
 // Общий загрузчик для страницы «Промокоды» и плитки на Главной (components/QuickActions.tsx).
-// Сайт и приложения (EXE, APK) берут свежую версию с сайта, поэтому для
+// Сайт берёт свежую версию с сайта, поэтому для
 // обновления кодов достаточно поправить этот файл и сделать push — переустанавливать ничего не нужно.
 // Без сети показывается копия, встроенная в приложение при сборке.
 import { useEffect, useState } from 'react';
@@ -19,7 +19,7 @@ export type PromoFile = { updated: string; note: string; codes: Code[] };
 const MODES: readonly string[] = ['pve', 'season', 'pvp', 'unknown'];
 const STATUSES: readonly string[] = ['active', 'check', 'expired'];
 
-// Файл с сайта читают все установленные EXE/APK, поэтому доверять ему нельзя:
+// Файл с сайта читают все копии сайта, поэтому доверять ему нельзя:
 // берём только записи с понятными полями, остальные молча отбрасываем.
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 function cleanCode(x: any): Code | null {

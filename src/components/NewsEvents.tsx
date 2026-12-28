@@ -4,7 +4,7 @@ import {
   cleanNews, countdown, eventProgress, fmtDate, relDay, sortEvents, sortPatches, sortUpcoming, type NewsEvent, type NewsFile, type EventState,
 } from '../news';
 
-// Список новостей живёт в public/news.json, как промокоды: сайт берёт свой файл, EXE и APK — с сайта.
+// Список новостей живёт в public/news.json, как промокоды: файл лежит рядом с сайтом.
 // Без сети или при ошибке остаётся копия, встроенная при сборке.
 const LIVE_URL = 'https://khan01m.github.io/TarkovHub/news.json';
 const REFETCH = 10 * 60_000;

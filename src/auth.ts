@@ -3,12 +3,10 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient, Session } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config';
-import { desktop } from './position';
 import { backoff, RETRY_MIN_MS } from './backoff';
 
 export type AuthStatus =
   | 'off'        // Supabase не настроен
-  | 'app'        // EXE/APK: вход только на сайте
   | 'loading'
   | 'signedOut'
   | 'allowed'
@@ -18,10 +16,9 @@ export type AuthStatus =
 export type AuthState = { status: AuthStatus; userId?: string; name?: string; avatar?: string; error?: string };
 
 const configured = !!(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
-const inApp = !!desktop || !!(window as any).Capacitor?.isNativePlatform?.() || location.protocol === 'file:';
 
 let client: SupabaseClient | null = null;
-let state: AuthState = { status: !configured ? 'off' : inApp ? 'app' : 'loading' };
+let state: AuthState = { status: configured ? 'loading' : 'off' };
 const listeners = new Set<(s: AuthState) => void>();
 /** Пауза между повторами проверки входа */
 const pause = backoff();
@@ -33,7 +30,7 @@ const RETURN_KEY = 'auth:returnHash';
 const SESSION_KEY = configured ? `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token` : '';
 
 export async function getClient(): Promise<SupabaseClient | null> {
-  if (!configured || inApp) return null;
+  if (!configured) return null;
   if (!client) {
     const { createClient } = await import('@supabase/supabase-js');
     client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -125,7 +122,7 @@ async function recheck(): Promise<void> {
 
 let started = false;
 async function start() {
-  if (started || state.status === 'off' || state.status === 'app') return;
+  if (started || state.status === 'off') return;
   started = true;
   const returning = new URLSearchParams(location.search).has('code'); // вернулись из Discord — вход завершается
   // Входа на устройстве нет — ждать нечего: анониму без сети отметки доступны сразу
@@ -202,7 +199,7 @@ export function onAuth(l: (s: AuthState) => void) { listeners.add(l); return () 
 
 // Если в адресе ошибка от Discord/Supabase (например, отказ от входа) — показать её
 const params = new URLSearchParams(location.search);
-if (configured && !inApp && params.get('error')) {
+if (configured && params.get('error')) {
   state = { status: 'error', error: params.get('error_description') || params.get('error') || '' };
   setTimeout(cleanUrl, 0);
 }

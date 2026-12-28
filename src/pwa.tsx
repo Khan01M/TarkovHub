@@ -3,25 +3,22 @@ import { useEffect, useState } from 'react';
 
 // PWA: регистрация service worker (public/sw.js) и плашка «нет сети».
 
-type Env = { prod: boolean; protocol: string; host: string; hasSW: boolean; capacitor: boolean; desktop: boolean };
+type Env = { prod: boolean; protocol: string; host: string; hasSW: boolean; };
 
 // Локальный адрес: после `vite preview` воркер остался бы жить и перехватывал бы другие проекты на том же порту
 const isLocal = (h: string) => h === 'localhost' || h.endsWith('.localhost') || /^127(\.\d+){3}$/.test(h) || h === '[::1]' || h === '::1';
 
-/** Service worker нужен только сайту: не в dev, не на localhost, не в EXE (file:// и мост Electron), не в APK (Capacitor) */
+/** Service worker нужен только сайту: не в dev, не на localhost */
 export function canRegisterSW(e: Env): boolean {
-  return e.prod && e.hasSW && !e.capacitor && !e.desktop && !isLocal(e.host) && (e.protocol === 'https:' || e.protocol === 'http:');
+  return e.prod && e.hasSW && !isLocal(e.host) && (e.protocol === 'https:' || e.protocol === 'http:');
 }
 
 export function registerSW() {
-  const w = window as any;
   const ok = canRegisterSW({
     prod: import.meta.env.PROD,
     protocol: location.protocol,
     host: location.hostname,
     hasSW: 'serviceWorker' in navigator,
-    capacitor: !!w.Capacitor,
-    desktop: !!w.tarkovHub,
   });
   if (!ok) return;
   // После загрузки страницы — чтобы установка воркера не отнимала сеть у первой отрисовки

@@ -99,7 +99,7 @@ describe('баг 3: чей прогресс, ещё не известно', () =
       expect(h.out.current.done).toEqual({});
     });
   }
-  for (const status of ['signedOut', 'denied', 'off', 'app', 'error']) {
+  for (const status of ['signedOut', 'denied', 'off', 'error']) {
     it(`${status} без аккаунта — править можно, отметка на устройстве`, async () => {
       fake.auth = { status };
       const h = await mount();

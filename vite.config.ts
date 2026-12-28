@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// base './' — чтобы сборка открывалась из file:// (Electron) и внутри Android WebView
+// base './' — сайт лежит в подпапке /TarkovHub/, пути должны быть относительными
 export default defineConfig({ plugins: [react()], base: './', build: { chunkSizeWarningLimit: 700 } });
