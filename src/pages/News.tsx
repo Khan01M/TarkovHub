@@ -4,7 +4,7 @@ import RefEmpty from '../components/RefEmpty';
 import { useNews, useNow, Left, Progress, Draft, STATE_LABEL } from '../components/NewsEvents';
 import { KIND_LABEL, countdown, fmtDate, relDay, sortEvents, sortPatches, sortUpcoming, type NewsEvent, type EventState } from '../news';
 
-const MODE_LABEL = { pvp: 'PvP', pve: 'PvE' } as const;
+const MODE_LABEL = { pvp: 'PvP', season: 'Сезон', pve: 'PvE' } as const;
 const Source = ({ href }: { href?: string }) =>
   (href ? <a className="news-src" href={href} target="_blank" rel="noreferrer">Источник <span aria-hidden="true">↗</span></a> : null);
 

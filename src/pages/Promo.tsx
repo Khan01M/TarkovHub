@@ -5,7 +5,7 @@ import {
   migrateUsedCodes, mirrorLocal, promoChanges, promoKey, promoProgressMode, readOwner, readUsedLocal, sameMarks, usedInAccount, writeUsedLocal,
 } from '../promo';
 import PageHeader from '../components/PageHeader';
-import { getGameMode } from '../api';
+import { getGameMode, MODE_NAME } from '../api';
 import { useSession, useStored, flag, K } from '../storage';
 import { myPromoModes, oneOf, promoOrder } from '../viewState';
 import { usePromo, promoCounts } from '../promoData';
@@ -126,7 +126,7 @@ export default function Promo() {
   const [howtoOpen] = useState(() => { try { return !localStorage.getItem('promoHowtoSeen'); } catch { return true; } });
   useEffect(() => { try { localStorage.setItem('promoHowtoSeen', '1'); } catch { /* ignore */ } }, []);
 
-  // Рабочие коды: все и «мой режим» (PvP — обычный и сезонный PvP, PvE — PvE; «режим уточняется» — обоим)
+  // Рабочие коды: все и «мой режим» («режим уточняется» — всем)
   const working = useMemo(() => data.codes.filter((c) => c.status !== 'expired'), [data]);
   const mine = useMemo(() => { const m = myPromoModes(gameMode); return working.filter((c) => m.includes(c.mode)); }, [working, gameMode]);
   const forMode = scope === 'mine' ? mine : working;
@@ -139,7 +139,7 @@ export default function Promo() {
   }, [forMode, hideUsed, used.where]); // eslint-disable-line react-hooks/exhaustive-deps
   const expired = data.codes.filter((c) => c.status === 'expired');
   const counts = promoCounts(data.codes); // тот же счёт, что на плитке Главной
-  const modeName = gameMode === 'pve' ? 'PvE' : 'PvP';
+  const modeName = MODE_NAME[gameMode];
 
   const copy = async (code: string) => {
     try { await navigator.clipboard.writeText(code); } catch {
@@ -170,7 +170,7 @@ export default function Promo() {
 
       <div className="seg r3-promo-scope" role="group" aria-label="Какие коды показать">
         <button className={scope === 'mine' ? 'on' : ''} aria-pressed={scope === 'mine'} onClick={() => setScope('mine')}
-          title={gameMode === 'pve' ? 'Коды для PvE и с неуточнённым режимом' : 'Коды для PvP, PvP-сезона и с неуточнённым режимом'}>
+          title={`Коды для режима ${modeName} и с неуточнённым режимом`}>
           Мой режим<b>({mine.length})</b>
         </button>
         <button className={scope === 'all' ? 'on' : ''} aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Все<b>({working.length})</b></button>

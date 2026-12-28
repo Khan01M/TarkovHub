@@ -18,7 +18,8 @@ describe('viewState', () => {
   });
 
   it('мой режим промокодов', () => {
-    expect(myPromoModes('regular')).toEqual(['pvp', 'season', 'unknown']);
+    expect(myPromoModes('regular')).toEqual(['pvp', 'unknown']);
+    expect(myPromoModes('pvp-season')).toEqual(['season', 'unknown']);
     expect(myPromoModes('pve')).toEqual(['pve', 'unknown']);
   });
 

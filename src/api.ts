@@ -9,19 +9,24 @@
 // Готовый результат кэшируется в памяти (на время работы) и в IndexedDB/localStorage (dataCache.ts):
 // при следующем заходе он показывается сразу, а обновление идёт в фоне.
 
+import { fixSeasonFlea } from './seasonFlea';
 import { cachePlan, localStore, openDataStore, type DataStore } from './dataCache';
 
 const BASE = 'https://json.tarkov.dev/';
 const TTL_MS = 15 * 60 * 1000;
 
-export type GameMode = 'regular' | 'pve';
+/** 'pvp-season' — сезонный персонаж: у него свои квесты, цены, торговцы и отметки. Имена — как у json.tarkov.dev */
+export type GameMode = 'regular' | 'pvp-season' | 'pve';
+export const GAME_MODES: readonly GameMode[] = ['regular', 'pvp-season', 'pve'];
+export const MODE_NAME: Record<GameMode, string> = { regular: 'PvP', 'pvp-season': 'Сезон', pve: 'PvE' };
+const asMode = (x: unknown): GameMode => (GAME_MODES.includes(x as GameMode) ? (x as GameMode) : 'regular');
 
 // Режим у каждой вкладки свой: из localStorage берём его один раз, при открытии. Иначе вкладка с кнопкой PvE
 // после переключения соседней молча читала бы и писала PvP.
 let tabMode: GameMode | undefined;
 export function getGameMode(): GameMode {
   if (tabMode) return tabMode;
-  try { tabMode = localStorage.getItem('gameMode') === 'pve' ? 'pve' : 'regular'; } catch { tabMode = 'regular'; }
+  try { tabMode = asMode(localStorage.getItem('gameMode')); } catch { tabMode = 'regular'; }
   return tabMode;
 }
 export function setGameMode(m: GameMode) {
@@ -106,6 +111,7 @@ async function dataset(name: string, mode: GameMode = getGameMode()): Promise<{ 
   const data = main?.data ?? {};
   const check = MIN_SIZE[name];
   if (check && check[0](data) <= check[1]) throw new Error(`Набор ${name} пустой или неполный — формат данных мог измениться`);
+  if (mode === 'pvp-season' && name === 'items') fixSeasonFlea(data.items);
   return { data, ru };
 }
 
@@ -119,6 +125,8 @@ const MOB_RU: Record<string, string> = {
   bossKnight: 'Рыцарь', followerBigPipe: 'Большая Труба', followerBirdEye: 'Птичий Глаз',
   bossTagillaAgro: 'Тень Тагиллы', bossKillaAgro: 'Мстительный Килла', infectedScreamer: 'Заражённый крикун',
   bossWedge: 'Клин', bossWedgeLab: 'Клин (Лаборатория)',
+  followerPovadyr: 'Ведомый', followerPovadyrPhantom: 'Ведомый (фантом)',
+  untarPatrolman: 'UNTAR: патруль', untarQRF: 'UNTAR: быстрое реагирование', untarSecurity: 'UNTAR: охрана', untarSniper: 'UNTAR: снайпер',
 };
 
 // ---------- кэш готовых результатов ----------
@@ -259,7 +267,7 @@ async function fetchSet<T>(key: string, mode: GameMode, loader: Loader<T>): Prom
   return { data: d, ok: true, sameMode };
 }
 
-const keyMode = (key: string): GameMode => (key.endsWith(':pve') ? 'pve' : 'regular');
+const keyMode = (key: string): GameMode => asMode(key.slice(key.lastIndexOf(':') + 1));
 
 /** Фоновое обновление набора, у которого уже есть показанная копия. Ошибка не бросается: остаётся старая копия. */
 function refresh<T>(key: string, loader: Loader<T>, shownAt: number): Promise<T | null> {

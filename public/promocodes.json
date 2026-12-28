@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-13",
+  "updated": "2026-12-28",
   "note": "Список ведётся вручную по открытым источникам. Коды одноразовые для аккаунта и работают только в указанном режиме. Battlestate Games может отключить любой код без предупреждения.",
   "codes": [
     { "code": "EXPANSIONHUB", "mode": "unknown", "status": "check", "added": "2026-12-02", "event": "Expansion Hub", "rewards": "100 TarCoin. Число активаций, по данным СМИ, ограничено — проверьте в лаунчере" },
@@ -16,9 +16,9 @@
     { "code": "POLYGON", "mode": "pve", "status": "check", "added": "2026-10-06", "rewards": "M60E6, LV-119, противогаз M53A1, шлем TC 800, рюкзак, 200 патронов M993", "noteText": "Часть источников пишет, что код истёк" },
     { "code": "AUTOMATON", "mode": "pve", "status": "check", "added": "2026-10-06", "rewards": "SIG MCX .300, Siege-R, шлем NeoSteel, ComTac VI, рюкзак, патроны .300 AP", "noteText": "Часть источников пишет, что код истёк" },
     { "code": "INVEN", "mode": "pve", "status": "expired", "added": "2026-10-06", "rewards": "M1A, FCPC V5, шлем TC 800, ComTac V, рюкзак, 120 патронов M993", "noteText": "Объявлялся на две недели" },
-    { "code": "WIPE", "mode": "season", "status": "check", "added": "2026-10-06", "rewards": "G36, АКС-74У, кейс для магазинов, бронежилет RBAV-AF, шлем Ronin, патроны", "noteText": "Сезонный код: после смены сезона может не работать" },
-    { "code": "GAMESPARK", "mode": "season", "status": "check", "rewards": "Снаряжение", "noteText": "Сезонный код: после смены сезона может не работать" },
-    { "code": "PCGAMESN", "mode": "season", "status": "check", "rewards": "Снаряжение", "noteText": "Сезонный код: после смены сезона может не работать" },
+    { "code": "WIPE", "mode": "season", "status": "check", "added": "2026-10-06", "rewards": "G36, АКС-74У, кейс для магазинов, бронежилет RBAV-AF, шлем Ronin, патроны", "noteText": "Код первого сезона: во втором может не работать" },
+    { "code": "GAMESPARK", "mode": "season", "status": "check", "rewards": "Снаряжение", "noteText": "Код первого сезона: во втором может не работать" },
+    { "code": "PCGAMESN", "mode": "season", "status": "check", "rewards": "Снаряжение", "noteText": "Код первого сезона: во втором может не работать" },
     { "code": "ELVISVISTA", "mode": "pvp", "status": "active", "rewards": "Фигурка и два ёлочных украшения" },
     { "code": "PAY2WIN", "mode": "pvp", "status": "active", "rewards": "Дробовик ТОЗ-106, пистолет, шлем, рюкзак, патроны" },
     { "code": "LIGHTSOUT", "mode": "pvp", "status": "active", "rewards": "6 энергосберегающих ламп" },

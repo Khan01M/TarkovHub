@@ -1,7 +1,7 @@
 // Главная — экран «Сейчас»: на какую карту идти, какие квесты взяты, какой шаг сюжета. Остальное ниже и свёрнуто.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { State, useData } from '../ui';
-import { getGameMode, loadTasks } from '../api';
+import { getGameMode, loadTasks, MODE_NAME } from '../api';
 import { useAuth } from '../auth';
 import { desktop } from '../position';
 import type { QuestTask } from '../questdata';
@@ -116,8 +116,8 @@ export default function Home() {
           <h1>Сейчас</h1>
           <span className="ux-home-sum">
             {doneN > 0
-              ? <><span className="ux-home-sum-more">{mode === 'pve' ? 'PvE' : 'PvP'}, </span>{plural(doneN, ['выполнен', 'выполнено', 'выполнено'])} <b>{doneN}</b><span className="ux-home-sum-more"> {plural(doneN, QUESTS)}</span></>
-              : mode === 'pve' ? 'PvE' : 'PvP'}
+              ? <><span className="ux-home-sum-more">{MODE_NAME[mode]}, </span>{plural(doneN, ['выполнен', 'выполнено', 'выполнено'])} <b>{doneN}</b><span className="ux-home-sum-more"> {plural(doneN, QUESTS)}</span></>
+              : MODE_NAME[mode]}
           </span>
           <LevelField done={progress.done} canEdit={progress.canEdit} setMarks={progress.setMarks} />
         </div>
@@ -227,7 +227,7 @@ function NewsRow() {
 /** Первые шаги для новичка: режим, вход, отметки, план на рейд */
 function StartSteps() {
   const a = useAuth();
-  const mode = getGameMode() === 'pve' ? 'PvE' : 'PvP';
+  const mode = MODE_NAME[getGameMode()];
   const signedIn = a.status === 'allowed';
   return (
     <ol className="nav-steps">

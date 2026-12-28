@@ -49,7 +49,7 @@ export function raidsFromApp(txt: string): Raid[] {
 const LOC: Record<string, string> = {
   bigmap: 'Таможня', woods: 'Лес', shoreline: 'Берег', interchange: 'Развязка', rezervbase: 'Резерв',
   laboratory: 'Лаборатория', lighthouse: 'Маяк', tarkovstreets: 'Улицы Таркова', sandbox: 'Эпицентр',
-  sandbox_high: 'Эпицентр', factory4_day: 'Завод', factory4_night: 'Завод (ночь)', labyrinth: 'Лабиринт', icebreaker: 'Ледокол',
+  sandbox_high: 'Эпицентр', factory4_day: 'Завод', factory4_night: 'Завод (ночь)', labyrinth: 'Лабиринт', icebreaker: 'Ледокол', end_of_line: 'Конец пути',
 };
 export const locName = (id: string) => {
   const low = id.toLowerCase();
@@ -80,14 +80,17 @@ const RECORD_TIME = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\.\d+[^|\n]*\|/;
 /** Время записи по часам этого ПК, мс (null — строка без времени) */
 const recordTime = (s: string) => { const m = RECORD_TIME.exec(s); return m && new Date(`${m[1]}T${m[2]}`).getTime(); };
 
+/** «Session mode» из лога: Pve, Regular, у сезонного персонажа — PvpSeason (встречается и Seasonal) */
+export const sessionMode = (s: string): GameMode => (/^pve$/i.test(s) ? 'pve' : /season/i.test(s) ? 'pvp-season' : 'regular');
+
 /** Режим игры в момент t (мс). PvP и PvE переключают, не выходя из игры, — тогда «Session mode» в папке несколько.
  *  До первой такой строки — её режим; без времени в строке (null) — действует с начала. */
 function modeTimeline(appText: string[]): (t: number) => GameMode {
   const marks: { t: number; mode: GameMode }[] = [];
   for (const txt of appText) {
     for (const line of txt.split('\n')) {
-      const m = /Session mode: (\w+)/.exec(line);
-      if (m) marks.push({ t: recordTime(line) ?? 0, mode: m[1].toLowerCase() === 'pve' ? 'pve' : 'regular' });
+      const m = /Session mode: ([\w-]+)/.exec(line);
+      if (m) marks.push({ t: recordTime(line) ?? 0, mode: sessionMode(m[1]) });
     }
   }
   marks.sort((a, b) => a.t - b.t);
@@ -109,9 +112,9 @@ export async function parseLogs(files: File[], pathOf?: (f: File) => string): Pr
     const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : name.replace(/ (application|push-notifications).*$/, '');
     (byDir[dir] ||= []).push(f);
   }
-  const ev: Record<GameMode, { dt: number; type: number; id: string }[]> = { regular: [], pve: [] };
-  const raids: Record<GameMode, Raid[]> = { regular: [], pve: [] };
-  const sessions: Record<GameMode, number> = { regular: 0, pve: 0 };
+  const ev: Record<GameMode, { dt: number; type: number; id: string }[]> = { regular: [], 'pvp-season': [], pve: [] };
+  const raids: Record<GameMode, Raid[]> = { regular: [], 'pvp-season': [], pve: [] };
+  const sessions: Record<GameMode, number> = { regular: 0, 'pvp-season': 0, pve: 0 };
   for (const list of Object.values(byDir)) {
     const appText: string[] = [];
     for (const f of list) if (f.name.toLowerCase().includes('application')) appText.push(await f.text());
@@ -132,7 +135,7 @@ export async function parseLogs(files: File[], pathOf?: (f: File) => string): Pr
     for (const m of used) sessions[m]++;
   }
   const out: LogResult[] = [];
-  for (const mode of ['pve', 'regular'] as GameMode[]) {
+  for (const mode of ['pve', 'pvp-season', 'regular'] as GameMode[]) {
     const list = ev[mode].sort((a, b) => a.dt - b.dt);
     const rs = raids[mode];
     if (!list.length && !rs.length) continue;

@@ -9,6 +9,7 @@
 // Чистая логика (отбор изменившихся файлов, слияние результатов, что применить) — в начале файла
 // и покрыта тестами; работа с браузером — ниже, к window/document обращаемся только при вызове.
 import { useSyncExternalStore } from 'react';
+import { GAME_MODES, MODE_NAME } from './api';
 import type { GameMode, Task } from './api';
 import { ownerLock } from './account';
 import type { AuthState } from './auth';
@@ -165,7 +166,7 @@ export const canAutoApply = (p: { canEdit: boolean; auth: AuthState }) =>
 /** «По логам: +2 выполнено, 1 взят…» — пустые части не пишем */
 export function autoToastText(p: Pick<AutoPlan, 'done' | 'taken' | 'failed'>, mode: GameMode, siteMode: GameMode) {
   const parts = [p.done && `+${p.done} выполнено`, p.taken && `${p.taken} взято`, p.failed && `${p.failed} провалено`].filter(Boolean);
-  return `По логам${mode !== siteMode ? ` (${mode === 'pve' ? 'PvE' : 'PvP'})` : ''}: ${parts.join(', ')}`;
+  return `По логам${mode !== siteMode ? ` (${MODE_NAME[mode]})` : ''}: ${parts.join(', ')}`;
 }
 
 // ---------- File System Access API: минимальные типы (в lib.dom их может не быть) ----------
@@ -259,7 +260,7 @@ const LATER_MAX = 200;
 const LATER_DAYS = 90;
 const readLater = () => readKey<LaterAll>(ls(), K.logwatch.unknown, {}, json(isObj<LaterAll>));
 const writeLater = (v: LaterAll) => writeKey<LaterAll>(ls(), K.logwatch.unknown, v, {}, json(isObj<LaterAll>));
-const laterModes = () => (['regular', 'pve'] as GameMode[]).filter((m) => owner && Object.keys(readLater()[owner]?.[m] || {}).length);
+const laterModes = () => GAME_MODES.filter((m) => owner && Object.keys(readLater()[owner]?.[m] || {}).length);
 /** Отложенные события режима — повторить, когда обновится справочник */
 export function getLater(mode: GameMode): LogResult | null {
   const l = Object.entries((owner && readLater()[owner]?.[mode]) || {});

@@ -13,6 +13,8 @@ const MAX_KEY = 64;
 export type PromoMode = 'pve' | 'season' | 'pvp' | 'unknown';
 type Marks = Record<string, boolean>;
 type Changes = Record<string, boolean>;
+/** Режимы прогресса, где лежат отметки кодов: сезонные коды тоже в regular */
+export type StoreMode = Exclude<GameMode, 'pvp-season'>;
 
 /** Ключ отметки в прогрессе; null, если код слишком длинный для quest_id (такой код отмечается только в браузере) */
 export function promoKey(code: string): string | null {
@@ -22,7 +24,7 @@ export function promoKey(code: string): string | null {
 export const isPromoKey = (k: string) => k.startsWith(PROMO_PREFIX);
 
 /** В каком режиме прогресса хранить отметку кода */
-export const promoProgressMode = (m: PromoMode | undefined): GameMode => (m === 'pve' ? 'pve' : 'regular');
+export const promoProgressMode = (m: PromoMode | undefined): StoreMode => (m === 'pve' ? 'pve' : 'regular');
 
 /** Активирован ли код по отметкам аккаунта (в любом из режимов) */
 export function usedInAccount(code: string, regular: Marks, pve: Marks): boolean {
@@ -31,7 +33,7 @@ export function usedInAccount(code: string, regular: Marks, pve: Marks): boolean
 }
 
 /** Изменения отметок: включить — в режиме кода; снять — везде, где отметка стоит */
-export function promoChanges(code: string, mode: GameMode, on: boolean, regular: Marks, pve: Marks): { regular: Changes; pve: Changes } {
+export function promoChanges(code: string, mode: StoreMode, on: boolean, regular: Marks, pve: Marks): { regular: Changes; pve: Changes } {
   const k = promoKey(code);
   const out = { regular: {} as Changes, pve: {} as Changes };
   if (!k) return out;
@@ -68,7 +70,7 @@ export function readSynced(userId: string): string[] {
 
 /** Что перенести из usedCodes в аккаунт: отмеченные коды, которых ещё не переносили этому игроку.
  *  Уже перенесённые не трогаем, чтобы не вернуть отметку, снятую в аккаунте. */
-export function migrationPlan(local: Marks, synced: string[], modeOf: (code: string) => GameMode) {
+export function migrationPlan(local: Marks, synced: string[], modeOf: (code: string) => StoreMode) {
   const done = new Set(synced);
   const plan = { regular: [] as string[], pve: [] as string[], codes: [] as string[] };
   for (const [code, v] of Object.entries(local)) {
@@ -106,13 +108,13 @@ export const sameMarks = (a: Marks, b: Marks) => {
   return ka.length === Object.keys(b).filter((k) => b[k]).length && ka.every((k) => b[k]);
 };
 
-type Upload = (mode: GameMode, userId: string, ids: string[]) => Promise<void>;
+type Upload = (mode: StoreMode, userId: string, ids: string[]) => Promise<void>;
 
 /** Однократный перенос отметок с устройства в аккаунт хозяина через uploadMarks (повтор не создаёт дублей).
  *  usedCodes не стираем: без входа отметки по-прежнему видны. Возвращает, сколько кодов перенесено.
  *  Сознательно не обрабатываем: код, перенесённый раньше, снятый в аккаунте и снова отмеченный без входа,
  *  повторно не переносится; если упала запись второго режима, первый уже записан (повтор не создаст дублей). */
-export async function migrateUsedCodes(userId: string, modeOf: (code: string) => GameMode, upload: Upload): Promise<number> {
+export async function migrateUsedCodes(userId: string, modeOf: (code: string) => StoreMode, upload: Upload): Promise<number> {
   if (!claimOwner(userId)) return 0;
   const synced = readSynced(userId);
   const plan = migrationPlan(readUsedLocal(), synced, modeOf);

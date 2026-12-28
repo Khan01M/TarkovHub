@@ -14,7 +14,22 @@ import { saveKey } from './storage';
 type Marks = Record<string, true>;
 
 // ---------- локальное хранилище ----------
-const localKey = (mode: GameMode) => `done:${mode}`;
+// Сезонный персонаж живёт один сезон, поэтому его отметки лежат под номером сезона: в новом сезоне
+// поднимаем SEASON — и прогресс начинается с нуля, как в игре.
+// В quest_progress разрешены только режимы regular и pve (check в setup.sql), поэтому сезонные отметки
+// хранятся в regular с приставкой «s2:» — базу менять не нужно. Наружу приставка не выходит.
+export const SEASON = 2;
+const SEASON_PREFIX = `s${SEASON}:`;
+const isSeasonKey = (id: string) => /^s\d+:/.test(id);
+const dbMode = (mode: GameMode) => (mode === 'pve' ? 'pve' : 'regular');
+/** Ключ отметки в базе */
+export const toDbKey = (mode: GameMode, id: string) => (mode === 'pvp-season' ? SEASON_PREFIX + id : id);
+/** Ключ из базы → отметка режима; null — отметка другого режима или прошлого сезона */
+export function fromDbKey(mode: GameMode, key: string): string | null {
+  if (mode === 'pvp-season') return key.startsWith(SEASON_PREFIX) ? key.slice(SEASON_PREFIX.length) : null;
+  return isSeasonKey(key) ? null : key;
+}
+const localKey = (mode: GameMode) => (mode === 'pvp-season' ? `done:${mode}:${SEASON}` : `done:${mode}`);
 export const LEGACY_KEY = 'done';
 
 export function readLocal(mode: GameMode): Marks {
@@ -29,7 +44,7 @@ export function readLocal(mode: GameMode): Marks {
 // Без аккаунта: изменения, которые хранилище не приняло (переполнено, запрещено). Живут, пока открыта вкладка,
 // и дописываются при следующей правке или по «Повторить».
 const LOCAL_FAIL = 'браузер не сохранил отметки на устройстве: хранилище переполнено или недоступно';
-const localUnsaved: Record<GameMode, Record<string, boolean>> = { regular: {}, pve: {} };
+const localUnsaved: Record<GameMode, Record<string, boolean>> = { regular: {}, 'pvp-season': {}, pve: {} };
 const localListeners = new Set<(mode: GameMode) => void>();
 const isEmpty = (o: object) => !Object.keys(o).length;
 
@@ -82,10 +97,10 @@ async function fetchRemote(mode: GameMode, userId: string): Promise<Marks> {
   const out: Marks = {};
   const page = 1000;
   for (let from = 0; ; from += page) {
-    const { data, error } = await c!.from(table).select('quest_id').eq('user_id', userId).eq('mode', mode)
+    const { data, error } = await c!.from(table).select('quest_id').eq('user_id', userId).eq('mode', dbMode(mode))
       .order('quest_id').range(from, from + page - 1);
     if (error) throw error;
-    for (const r of data || []) out[(r as any).quest_id] = true;
+    for (const r of data || []) { const id = fromDbKey(mode, (r as any).quest_id); if (id) out[id] = true; }
     if (!data || data.length < page) break;
   }
   return out;
@@ -116,11 +131,11 @@ async function writeRemote(mode: GameMode, userId: string, ins: string[], del: s
   const { data } = await c.auth.getSession();
   if (data.session?.user.id !== userId) throw new WriteError(new Error('вход в аккаунт сменился — отметки сохранятся после входа под своим аккаунтом'), 0);
   for (let i = 0; i < del.length; i += DELETE_CHUNK) {
-    const { error, status } = await c.from(table).delete().eq('user_id', userId).eq('mode', mode).in('quest_id', del.slice(i, i + DELETE_CHUNK));
+    const { error, status } = await c.from(table).delete().eq('user_id', userId).eq('mode', dbMode(mode)).in('quest_id', del.slice(i, i + DELETE_CHUNK).map((id) => toDbKey(mode, id)));
     if (error) throw new WriteError(error, status);
   }
   for (let i = 0; i < ins.length; i += UPSERT_CHUNK) {
-    const rows = ins.slice(i, i + UPSERT_CHUNK).map((quest_id) => ({ user_id: userId, mode, quest_id }));
+    const rows = ins.slice(i, i + UPSERT_CHUNK).map((id) => ({ user_id: userId, mode: dbMode(mode), quest_id: toDbKey(mode, id) }));
     const { error, status } = await c.from(table).upsert(rows, CONFLICT);
     if (error) throw new WriteError(error, status);
   }
@@ -157,7 +172,7 @@ type Queue = {
   listeners: Set<(foreign?: Pending, lost?: boolean) => void>;
 };
 const queues = new Map<string, Queue>();
-const pendingKey = (mode: GameMode, userId: string) => `pending:${mode}:${userId}`;
+const pendingKey = (mode: GameMode, userId: string) => `pending:${mode}${mode === 'pvp-season' ? SEASON : ''}:${userId}`;
 
 /** Старый формат: все отметки одним JSON. Читаем и разбираем, новое в него не пишем */
 function readOldPending(k: string): Pending {
@@ -779,10 +794,10 @@ async function fetchTeam(mode: GameMode, myId: string): Promise<Teammate[]> {
   const done: Record<string, Set<string>> = {};
   const page = 1000;
   for (let from = 0; ; from += page) {
-    const { data, error } = await c!.from(table).select('user_id,quest_id').eq('mode', mode)
+    const { data, error } = await c!.from(table).select('user_id,quest_id').eq('mode', dbMode(mode))
       .order('user_id').order('quest_id').range(from, from + page - 1);
     if (error) throw error;
-    for (const r of (data || []) as any[]) (done[r.user_id] ||= new Set()).add(r.quest_id);
+    for (const r of (data || []) as any[]) { const id = fromDbKey(mode, r.quest_id); if (id) (done[r.user_id] ||= new Set()).add(id); }
     if (!data || data.length < page) break;
   }
   const list: Teammate[] = (players || []).map((p: any) => ({

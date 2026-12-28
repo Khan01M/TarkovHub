@@ -107,3 +107,10 @@ button.nv-quick-act { width: 100%; }
   .nv-quick-title { font-size: 15px; }
   .nv-quick-live .tt-row { scrollbar-width: none; }
 }
+
+/* Три режима (PvP · Сезон · PvE) на узком телефоне: кнопки уже, без разрядки, чтобы шапка не вылезала за экран */
+@media (max-width: 480px) {
+  .topbar .mode button { min-width: 38px; padding: 6px 5px; font-size: 13px; letter-spacing: 0; }
+  .topbar { gap: 6px; padding-left: 10px; padding-right: 10px; }
+}
+@media (max-width: 374px) { .topbar .brand { display: none; } }

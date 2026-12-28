@@ -2,7 +2,7 @@
 // Живёт в App, пока открыт сайт. Экземпляр useProgress режима монтируется, когда для него впервые
 // появились события, и дальше остаётся (на нём держится «Отменить» в тосте).
 import { useEffect, useRef, useState } from 'react';
-import { loadTasksFresh, onDataChange, type GameMode } from '../api';
+import { GAME_MODES, loadTasksFresh, onDataChange, type GameMode } from '../api';
 import { useAuth } from '../auth';
 import { useProgress } from '../progress';
 import { saveRaids } from '../logimport';
@@ -22,7 +22,7 @@ export default function LogWatchApplier({ siteMode }: { siteMode: GameMode }) {
   useEffect(() => {
     // Отложенные события (квеста ещё нет в справочнике) повторяем и без слежения: они могли прийти из разового импорта
     const off = w.status === 'off' || w.status === 'unsupported' || w.status === 'init';
-    const next = (['regular', 'pve'] as GameMode[]).filter((m) => w.later.includes(m) || (!off && (w.pending[m] || modes.includes(m))));
+    const next = GAME_MODES.filter((m) => w.later.includes(m) || (!off && (w.pending[m] || modes.includes(m))));
     if (next.join() !== modes.join()) setModes(next);
   }, [w.pending, w.later, w.status, modes]);
   return <>{modes.map((m) => <ModeApplier key={m} mode={m} siteMode={siteMode} />)}</>;

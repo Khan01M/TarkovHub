@@ -717,7 +717,7 @@ a.section-card:focus-visible { outline: 2px solid var(--accent); outline-offset:
   .tabbar .nav-more-item .muted { font-size: 12px; }
   /* Верхняя панель: все кнопки — 40 px в высоту; ширину «Войти»/«Выйти» не растим — шапка на 375 px тесная */
   .topbar { gap: 8px; }
-  .mode button { min-height: 40px; padding: 6px 10px; }
+  .mode button { min-height: 40px; padding: 6px 8px; }
   .theme-btn { width: 40px; height: 40px; }
   .auth-btn.btn.small { min-height: 40px; padding: 6px 12px; }
   .nav-logout { display: inline-flex; align-items: center; min-height: 40px; padding: 0 4px; }

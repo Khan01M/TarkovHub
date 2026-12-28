@@ -2,6 +2,7 @@
 // Исход рейда и убийцу игра в логи не пишет — блок говорит об этом прямо, без догадок.
 import { useMemo, type CSSProperties } from 'react';
 import type { GameMode } from '../api';
+import { MODE_NAME } from '../api';
 import { locName, readRaids } from '../logimport';
 import { fmtDuration, plural, raidStats, raidTime } from '../raidStats';
 import { useCountUp } from './useCountUp';
@@ -22,7 +23,7 @@ const bar = (share: number, i: number): CSSProperties => ({ width: `${Math.max(2
 export default function RaidStats({ mode }: { mode: GameMode }) {
   const raids = useMemo(() => readRaids(mode), [mode]);
   const s = useMemo(() => raidStats(raids), [raids]);
-  const modeLabel = mode === 'pve' ? 'PvE' : 'PvP';
+  const modeLabel = MODE_NAME[mode];
 
   if (!s.total) return (
     <div className="rs">
