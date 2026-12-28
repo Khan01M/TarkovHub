@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { State, useData } from '../ui';
 import { getGameMode, loadTasks, MODE_NAME } from '../api';
 import { useAuth } from '../auth';
-import { desktop } from '../position';
 import type { QuestTask } from '../questdata';
 import { Icon, IconName } from '../icons';
 import { GROUPS as G, ROUTES, GroupId } from '../routes';
@@ -30,7 +29,7 @@ const GROUPS: { title: string; text: string; items: Section[] }[] = (Object.keys
   ...G[g],
   items: ROUTES.filter((r) => r.group === g && !r.parent).map((r) => ({
     href: `#/${r.id}`, title: r.label, icon: r.icon,
-    text: r.id === 'maps' && desktop ? 'Выходы, спавны, точки заданий и ваша позиция в рейде' : r.card || r.hint,
+    text: r.card || r.hint,
   })),
 })).filter((g) => g.items.length > 0);
 
@@ -232,12 +231,12 @@ function StartSteps() {
   return (
     <ol className="nav-steps">
       <li>
-        <b>Выберите режим: PvP или PvE.</b> Сейчас — <b>{mode}</b>. Переключатель вверху экрана.
-        <span className="muted"> PvP — обычный онлайн с живыми игроками, PvE — против ботов. Цены, квесты и отметки у режимов свои.</span>
+        <b>Выберите режим: PvP, Сезон или PvE.</b> Сейчас — <b>{mode}</b>. Переключатель вверху экрана.
+        <span className="muted"> PvP — обычный онлайн с живыми игроками, Сезон — сезонный персонаж, PvE — против ботов. Цены, квесты и отметки у режимов свои.</span>
       </li>
       <li className={signedIn ? 'done' : ''}>
-        {a.status === 'off' || a.status === 'app' ? (
-          <><b>Отметки хранятся на этом устройстве.</b><span className="muted"> Вход через Discord и общий прогресс с командой — на сайте.</span></>
+        {a.status === 'off' ? (
+          <><b>Отметки хранятся на этом устройстве.</b><span className="muted"></span></>
         ) : signedIn ? (
           <><b>Вы вошли как {a.name}.</b><span className="muted"> Отметки сохраняются в аккаунте, друзья из команды видят ваш прогресс в квестах.</span></>
         ) : a.status === 'denied' ? (
@@ -260,11 +259,9 @@ function StartSteps() {
       <li>
         <b>Перед рейдом нажмите на карту в блоке «Сейчас»:</b> откроется <a className="link nav-inline" href="#/raid">Рейд</a> с квестами, выходами и списком, что взять.
       </li>
-      {desktop && (
-        <li>
-          <b>Включите <a className="link nav-inline" href="#/guides/desktop">связь с игрой</a>:</b> программа покажет вашу позицию на карте и сама выберет карту рейда.
-        </li>
-      )}
+      <li>
+        <b>Играете на компьютере? Включите <a className="link nav-inline" href="#/guides/desktop">позицию на карте</a>:</b> сайт покажет по скриншотам, где вы.
+      </li>
     </ol>
   );
 }

@@ -85,15 +85,13 @@ describe('sw.js: файлы оболочки из index.html', () => {
 });
 
 describe('регистрация service worker', () => {
-  const site = { prod: true, protocol: 'https:', host: 'khan01m.github.io', hasSW: true, capacitor: false, desktop: false };
+  const site = { prod: true, protocol: 'https:', host: 'khan01m.github.io', hasSW: true };
   it('на сайте — да', () => {
     expect(canRegisterSW(site)).toBe(true);
     expect(canRegisterSW({ ...site, protocol: 'http:' })).toBe(true);
   });
-  it('в EXE, APK, dev и без поддержки — нет', () => {
+  it('из файла, в dev и без поддержки — нет', () => {
     expect(canRegisterSW({ ...site, protocol: 'file:' })).toBe(false);
-    expect(canRegisterSW({ ...site, desktop: true })).toBe(false);
-    expect(canRegisterSW({ ...site, capacitor: true })).toBe(false);
     expect(canRegisterSW({ ...site, prod: false })).toBe(false);
     expect(canRegisterSW({ ...site, hasSW: false })).toBe(false);
   });

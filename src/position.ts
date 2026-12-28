@@ -24,13 +24,3 @@ export function parseScreenshotName(name: string): Pos | null {
   }
   return null;
 }
-
-// Мост к десктопному приложению (Electron, см. electron/preload.cjs)
-export type DesktopBridge = {
-  getScreenshotsDir: () => Promise<string>;
-  chooseScreenshotsDir: () => Promise<string | null>;
-  onPosition: (cb: (p: Pos) => void) => () => void;
-  onMapDetected?: (cb: (map: string) => void) => () => void;
-};
-
-export const desktop: DesktopBridge | undefined = (window as any).tarkovHub;

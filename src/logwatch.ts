@@ -615,3 +615,30 @@ export async function disconnectWatch() {
   set({ status: 'off', folder: '', checkedAt: null, error: null, review: null, empty: false, pending: {}, later: [] });
   try { await dropHandle(); } catch { /* ignore */ }
 }
+
+// ---------- карта текущего рейда ----------
+/** Последняя «Location: <id>» в куске лога */
+export const lastLocation = (text: string) => [...text.matchAll(/Location:\s*([A-Za-z0-9_]+)/g)].pop()?.[1] || '';
+
+/** Какую карту игра загрузила последней — по хвосту самого нового лога в подключённой папке. Нет папки или доступа — '' */
+export async function raidLocation(): Promise<string> {
+  const root = handle;
+  if (!root) return '';
+  try {
+    if ((await root.queryPermission({ mode: 'read' })) !== 'granted') return '';
+    let best: FsFile | null = null, bestDir = '';
+    const go = async (d: FsDir, depth: number) => {
+      const dirs: FsDir[] = [];
+      for await (const e of d.values()) {
+        if (e.kind === 'directory') { if (depth < 2 && /^(log_|logs$|build$)/i.test(e.name)) dirs.push(e); }
+        else if (/application.*\.log$/i.test(e.name) && (!best || d.name + e.name > bestDir)) { best = e; bestDir = d.name + e.name; }
+      }
+      const logs = dirs.filter((x) => /^log_/i.test(x.name)).sort(newestFirst).slice(0, 1); // только последний запуск игры
+      for (const x of [...logs, ...dirs.filter((y) => !/^log_/i.test(y.name))]) await go(x, depth + 1);
+    };
+    await go(root, 0);
+    if (!best) return '';
+    const f = await (best as FsFile).getFile();
+    return lastLocation(await f.slice(Math.max(0, f.size - 1024 * 1024)).text());
+  } catch { return ''; }
+}

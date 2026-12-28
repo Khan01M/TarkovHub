@@ -35,7 +35,7 @@ const PAGES: Record<RouteId, () => JSX.Element> = {
   bosses: Bosses, hideout: Hideout, needs: Needs, collector: Collector, story: Story, terminal: Terminal, promo: Promo, guides: Guides, news: News,
 };
 
-// Роутинг через #hash — работает и на сайте, и в EXE (file://), и в APK.
+// Роутинг через #hash — GitHub Pages отдаёт один index.html, поэтому обычные пути не подошли бы.
 // Старый адрес (ALIASES) сразу меняем на новый: replaceState не добавляет запись, «Назад» не возвращает на старый.
 // Делаем это до отрисовки страницы — она читает хвост адреса сама.
 function useHash(): RouteId {
@@ -240,7 +240,7 @@ function MarksAlert({ mode, own }: { mode: GameMode; own: boolean }) {
 
 function AuthButton({ mode }: { mode: GameMode }) {
   const a = useAuth();
-  if (a.status === 'off' || a.status === 'app') return null;
+  if (a.status === 'off') return null;
   if (a.status === 'loading') return <span className="auth muted small" role="status"><span className="spinner" aria-hidden="true" /><span className="nav-sr">Проверяем вход</span></span>;
   if (a.status === 'signedOut' || (a.status === 'error' && !a.userId)) {
     return (

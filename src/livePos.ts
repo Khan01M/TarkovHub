@@ -1,5 +1,5 @@
 // Трансляция позиции с ПК на телефон (как «remote» у tarkov.dev).
-// ПК-версия берёт позицию из имени скриншота и рассылает её через Supabase Realtime Broadcast
+// Компьютер берёт позицию из имени скриншота и рассылает её через Supabase Realtime Broadcast
 // в канал по коду связи. Телефон/сайт с тем же кодом видит точку на своей карте.
 // Ничего не хранится в базе: сообщения идут только тем, кто сейчас подписан на канал.
 // Читаем только скриншоты, которые игра сама сохраняет, — никакой памяти игры.
@@ -36,8 +36,7 @@ export function msgToPos(m: LiveMsg): Pos | null {
   return m.x === undefined || m.z === undefined ? null : { x: m.x, y: m.y ?? 0, z: m.z, yaw: m.yaw ?? null, time: m.t };
 }
 
-// Отдельный клиент только для Realtime: без входа и без сессии, работает и в ПК-версии/APK,
-// где обычный вход через Discord отключён
+// Отдельный клиент только для Realtime: без входа и без сессии, трансляция не зависит от аккаунта
 let rt: SupabaseClient | null = null;
 async function getRealtime(): Promise<SupabaseClient | null> {
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return null;

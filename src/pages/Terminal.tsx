@@ -371,7 +371,6 @@ function TeamBlock({ progress, team, rule, setRule, spoilers }: {
           ? <>Здесь видно, кто из друзей готов к Терминалу: на какой он главе, есть ли пропуск и выбран ли путь.
               Для этого все <button className="linkbtn" onClick={signIn}>входят через Discord</button> и отмечают свои шаги у себя.</>
           : auth.status === 'denied' ? <>У аккаунта <b>{auth.name}</b> нет доступа: вход только для игроков из списка.</>
-          : auth.status === 'app' ? <>Готовность команды видна после входа на сайте khan01m.github.io/TarkovHub.</>
           : <>Готовность команды видна после входа в аккаунт.</>}
       </div>
     );

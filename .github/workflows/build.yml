@@ -1,12 +1,10 @@
-# Автосборка: сайт (GitHub Pages), APK для Android, EXE для Windows, DMG для macOS.
+# Сайт: тесты, сборка и публикация на GitHub Pages.
 # Запускается при каждом push в main и вручную (Actions → Build → Run workflow).
-# Если поставить тег v1.0.0 — файлы приложатся к GitHub Release.
 name: Build
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 # По умолчанию — только чтение. Права на запись выдаются точечно тем задачам, которым они нужны.
@@ -22,7 +20,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - run: npm ci
-        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
@@ -39,57 +36,3 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
-
-  android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version: 22, cache: npm }
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
-        with: { distribution: temurin, java-version: '21' }
-      - run: npm ci
-        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
-      - run: npm run build
-      - run: npx cap add android && npx cap sync android
-      - name: Иконка приложения
-        run: |
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            for f in ic_launcher ic_launcher_round ic_launcher_foreground; do
-              [ -f android/app/src/main/res/mipmap-$d/$f.png ] && cp build/icon.png android/app/src/main/res/mipmap-$d/$f.png || true
-            done
-          done
-          rm -rf android/app/src/main/res/mipmap-anydpi-v26
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-      - run: mv android/app/build/outputs/apk/debug/app-debug.apk TarkovHub.apk
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with: { name: TarkovHub-android, path: TarkovHub.apk }
-
-  windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - name: Версия из тега
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
-      - run: npm run dist:win -- --publish never
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with: { name: TarkovHub-windows, path: release/*.exe }
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [android, windows]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with: { path: out, merge-multiple: true, pattern: 'TarkovHub-*' }
-      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
-        with: { files: out/* }
