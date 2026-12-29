@@ -26,10 +26,13 @@ export function floorsOf(normalizedName: string): MapFloors | undefined {
   return FLOORS[mapKey(normalizedName)];
 }
 
+/** Номер этажа по метке: в «−1» стоит типографский минус, Number его не понимает */
+const level = (f: FloorDef) => Number(f.short.replace('−', '-'));
+
 /** Этажи для выбора: сначала подземные, затем снизу вверх */
 export function floorList(normalizedName: string): FloorDef[] {
   const f = floorsOf(normalizedName)?.floors || [];
-  return [...f].sort((a, b) => (a.short === '−1' ? -1 : Number(a.short)) - (b.short === '−1' ? -1 : Number(b.short)));
+  return [...f].sort((a, b) => level(a) - level(b));
 }
 
 const inBox = (x: number, z: number, [x1, z1, x2, z2]: [number, number, number, number]) =>

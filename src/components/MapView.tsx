@@ -244,8 +244,8 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
   const extracts = (map.extracts || []).filter((e: any) => e.position && show[e.faction] !== false);
   const spawns = show.spawns ? (map.spawns || []).filter((s: any) => s.position) : [];
   const last = track[track.length - 1];
-  // Размеры значков постоянны на экране: компенсируем масштаб
-  const u = (full.w / 800) * k;
+  // Размер меток постоянен на экране (компенсируем масштаб): от ширины карты; у очень узкой и высокой (Ледокол) — от высоты, иначе метки не разглядеть
+  const u = ((full.h > full.w * 2 ? full.h : full.w) / 800) * k;
 
   // Плитки: нужна экранная плотность (пикселей на единицу карты) — следим за размером <svg>
   const [box, setBox] = useState({ w: 800, h: 600 });

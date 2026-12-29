@@ -35,6 +35,14 @@ describe('floorOf', () => {
     expect(floorOf('night-factory', 10, -2, 10)).toBe('Basement');
     expect(floorOf('the-lab-dark', -150, 5, -300)).toBe('2nd');
   });
+  it('Ледокол: палуба по высоте, лазарет — основа', () => {
+    expect(floorOf('icebreaker', 0, 19, 0)).toBe('');
+    expect(floorOf('icebreaker', 0, 33, 0)).toBe('5_cabins');
+    expect(floorOf('icebreaker', 0, 16, 0)).toBe('-1_storage_security');
+    expect(floorOf('icebreaker', 0, 14, 0)).toBe('-2_fuel_pumps');
+    // 5,7–12,9 есть и у машинного отделения, и у насосов — берётся первое, как у tarkov.dev
+    expect(floorOf('icebreaker', 0, 10, 0)).toBe('-3_engine_room');
+  });
   it('без высоты или на карте без этажей — земля', () => {
     expect(floorOf('customs', 200, undefined, 150)).toBe('');
     expect(floorOf('customs', 200, NaN, 150)).toBe('');
@@ -47,6 +55,7 @@ describe('названия и порядок этажей', () => {
   it('в списке сначала подземный уровень, потом снизу вверх', () => {
     expect(floorList('factory').map((f) => f.short)).toEqual(['−1', '2', '3']);
     expect(floorList('customs').map((f) => f.short)).toEqual(['−1', '2', '3', '4']);
+    expect(floorList('icebreaker').map((f) => f.short)).toEqual(['−3', '−2', '−1', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
     expect(floorList('woods')).toEqual([]);
   });
   it('земля называется по карте, этаж — по-русски', () => {
@@ -71,14 +80,14 @@ describe('названия и порядок этажей', () => {
 });
 
 describe('данные этажей', () => {
-  it('у каждого этажа есть высоты, метки на карте не повторяются, у Лаборатории — плитки', () => {
+  it('у каждого этажа есть высоты, метки на карте не повторяются, у Лаборатории и Ледокола — плитки', () => {
     for (const [key, mf] of Object.entries(FLOORS)) {
       const shorts = mf.floors.map((f) => f.short);
       expect(new Set(shorts).size, key).toBe(shorts.length);
       for (const f of mf.floors) {
         expect(f.ext.length, `${key} ${f.name}`).toBeGreaterThan(0);
         for (const e of f.ext) expect(e.h[0], `${key} ${f.name}`).toBeLessThan(e.h[1]);
-        if (key === 'the-lab') expect(f.url).toMatch(/\{z\}\/\{x\}\/\{y\}\.png$/);
+        if (key === 'the-lab' || key === 'icebreaker') expect(f.url).toMatch(/\{z\}\/\{x\}\/\{y\}\.png$/);
       }
     }
   });

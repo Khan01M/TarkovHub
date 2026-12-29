@@ -88,7 +88,7 @@
 
 /* Итог в свёрнутом заголовке «Оружейника» — обычным шрифтом, узкий только у названия */
 .content > section:has(> .ov-raidhead) .ov-fold-sum { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 400; letter-spacing: 0; }
-/* Карты и Кочевники рядом: каждая карточка своей высоты, без пустого низа */
+/* Карты и Goons рядом: каждая карточка своей высоты, без пустого низа */
 .content > section:has(> .ov-raidhead) > .ov-grid { align-items: start; }
 
 /* --- Что взять в рейд: список-накладная --- */
@@ -148,7 +148,7 @@
 @media (hover: hover) { .content > section:has(> .ov-raidhead) .prio-row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); } }
 .content > section:has(> .ov-raidhead) .prio-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* --- Кочевники: последнее место крупно, с точкой «здесь видели» --- */
+/* --- Goons: последнее место крупно, с точкой «здесь видели» --- */
 .content > section:has(> .ov-raidhead) .goon-now {
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 10px 12px; margin: 8px 0;
   background: var(--sunken); border: 1px solid var(--line); border-left: 3px solid var(--accent2); border-radius: var(--radius);

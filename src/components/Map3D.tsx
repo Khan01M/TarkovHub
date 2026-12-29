@@ -195,13 +195,15 @@ export default function Map3D({ map, track, show, quests = [], selected, onSelec
     let hits: { v: THREE.Vector3; pt: Pt }[] = [];
     let queued: [Pt[], P3[]] | null = null, cut = ALL, built = false;
     const plates: { floor: string; mesh: THREE.Object3D }[] = [];
-    const below0 = (id: string) => floors.find((f) => f.id === id)?.short === '−1';
+    // Ниже нуля бывает не один этаж: у Ледокола −1…−3
+    const below0 = (id: string) => !!floors.find((f) => f.id === id)?.short.startsWith('−');
+    const ship = name === 'icebreaker'; // нижние палубы — не подвал: в виде «все» их не прячем
     let land: THREE.Mesh | null = null, walls: THREE.Mesh | null = null, edges: THREE.LineSegments | null = null;
 
     const applyFloor = () => {
-      const order = ['', ...floors.filter((f) => f.short !== '−1').map((f) => f.id)];
+      const order = ['', ...floors.filter((f) => !f.short.startsWith('−')).map((f) => f.id)];
       const at = order.indexOf(cut), under = below0(cut);
-      for (const p of plates) p.mesh.visible = cut === ALL ? !below0(p.floor) : under ? p.floor === cut : p.floor === '' || (order.indexOf(p.floor) >= 0 && order.indexOf(p.floor) <= at);
+      for (const p of plates) p.mesh.visible = cut === ALL ? ship || !below0(p.floor) : under ? p.floor === cut : p.floor === '' || (order.indexOf(p.floor) >= 0 && order.indexOf(p.floor) <= at);
       if (land) { const m = land.material as THREE.MeshLambertMaterial; m.transparent = under; m.opacity = under ? 0.25 : 1; if (m.map) m.alphaTest = under ? 0.1 : 0.5; m.depthWrite = !under; m.needsUpdate = true; }
       if (walls) (walls.material as THREE.MeshLambertMaterial).opacity = cut === ALL ? 0.5 : 0.14;
       need();

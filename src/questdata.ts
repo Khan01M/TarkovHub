@@ -1,5 +1,5 @@
 // Данные для «Обзора»: подробности квестов (точки на картах, ключи, маркеры, закладки),
-// сборки «Оружейника» и отчёты о Гонщиках (группа Рыцаря). Всё считается из json.tarkov.dev.
+// сборки «Оружейника» и отчёты о Goons (группа Knight). Всё считается из json.tarkov.dev.
 import { useMemo } from 'react';
 import { load, datasetRaw, getGameMode, loadTasks } from './api';
 import { useData } from './ui';
