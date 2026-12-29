@@ -1,4 +1,5 @@
 // Окно предмета: большое изображение, характеристики, цены и где купить/продать.
+import Item3D from './Item3D';
 import { ownerLock } from '../account';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { useProgress as UseProgress } from '../progress';
@@ -45,6 +46,11 @@ function bigImageCandidates(it: Item): string[] {
   const id = it.gun?.preset || it.id;
   return [`${ASSETS}${id}-image.webp`, `${ASSETS}${id}-512.webp`, `${ASSETS}${it.id}-image.webp`, it.iconLink || ''].filter(Boolean);
 }
+/** Картинки на прозрачном фоне для 3D: оружие — собранное, как на фото */
+function solidSources(it: Item): string[] {
+  const ids = it.gun?.preset ? [it.gun.preset, it.id] : [it.id];
+  return ids.flatMap((id) => [`${ASSETS}${id}-512.webp`, `${ASSETS}${id}-base-image.webp`]);
+}
 /** Картинка для строки списка: оружие целиком на прозрачном фоне */
 export function rowImage(it: Item): string | undefined {
   if (it.gun?.preset) return `${ASSETS}${it.gun.preset}-base-image.webp`;
@@ -55,8 +61,22 @@ function BigImage({ it }: { it: Item }) {
   const list = useMemo(() => bigImageCandidates(it), [it]);
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [it.id]);
-  if (i >= list.length) return <div className="im-noimg">Нет изображения</div>;
-  return <img className="im-img" src={list[i]} alt={it.name} onError={() => setI(i + 1)} />;
+  // 3D строим из картинок на прозрачном фоне; на загрузку или canvas не вышло — остаётся фото
+  const flat = useMemo(() => solidSources(it), [it]);
+  const [vol, setVol] = useState(() => { try { return localStorage.getItem('item3d') !== '0'; } catch { return true; } });
+  const [bad, setBad] = useState(false);
+  useEffect(() => setBad(false), [it.id]);
+  const flip = () => { const v = !vol; setVol(v); try { localStorage.setItem('item3d', v ? '1' : '0'); } catch { /* ignore */ } };
+  const on = vol && !bad;
+  return (
+    <>
+      {on ? <Item3D item={it} sources={flat} onFail={() => setBad(true)} />
+        : i >= list.length ? <div className="im-noimg">Нет изображения</div>
+        : <img className="im-img" src={list[i]} alt={it.name} onError={() => setI(i + 1)} />}
+      {!bad && <button type="button" className="btn ghost small item3d-flip" onClick={flip}
+        title={on ? 'Показать обычную картинку' : 'Показать объёмную модель'}>{on ? 'Фото' : '3D'}</button>}
+    </>
+  );
 }
 
 // ---------- нужен ли предмет для квестов и убежища ----------

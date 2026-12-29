@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useData, State } from '../ui';
 import { wikiUrl } from '../wiki';
 import { loadMaps, loadTasks, getGameMode } from '../api';
@@ -13,6 +13,8 @@ import { loadPois, POI_META, POI_KINDS, type Poi, type PoiKind } from '../mapLay
 import { connectLive, msgToPos, newCode, normCode, CODE_RE, type LiveConn, type LiveMsg } from '../livePos';
 import MapView, { hasMapImage, type MapMark } from '../components/MapView';
 import { loadLoot, LootPoint } from '../loot';
+import { LOOT_CAT_IDS, type LootCat } from '../lootCat';
+import LootLegend from '../components/LootLegend';
 import { loadTerminalTransits } from '../terminal';
 import { PinMark, QuestPin } from '../components/Pin';
 import { ObjIcon } from '../icons';
@@ -29,7 +31,18 @@ import MapLayers, { FACTION } from '../components/MapLayers';
 import { Section, Seg, Tabs } from '../components/kit';
 import { showQuest } from '../components/hideout/data';
 
+const Map3D = lazy(() => import('../components/Map3D'));
+
+/** Файл 3D не загрузился или упал — страница остаётся, можно вернуться к 2D */
+class Guard3D extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(e: unknown) { console.warn('3D-карта:', e); }
+  render() { return this.state.failed ? <div className="map-empty">{navigator.onLine === false ? '3D-карта недоступна без сети.' : '3D-карта не загрузилась. Обновите страницу.'} Вид «2D» работает.</div> : this.props.children; }
+}
+
 const NO_MARKS = {};
+const NO_LIST: never[] = [];
 
 // Та же ширина, что в ux-maps.css: там карта и списки — в одну колонку
 const ONE_COLUMN = '(max-width: 999px)';
@@ -173,7 +186,7 @@ export default function Maps() {
   const [hint, setHint] = useState('');
   const [show, setShow] = useState<Show>({ pmc: true, scav: true, shared: true, spawns: false, quests: true, loot: false });
   // Дорогой лут: точки возможного спавна (не текущий рейд). Порог цены и контейнеры
-  const [lootMin, setLootMin] = useState(() => { try { return Number(localStorage.getItem('lootMin')) || 300_000; } catch { return 300_000; } });
+  const [lootMin, setLootMin] = useState(() => { try { return Number(localStorage.getItem('lootMin')) || 0; } catch { return 0; } });
   const setMin = (v: number) => { setLootMin(v); setSelLoot(null); try { localStorage.setItem('lootMin', String(v)); } catch { /* ignore */ } };
   const [lootBoxes, setLootBoxes] = useState(false);
   const [lootAll, setLootAll] = useState<Record<string, LootPoint[]> | null>(null);
@@ -187,10 +200,20 @@ export default function Maps() {
     return () => { alive = false; };
   }, [show.loot, lootAll]);
   useEffect(() => setSelLoot(null), [map?.id, lootBoxes]);
-  const loot = useMemo(() => {
+  // Виды лута, которые спрятали в легенде
+  const [catOff, setCatOff] = useState<LootCat[]>([]);
+  const flipCat = (c: LootCat) => { setCatOff((o) => (o.includes(c) ? o.filter((x) => x !== c) : [...o, c])); setSelLoot(null); };
+  const lootFound = useMemo(() => {
     if (!show.loot || !lootAll || !map) return [];
     return (lootAll[map.normalizedName] || []).filter((p) => (p.kind === 'container' ? lootBoxes : p.value >= lootMin));
   }, [show.loot, lootAll, map, lootMin, lootBoxes]);
+  const loot = useMemo(() => (catOff.length ? lootFound.filter((p) => !catOff.includes(p.cat)) : lootFound), [lootFound, catOff]);
+  const lootCounts = useMemo(() => LOOT_CAT_IDS.map((c) => [c, lootFound.filter((p) => p.cat === c).length] as [LootCat, number]).filter(([, n]) => n > 0), [lootFound]);
+  // Вид карты: схема или объём. Вместе с объёмом включаем лут — ради его точек по высоте 3D и открывают
+  const [dim, setDim] = useState<'2d' | '3d'>('2d');
+  const pickDim = (d: '2d' | '3d') => { setDim(d); setMarking(false); if (d === '3d') { setShow((s) => ({ ...s, loot: true })); setLootBoxes(true); } };
+  const legend = show.loot && lootAll && (lootCounts.length > 0 || lootMin > 0)
+    ? <LootLegend counts={lootCounts} off={catOff} toggle={flipCat} min={lootMin} setMin={setMin} /> : null;
   const sl = selLoot != null ? loot[selLoot] : undefined;
   // Этаж выбранной точки — словами (на земле не пишем)
   const floorText = (p?: { x: number; y?: number; z: number }) => {
@@ -238,7 +261,7 @@ export default function Maps() {
     return () => { alive = false; };
   }, [poiAll, poiTry]);
   useEffect(() => setSelPoi(null), [map?.id, poiOn]);
-  const mapPois = (poiAll && map && poiAll[map.normalizedName]) || [];
+  const mapPois = (poiAll && map && poiAll[map.normalizedName]) || NO_LIST;
   const poiCount = useMemo(() => { const c: Partial<Record<PoiKind, number>> = {}; for (const p of mapPois) c[p.kind] = (c[p.kind] || 0) + 1; return c; }, [mapPois]);
   const pois = useMemo(() => mapPois.filter((p) => poiOn[p.kind]), [mapPois, poiOn]);
   const sp = selPoi != null ? pois[selPoi] : undefined;
@@ -254,7 +277,7 @@ export default function Maps() {
   // Свои метки на карте (как флажки на бумажной карте): по одной карте, хранятся на устройстве
   const [myAll, updateMy, myState] = useShared<Record<string, { x: number; z: number; n: number }[]>>('mapMyMarks', NO_MARKS);
   const [marking, setMarking] = useState(false);
-  const myMarks = (map && myAll[map.normalizedName]) || [];
+  const myMarks = (map && myAll[map.normalizedName]) || NO_LIST;
   const addMy = (x: number, z: number) => {
     if (!map) return;
     updateMy((all) => {
@@ -334,7 +357,7 @@ export default function Maps() {
   // Какие группы выходов были включены до выключения всех — их и вернём
   const lastEx = useRef<Faction[]>([]);
   const flipExtracts = () => { if (exOn.length) lastEx.current = exOn; setShow((s) => toggleExtracts(s, lastEx.current)); };
-  const noBosses = !hasImage || (!!poiAll && !poiCount.boss);
+  const noBosses = (!hasImage && dim !== '3d') || (!!poiAll && !poiCount.boss);
   const layerCls = (on: boolean) => (on ? 'chip r3-layer on' : 'chip r3-layer');
 
   return (
@@ -369,6 +392,7 @@ export default function Maps() {
                   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2L14 5.5L8 9L2 5.5ZM2.5 8.5L8 11.7L13.5 8.5M2.5 11.3L8 14.5L13.5 11.3" /></svg>
                   Слои{extra > 0 && <b><span className="k-sr">, включено дополнительных: </span>{extra}</b>}
                 </button>
+                <div className="ux-maps-view"><Seg label="Вид карты" items={[['2d', '2D'], ['3d', '3D']]} value={dim} onChange={pickDim} /></div>
               </div>
               {marking && (
                 <div className="ux-maps-strip" role="status">
@@ -381,11 +405,17 @@ export default function Maps() {
                   {liveState === 'on' ? (liveLast ? 'Позиция приходит с ПК' : 'Связь с ПК есть, ждём скриншот из игры') : liveState === 'error' ? 'Нет связи с ПК' : 'Подключаемся к ПК…'}
                 </div>
               )}
-              {hasImage
-                ? <MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} below={<>{selBox}{lootBox}{poiBox}</>} onFsChange={setMapFs}
+              {dim === '3d' ? (
+                <Guard3D><Suspense fallback={<div className="map-empty"><span className="spinner" /> Загружаю 3D…</div>}>
+                  <Map3D map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks}
+                    below={<>{selBox}{lootBox}{poiBox}</>} legend={legend} onFsChange={setMapFs}
+                    loot={loot} selLoot={selLoot} onLoot={setSelLoot} pois={pois} selPoi={selPoi} onPoi={setSelPoi} myMarks={myMarks} />
+                </Suspense></Guard3D>
+              ) : hasImage
+                ? <><MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} below={<>{selBox}{lootBox}{poiBox}</>} onFsChange={setMapFs}
                     loot={loot} selLoot={selLoot} onLoot={setSelLoot}
                     pois={pois} selPoi={selPoi} onPoi={setSelPoi} myMarks={myMarks} onMapClick={marking ? addMy : undefined}
-                    floor={floor} onFloor={setFloor} />
+                    floor={floor} onFloor={setFloor} />{legend}</>
                 : <>
                     <MapCanvas map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} />
                     {selBox}
@@ -478,10 +508,10 @@ export default function Maps() {
             </div>
           </div>
           {layersOpen && (
-            <MapLayers mapName={map.name} hasImage={hasImage} onCount={extra} show={show} setShow={(k) => setShow((s) => ({ ...s, [k]: !s[k] }))}
+            <MapLayers mapName={map.name} hasImage={hasImage || dim === '3d'} onCount={extra} show={show} setShow={(k) => setShow((s) => ({ ...s, [k]: !s[k] }))}
               poi={{ on: poiOn, count: poiCount, loading: !poiAll && !poiErr, error: poiErr, retry: () => { setPoiErr(''); setPoiTry((n) => n + 1); }, toggle: togglePoi }}
               loot={{ min: lootMin, setMin, boxes: lootBoxes, setBoxes: setLootBoxes, count: lootAll ? loot.length : null, error: lootErr }}
-              marks={{ count: myMarks.length, start: () => { setMarking(true); setLayersOpen(false); toMap(); }, clear: () => updateMy((all) => ({ ...all, [map.normalizedName]: [] })) }}
+              marks={{ count: myMarks.length, start: () => { setDim('2d'); setMarking(true); setLayersOpen(false); toMap(); }, clear: () => updateMy((all) => ({ ...all, [map.normalizedName]: [] })) }}
               onNone={() => { togglePoi('none'); setShow((s) => ({ ...s, spawns: false, loot: false })); }}
               onClose={() => setLayersOpen(false)} />
           )}

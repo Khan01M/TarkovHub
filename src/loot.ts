@@ -3,10 +3,13 @@
 // наружу не отдаёт, а читать их из памяти игры — это чит.
 import { datasetRaw, loadItems, getGameMode } from './api';
 import type { Item } from './api';
+import { boxCat, itemCat, type LootCat } from './lootCat';
 
 export type LootItem = { id: string; name: string; icon?: string; price: number };
 export type LootPoint = {
   kind: 'loose' | 'container';
+  /** Вид лута (цвет точки): по самой дорогой возможной вещи, у контейнера — по его типу */
+  cat: LootCat;
   x: number; z: number;
   /** Высота: по ней этаж */
   y?: number;
@@ -40,7 +43,7 @@ export function loadLoot(): Promise<Record<string, LootPoint[]>> {
 }
 
 async function build(): Promise<Record<string, LootPoint[]>> {
-  const [{ data, ru }, { items }] = await Promise.all([datasetRaw('maps'), loadItems()]);
+  const [{ data, ru }, { items }, { data: raw }] = await Promise.all([datasetRaw('maps'), loadItems(), datasetRaw('items')]);
   const byId: Record<string, Item> = Object.fromEntries(items.map((i) => [i.id, i]));
   const list = (x: any): any[] => (Array.isArray(x) ? x : Object.values(x || {}));
   // Типы контейнеров: id → русское название
@@ -59,17 +62,14 @@ async function build(): Promise<Record<string, LootPoint[]>> {
       }
       if (!cand.length) continue;
       cand.sort((a, b) => b.price - a.price);
-      pts.push({ kind: 'loose', x: l.position.x, z: l.position.z, y: l.position.y, value: cand[0].price, items: cand.slice(0, 4), variants: cand.length });
+      pts.push({ kind: 'loose', cat: itemCat(raw.items?.[cand[0].id], raw.itemCategories), x: l.position.x, z: l.position.z, y: l.position.y, value: cand[0].price, items: cand.slice(0, 4), variants: cand.length });
     }
     for (const c of m.lootContainers || []) {
       const name = contName[c.lootContainer];
       if (!c.position || !name || !VALUABLE_CONTAINERS.includes(name)) continue;
-      pts.push({ kind: 'container', x: c.position.x, z: c.position.z, y: c.position.y, value: 0, items: [], variants: 0, label: name });
+      pts.push({ kind: 'container', cat: boxCat(name), x: c.position.x, z: c.position.z, y: c.position.y, value: 0, items: [], variants: 0, label: name });
     }
     out[m.normalizedName] = pts;
   }
   return out;
 }
-
-/** Цвет по цене самой дорогой возможной вещи */
-export const lootTier = (v: number) => (v >= 1_000_000 ? 'loot-t4' : v >= 300_000 ? 'loot-t3' : v >= 100_000 ? 'loot-t2' : 'loot-t1');

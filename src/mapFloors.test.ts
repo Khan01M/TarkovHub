@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { floorOf, floorList, floorName, floorSpread, floorsOf, mapKey } from './mapFloors';
 import { FLOORS } from './mapFloorsData';
-import { dropLayers } from './components/MapView';
+import { dropLayers } from './mapImages';
 
 // Точки взяты по границам из maps.json tarkov.dev (mapFloorsData.ts):
 // общага Таможни — прямоугольник [243, 190] … [165, 125]; 2 этаж — высота 2,7–6,5, 3 этаж — от 5,7.

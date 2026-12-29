@@ -5,52 +5,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Pos } from '../position';
 import { PinMark, QuestPin, FloorBadge } from './Pin';
 import type { LootPoint } from '../loot';
-import { lootTier } from '../loot';
+import { LOOT_CATS } from '../lootCat';
 import type { Poi } from '../mapLayers';
 import { POI_META } from '../mapLayers';
 import { useModalHistory } from '../modalHistory';
 import { floorOf, floorList, floorDef, floorsOf, mapKey } from '../mapFloors';
-
-/**
- * Растровая карта из плиток (как у tarkov.dev для Лаборатории и Лабиринта — SVG у них нет).
- * Плитка {z}/{x}/{y}: пиксель = 2^z · (a·sx + b, c·sy + d), где (sx, sy) — наши координаты после project().
- */
-type Tiles = {
-  url: string;              // шаблон с {z}/{x}/{y}
-  size: number;             // сторона плитки в пикселях
-  min: number; max: number; // уровни масштаба, которые есть на сервере
-  transform: [number, number, number, number]; // [a, b, c, d] из maps.json tarkov.dev
-};
-
-type MapImage = {
-  svg?: string;             // файл в https://assets.tarkov.dev/maps/svg/
-  tiles?: Tiles;            // вместо SVG — плитки
-  rotation: number;         // поворот координат, как в tarkov.dev
-  bounds: [[number, number], [number, number]]; // [[x1, z1], [x2, z2]] — какие игровые координаты покрывает картинка
-  // Этажи (слои SVG, плитки Лаборатории, высоты) — в mapFloors.ts / mapFloorsData.ts
-};
-
-const LABS_TILES = 'https://assets.tarkov.dev/maps/labs_v4/';
-
-// Параметры взяты из открытого репозитория tarkov.dev (src/data/maps.json)
-const IMAGES: Record<string, MapImage> = {
-  customs: { svg: 'Customs.svg', rotation: 180, bounds: [[698, -307], [-372, 237]] },
-  factory: { svg: 'Factory.svg', rotation: 90, bounds: [[77, -64.5], [-65.5, 67.4]] },
-  'ground-zero': { svg: 'GroundZero.svg', rotation: 180, bounds: [[249, -124], [-99, 364]] },
-  interchange: { svg: 'Interchange.svg', rotation: 180, bounds: [[598, -442], [-433, 426]] },
-  lighthouse: { svg: 'Lighthouse.svg', rotation: 180, bounds: [[515, -998], [-545, 725]] },
-  // Границы — как в текущем maps.json tarkov.dev (старые [[289, -274], [-303, 272]] сдвигали точки по вертикали)
-  reserve: { svg: 'Reserve.svg', rotation: 180, bounds: [[289, -293], [-303, 244]] },
-  shoreline: { svg: 'Shoreline.svg', rotation: 180, bounds: [[504, -415], [-1056, 618]] },
-  'streets-of-tarkov': { svg: 'StreetsOfTarkov.svg', rotation: 180, bounds: [[323, -295], [-280, 532]] },
-  terminal: { svg: 'Terminal.svg', rotation: 180, bounds: [[463, -580], [-433, 475]] },
-  woods: { svg: 'Woods.svg', rotation: 180, bounds: [[646, -914], [-761, 442]] },
-  // Плитки tarkov.dev (карта — Tarkov.dev). Ледокола здесь нет: у tarkov.dev для него границы-заглушка
-  'the-lab': { rotation: 270, bounds: [[-80, -477], [-287, -193]],
-    tiles: { url: LABS_TILES + '1st/{z}/{x}/{y}.png', size: 175, min: 2, max: 6, transform: [0.575, 281.2, 0.575, 193.7] } },
-  'the-labyrinth': { rotation: 270, bounds: [[-52, -37], [53, 76]],
-    tiles: { url: 'https://assets.tarkov.dev/maps/labyrinth/main/{z}/{x}/{y}.png', size: 256, min: 1, max: 6, transform: [2.115, 85.5, 2.115, 128] } },
-};
+import { IMAGES, dropLayers, fetchSvg, imageRect, projector, type MapImage, type Tiles } from '../mapImages';
 
 /** Какие плитки рисовать: уровень по экранной плотности, только те, что попадают в окно и в границы карты */
 export function tilesFor(t: Tiles, view: { x: number; y: number; w: number; h: number }, area: { x: number; y: number; w: number; h: number }, pxPerUnit: number, level?: number) {
@@ -71,48 +31,6 @@ export function tilesFor(t: Tiles, view: { x: number; y: number; w: number; h: n
 }
 
 export function hasMapImage(normalizedName: string) { return !!IMAGES[mapKey(normalizedName)]; }
-
-// ---------- загрузка SVG ----------
-const svgText = new Map<string, Promise<string>>();
-function fetchSvg(file: string) {
-  if (!svgText.has(file)) {
-    const p = fetch('https://assets.tarkov.dev/maps/svg/' + file).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text(); });
-    p.catch(() => svgText.delete(file));
-    svgText.set(file, p);
-  }
-  return svgText.get(file)!;
-}
-
-/**
- * Убирает из SVG этажи, которые сейчас не показаны (группы верхнего уровня с этими id).
- * Остальное — земля и интерьеры первых этажей (у Shebuka это, например, First_Floor на Таможне и Берегу) —
- * остаётся всегда, как у tarkov.dev.
- * Работаем со строкой, а не через DOMParser: так браузер не применяет к разбору правила CSP страницы.
- * Картинка показывается через <image>, где скрипты не выполняются; на всякий случай вырезаем их и обработчики.
- */
-export function dropLayers(svg: string, hide: string[]): string {
-  let s = svg.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, '');
-  const re = /<(\/?)(svg|g)\b[^>]*?(\/?)>/gi;
-  const cut: [number, number][] = [];
-  let depth = 0; let start = -1; let drop = false; let m: RegExpExecArray | null;
-  while ((m = re.exec(s))) {
-    const closing = m[1] === '/', selfClose = m[3] === '/', tag = m[2].toLowerCase();
-    if (!closing) {
-      if (tag === 'g' && depth === 1) {
-        const id = /\sid="([^"]*)"/.exec(m[0])?.[1];
-        drop = !!id && hide.includes(id); start = m.index;
-        if (selfClose) { if (drop) cut.push([start, re.lastIndex]); continue; }
-      }
-      if (!selfClose) depth++;
-    } else {
-      depth--;
-      if (tag === 'g' && depth === 1 && drop) { cut.push([start, re.lastIndex]); drop = false; }
-    }
-  }
-  for (let i = cut.length - 1; i >= 0; i--) s = s.slice(0, cut[i][0]) + s.slice(cut[i][1]);
-  return s;
-}
 
 /** Готовит картинку карты и отдаёт blob-ссылку для <image>. */
 function useMapImage(cfg: MapImage | undefined, hide: string[]) {
@@ -135,7 +53,7 @@ function useMapImage(cfg: MapImage | undefined, hide: string[]) {
   return { url, failed };
 }
 
-const FACTION: Record<string, string> = { pmc: '#5fbf6a', scav: '#d9b84a', shared: '#4fa3d9' };
+export const FACTION_COLOR: Record<string, string> = { pmc: '#5fbf6a', scav: '#d9b84a', shared: '#4fa3d9' };
 
 // Сенсорный экран: на странице карта пропускает вертикальную прокрутку (touch-action: pan-y в r3-raid.css),
 // а жесты — в режиме «На весь экран»
@@ -145,7 +63,7 @@ const isCoarse = () => typeof window !== 'undefined' && !!window.matchMedia?.('(
  * Кнопка ✕ полноэкранной карты. Пока она смонтирована, «Назад» и Esc закрывают режим (как окно предмета),
  * а страница под картой не прокручивается.
  */
-function FsClose({ onClose }: { onClose: () => void }) {
+export function FsClose({ onClose }: { onClose: () => void }) {
   const close = useModalHistory(onClose);
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => { ref.current?.focus(); }, []);
@@ -221,22 +139,13 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
   };
 
   // Проекция игровых координат на картинку (как в tarkov.dev: поворот, затем «север вверх»)
-  const project = useMemo(() => {
-    const a = ((cfg?.rotation || 0) * Math.PI) / 180;
-    const cos = Math.round(Math.cos(a)), sin = Math.round(Math.sin(a));
-    return (x: number, z: number): [number, number] => [x * cos - z * sin, -(x * sin + z * cos)];
-  }, [cfg]);
+  const project = useMemo(() => projector(cfg?.rotation), [cfg]);
   const unproject = useMemo(() => {
     const a = ((cfg?.rotation || 0) * Math.PI) / 180;
     const c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a));
     return (sx: number, sy: number): [number, number] => { const b = -sy; return [sx * c + b * sn, -sx * sn + b * c]; };
   }, [cfg]);
-  const rect = useMemo(() => {
-    if (!cfg) return { x: 0, y: 0, w: 1, h: 1 };
-    const [p1, p2] = [project(cfg.bounds[0][0], cfg.bounds[0][1]), project(cfg.bounds[1][0], cfg.bounds[1][1])];
-    const x = Math.min(p1[0], p2[0]), y = Math.min(p1[1], p2[1]);
-    return { x, y, w: Math.abs(p1[0] - p2[0]), h: Math.abs(p1[1] - p2[1]) };
-  }, [cfg, project]);
+  const rect = useMemo(() => (cfg ? imageRect(cfg) : { x: 0, y: 0, w: 1, h: 1 }), [cfg]);
 
   // Масштаб и сдвиг через viewBox
   const full = useMemo(() => ({ x: rect.x, y: rect.y, w: rect.w, h: rect.h }), [rect]);
@@ -414,8 +323,8 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
           return (
             <g key={'l' + i}>
               {p.kind === 'container'
-                ? <rect x={x - r} y={y - r} width={r * 2} height={r * 2} rx={1.5 * u} className={'loot-box' + (on ? ' on' : '') + off} strokeWidth={1.5 * u} onClick={pick}><title>{p.label + where}</title></rect>
-                : <circle cx={x} cy={y} r={r} className={'loot-pt ' + lootTier(p.value) + (on ? ' on' : '') + off} strokeWidth={1.5 * u} onClick={pick}><title>{(p.items[0]?.name || '') + where}</title></circle>}
+                ? <rect x={x - r} y={y - r} width={r * 2} height={r * 2} rx={1.5 * u} className={'loot-box' + (on ? ' on' : '') + off} style={{ fill: LOOT_CATS[p.cat].color }} strokeWidth={1.5 * u} onClick={pick}><title>{p.label + where}</title></rect>
+                : <circle cx={x} cy={y} r={r} className={'loot-pt' + (on ? ' on' : '') + off} style={{ fill: LOOT_CATS[p.cat].color }} strokeWidth={1.5 * u} onClick={pick}><title>{(p.items[0]?.name || '') + where}</title></circle>}
               {on && f.short && <FloorBadge cx={x + r + 4 * u} cy={y - r - 2 * u} u={u} text={f.short} />}
             </g>
           );
@@ -454,7 +363,7 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
           const [x, y] = project(e.position.x, e.position.z);
           return (
             <g key={'e' + i}>
-              <circle cx={x} cy={y} r={6 * u} fill={FACTION[e.faction] || '#ccc'} stroke="#0f1110" strokeWidth={2 * u} />
+              <circle cx={x} cy={y} r={6 * u} fill={FACTION_COLOR[e.faction] || '#ccc'} stroke="#0f1110" strokeWidth={2 * u} />
               <text x={x + 9 * u} y={y + 4 * u} className="map-label" style={{ fontSize: 12 * u, strokeWidth: 3 * u }}>{e.name}</text>
             </g>
           );

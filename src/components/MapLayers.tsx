@@ -21,7 +21,7 @@ function Row({ on, set, icon, label, hint, count }: { on: boolean; set: () => vo
   );
 }
 
-const MIN: [string, string][] = [['100000', 'от 100 тыс.'], ['300000', 'от 300 тыс.'], ['1000000', 'от 1 млн']];
+const MIN: [string, string][] = [['0', 'любая'], ['100000', 'от 100 тыс.'], ['300000', 'от 300 тыс.'], ['1000000', 'от 1 млн']];
 
 type Props = {
   mapName: string;
@@ -60,9 +60,9 @@ export default function MapLayers({ mapName, hasImage, onCount, show, setShow, p
         {hasImage && kinds.some((k) => !poi.on[k]) && <button type="button" className="btn ghost ux-maps-none" onClick={() => poi.toggle('all')}>Показать всё на местности</button>}
       </Section>
       {hasImage && (
-        <Section title="Дорогой лут">
+        <Section title="Лут">
           <div className="ux-maps-llist">
-            <Row on={show.loot} set={() => setShow('loot')} icon={<i className="loot-key" />} label="Дорогой лут" hint="Где он может появиться по данным tarkov.dev. Это не то, что лежит в вашем рейде" count={show.loot && loot.count !== null ? loot.count : undefined} />
+            <Row on={show.loot} set={() => setShow('loot')} icon={<i className="loot-key" />} label="Лут по видам" hint="Цвет точки — вид вещи. Где лут может появиться по данным tarkov.dev. Это не то, что лежит в вашем рейде" count={show.loot && loot.count !== null ? loot.count : undefined} />
             {show.loot && <Row on={loot.boxes} set={() => loot.setBoxes(!loot.boxes)} icon={<i className="loot-key box" />} label="Сейфы и ящики" hint="Сейфы, оружейные ящики, ящики техснабжения, медукладки, системные блоки" />}
           </div>
           {show.loot && <>

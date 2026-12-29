@@ -1,0 +1,36 @@
+/* ===== 3D: предмет в окне, объёмная карта, легенда лута ===== */
+.im-hero { position: relative; }
+.item3d { display: block; width: 100%; height: 260px; cursor: grab; touch-action: pan-y; border-radius: 3px; }
+.item3d:active { cursor: grabbing; }
+.item3d:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.item3d-wait { position: absolute; inset: 0; display: grid; place-content: center; grid-auto-flow: column; gap: 8px; color: var(--muted); pointer-events: none; }
+.item3d-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
+.item3d-tools .btn, .item3d-flip { min-width: 36px; min-height: 36px; margin: 0; background: color-mix(in srgb, var(--sunken) 82%, transparent); }
+.item3d-flip { position: absolute; left: 8px; bottom: 8px; }
+@media (pointer: coarse), (max-width: 640px) { .item3d-tools .btn, .item3d-flip { min-width: 44px; min-height: 44px; } }
+@media (max-width: 640px) { .item3d { height: max(200px, 28vh); } }
+
+.map3d { position: relative; width: 100%; height: max(420px, calc(100vh - var(--topbar-h, 60px) - 330px)); border-radius: 4px; overflow: hidden; background: #16211f; }
+.map3d-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.map3d-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px 60px; text-align: center; color: #e6ece9; pointer-events: none; }
+.map3d-tip { position: absolute; left: 10px; top: 58px; max-width: calc(100% - 20px); padding: 5px 10px; border-radius: 3px; background: rgba(12, 14, 13, .88); color: #fff; font-size: 14px; pointer-events: none; }
+.map3d-wrap .map-fs-btn { display: inline-flex; align-items: center; justify-content: center; }
+.map3d-wrap.map-fs .map3d { flex: 1 1 auto; height: auto; min-height: 0; border-radius: 0; }
+.map3d-wrap.map-fs .loot-legend { order: 1; margin: 0; padding: 8px 10px 0; flex-wrap: nowrap; overflow-x: auto; }
+.map3d-wrap.map-fs .loot-legend > * { flex: none; }
+@media (max-width: 640px) {
+  .map3d { height: 58vh; min-height: 320px; }
+  .map3d-tip { top: 10px; }
+}
+
+.loot-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.loot-legend select { min-height: 34px; }
+.loot-cat { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.loot-cat i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #0c0e0d; }
+.loot-cat b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.loot-cat.off { opacity: .5; text-decoration: line-through; }
+.loot-cat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 999px), (pointer: coarse) { .loot-legend select, .loot-cat { min-height: 44px; } }
+.ux-maps-layers { flex-wrap: wrap; }
+.ux-maps-view { margin-left: auto; }
+@media (max-width: 640px) { .ux-maps-view { flex: 1 0 100%; } .ux-maps-view > * { width: 100%; } .ux-maps-view button { flex: 1; } }
