@@ -11,7 +11,7 @@ import json
 import re
 import sys
 
-# Карты, для которых у нас есть картинка (MapView.IMAGES)
+# Карты, для которых у нас есть картинка (src/mapImages.ts)
 KEYS = ['customs', 'factory', 'ground-zero', 'interchange', 'reserve', 'shoreline',
         'streets-of-tarkov', 'the-lab', 'icebreaker']
 
