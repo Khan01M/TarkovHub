@@ -850,7 +850,6 @@ a.section-card:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 /* ---------- Карты: дорогой лут ---------- */
 .loot-pt { stroke: #0f1110; cursor: pointer; }
-.loot-t1 { fill: #9aa39a; } .loot-t2 { fill: #5fb0e8; } .loot-t3 { fill: #b36be0; } .loot-t4 { fill: #f2c14e; }
 .loot-pt.on, .loot-box.on { stroke: #fff; }
 .loot-box { fill: #c98a3a; stroke: #0f1110; cursor: pointer; }
 .loot-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #f2c14e; border: 1px solid #0f1110; margin-right: 4px; vertical-align: -1px; }
