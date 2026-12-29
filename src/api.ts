@@ -122,7 +122,8 @@ const tr = (ru: Dict, key?: string | null) => (key == null ? '' : ru[key] ?? key
 
 // В русском переводе tarkov.dev нет некоторых имён — подставляем свои
 const MOB_RU: Record<string, string> = {
-  bossKnight: 'Рыцарь', followerBigPipe: 'Большая Труба', followerBirdEye: 'Птичий Глаз',
+  // Goons — по-английски, как в игре: не переводим
+  bossKnight: 'Knight', followerBigPipe: 'Big Pipe', followerBirdEye: 'Birdeye',
   bossTagillaAgro: 'Тень Тагиллы', bossKillaAgro: 'Мстительный Килла', infectedScreamer: 'Заражённый крикун',
   bossWedge: 'Клин', bossWedgeLab: 'Клин (Лаборатория)',
   followerPovadyr: 'Ведомый', followerPovadyrPhantom: 'Ведомый (фантом)',
@@ -537,7 +538,7 @@ export const loadMaps = () => load<{ maps: MapInfo[]; bosses: Boss[] }>('maps', 
         .map((s: any) => ({ position: s.position, sides: s.sides || [] })),
     }));
   // Боссы — мобы, которые где-то появляются как основной босс (не охрана),
-  // плюс участники группы, которые в данных записаны охраной (Гонщики: Птичий Глаз и Большая Труба при Рыцаре)
+  // плюс участники группы, которые в данных записаны охраной (Goons: Birdeye и Big Pipe при Knight)
   const used = new Set(maps.flatMap((m) => m.bosses.map((b) => b.mob)));
   for (const m of Object.values<any>(data.maps || {})) for (const b of m.bosses || []) for (const e of b.escorts || []) if (BOSS_ESCORTS.has(e.mob)) used.add(e.mob);
   const byName = new Map<string, Boss>();

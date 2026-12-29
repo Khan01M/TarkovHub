@@ -47,8 +47,8 @@ const ACTIONS: Action[] = [
     words: 'сервер, серверы, работает ли игра', href: '#/home', act: { type: 'scroll', selector: '.nv-quick-live' } },
   { id: 'theme', title: 'Тема оформления', sub: 'Открыть выбор темы', icon: 'more',
     words: 'тема, настройки, цвета, оформление', act: { type: 'theme' } },
-  { id: 'goons', title: 'Кочевники: Рыцарь, Птичий Глаз, Большая Труба', sub: 'Где их искать', icon: 'bosses',
-    words: 'кочевники, гуны, гунны, гоны, гонщики, goons', href: '#/bosses/knight' },
+  { id: 'goons', title: 'Goons: Knight, Birdeye, Big Pipe', sub: 'Где их искать', icon: 'bosses',
+    words: 'кочевники, гуны, гунны, гоны, гонщики, рыцарь, найт, птичий глаз, бёрдай, бердай, большая труба, биг пайп', href: '#/bosses/knight' },
   ...PEN_CHIPS.map((c): Action => ({
     id: 'pen' + c, title: `Патроны: пробивает ${c} класс`, sub: 'Оружие и патроны → «Патроны»', icon: 'weapons',
     words: `пробитие, пробить броню ${c} класса, патрон`, href: '#/weapons', act: { type: 'pen', cls: c }, need: ['проб', 'клас'],

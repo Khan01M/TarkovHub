@@ -12,7 +12,7 @@ import { useModalHistory } from '../modalHistory';
 import { floorOf, floorList, floorDef, floorsOf, mapKey } from '../mapFloors';
 
 /**
- * Растровая карта из плиток (как у tarkov.dev для Лаборатории и Лабиринта — SVG у них нет).
+ * Растровая карта из плиток (как у tarkov.dev для Лаборатории, Лабиринта и Ледокола — SVG у них нет).
  * Плитка {z}/{x}/{y}: пиксель = 2^z · (a·sx + b, c·sy + d), где (sx, sy) — наши координаты после project().
  */
 type Tiles = {
@@ -27,7 +27,7 @@ type MapImage = {
   tiles?: Tiles;            // вместо SVG — плитки
   rotation: number;         // поворот координат, как в tarkov.dev
   bounds: [[number, number], [number, number]]; // [[x1, z1], [x2, z2]] — какие игровые координаты покрывает картинка
-  // Этажи (слои SVG, плитки Лаборатории, высоты) — в mapFloors.ts / mapFloorsData.ts
+  // Этажи (слои SVG, плитки Лаборатории и Ледокола, высоты) — в mapFloors.ts / mapFloorsData.ts
 };
 
 const LABS_TILES = 'https://assets.tarkov.dev/maps/labs_v4/';
@@ -45,11 +45,15 @@ const IMAGES: Record<string, MapImage> = {
   'streets-of-tarkov': { svg: 'StreetsOfTarkov.svg', rotation: 180, bounds: [[323, -295], [-280, 532]] },
   terminal: { svg: 'Terminal.svg', rotation: 180, bounds: [[463, -580], [-433, 475]] },
   woods: { svg: 'Woods.svg', rotation: 180, bounds: [[646, -914], [-761, 442]] },
-  // Плитки tarkov.dev (карта — Tarkov.dev). Ледокола здесь нет: у tarkov.dev для него границы-заглушка
+  // Плитки tarkov.dev (карта — Tarkov.dev). «Конца пути» здесь нет: схемы у tarkov.dev пока нет
   'the-lab': { rotation: 270, bounds: [[-80, -477], [-287, -193]],
     tiles: { url: LABS_TILES + '1st/{z}/{x}/{y}.png', size: 175, min: 2, max: 6, transform: [0.575, 281.2, 0.575, 193.7] } },
   'the-labyrinth': { rotation: 270, bounds: [[-52, -37], [53, 76]],
     tiles: { url: 'https://assets.tarkov.dev/maps/labyrinth/main/{z}/{x}/{y}.png', size: 256, min: 1, max: 6, transform: [2.115, 85.5, 2.115, 128] } },
+  // Плитки Ледокола лежат на отдельном домене (он разрешён в CSP, index.html). Основа — палуба 0, остальные — в mapFloorsData.ts
+  icebreaker: { rotation: 180, bounds: [[21.9, -90.7], [-22.1, 90.2]],
+    tiles: { url: 'https://maps.tarkov.dev/icebreaker/0_infirmary/{z}/{x}/{y}.png', size: 256, min: 1, max: 6,
+      transform: [1.4151464897733554, 30.99170812603648, 1.4151464897733554, 128.35378662244335] } },
 };
 
 /** Какие плитки рисовать: уровень по экранной плотности, только те, что попадают в окно и в границы карты */
@@ -335,8 +339,8 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
   const extracts = (map.extracts || []).filter((e: any) => e.position && show[e.faction] !== false);
   const spawns = show.spawns ? (map.spawns || []).filter((s: any) => s.position) : [];
   const last = track[track.length - 1];
-  // Размеры значков постоянны на экране: компенсируем масштаб
-  const u = (full.w / 800) * k;
+  // Размер меток постоянен на экране (компенсируем масштаб): от ширины карты; у очень узкой и высокой (Ледокол) — от высоты, иначе метки не разглядеть
+  const u = ((full.h > full.w * 2 ? full.h : full.w) / 800) * k;
 
   // Плитки: нужна экранная плотность (пикселей на единицу карты) — следим за размером <svg>
   const [box, setBox] = useState({ w: 800, h: 600 });

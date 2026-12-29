@@ -11,21 +11,34 @@ import json
 import re
 import sys
 
-# Карты, для которых у нас есть картинка (MapView.IMAGES). Ледокол — схема, этажи не нужны
+# Карты, для которых у нас есть картинка (MapView.IMAGES)
 KEYS = ['customs', 'factory', 'ground-zero', 'interchange', 'reserve', 'shoreline',
-        'streets-of-tarkov', 'the-lab']
+        'streets-of-tarkov', 'the-lab', 'icebreaker']
 
-GROUND = {'factory': '1 этаж', 'the-lab': '1 уровень'}
+GROUND = {'factory': '1 этаж', 'the-lab': '1 уровень', 'icebreaker': '0 · Лазарет'}
 UNDER = {
     'customs': 'Подвалы', 'shoreline': 'Подвалы', 'streets-of-tarkov': 'Подземный уровень',
     'ground-zero': 'Подземный гараж', 'factory': 'Подвал и туннели', 'reserve': 'Бункеры',
     'the-lab': 'Технический уровень',
+}
+# Палубы Ледокола: номер стоит в скобках в конце названия — «Cabins (5)», «Engine Room (-3)»
+DECKS = {
+    'Helipad': 'Вертолётная площадка', 'Gym/Canteen': 'Спортзал и столовая', 'Archives': 'Архив',
+    'Conference Room': 'Конференц-зал', 'Cabins': 'Каюты', "Officers' Deck": 'Офицерская палуба',
+    'Stairs (blocked)': 'Лестницы (закрыты)', 'Bridge': 'Мостик', 'Bridge Roof': 'Крыша мостика',
+    'Engine Room': 'Машинное отделение', 'Fuel Pumps': 'Топливные насосы', 'Storage/Security': 'Склад и охрана',
 }
 UNDER_NAMES = {'Underground', 'Garage', 'Tunnels', 'Bunkers', 'Technical'}
 
 
 def ru(key: str, name: str) -> tuple[str, str]:
     """Название этажа по-русски и короткая метка для значка на булавке."""
+    if key == 'icebreaker':
+        m = re.match(r'^(.+) \((-?\d+)\)$', name)
+        if not m or m.group(1) not in DECKS:
+            raise SystemExit(f'{key}: неизвестная палуба «{name}» — добавьте перевод')
+        short = m.group(2).replace('-', '−')
+        return f'{short} · {DECKS[m.group(1)]}', short
     if name in UNDER_NAMES:
         return UNDER[key], '−1'
     if name == 'Second Level':
@@ -53,7 +66,7 @@ def main(path: str) -> None:
             if layer.get('svgLayer'):
                 f['id'] = layer['svgLayer']
                 f['svg'] = True
-            elif key == 'the-lab':
+            elif key in ('the-lab', 'icebreaker'):
                 # Плитки: id — папка уровня (…/labs_v4/2nd/{z}/…)
                 f['id'] = layer['tilePath'].rstrip('/').split('/')[-4]
                 f['url'] = layer['tilePath']

@@ -46,4 +46,18 @@ export const FLOORS: Record<string, MapFloors> = {
     {"name":"2 уровень","short":"2","id":"2nd","url":"https://assets.tarkov.dev/maps/labs_v4/2nd/{z}/{x}/{y}.png","ext":[{"h":[3,10000],"b":[[-101,-422,-271,-270]]}]},
     {"name":"Технический уровень","short":"−1","id":"technical","url":"https://assets.tarkov.dev/maps/labs_v4/technical/{z}/{x}/{y}.png","ext":[{"h":[-10000,-0.9]}]}
   ] },
+  "icebreaker": { ground: "0 · Лазарет", floors: [
+    {"name":"1 · Вертолётная площадка","short":"1","id":"1_helipad","url":"https://maps.tarkov.dev/icebreaker/1_helipad/{z}/{x}/{y}.png","ext":[{"h":[20.8,23.5]}]},
+    {"name":"2 · Спортзал и столовая","short":"2","id":"2_gym_canteen","url":"https://maps.tarkov.dev/icebreaker/2_gym_canteen/{z}/{x}/{y}.png","ext":[{"h":[23.5,26.4]}]},
+    {"name":"3 · Архив","short":"3","id":"3_archives","url":"https://maps.tarkov.dev/icebreaker/3_archives/{z}/{x}/{y}.png","ext":[{"h":[26.4,29.1]}]},
+    {"name":"4 · Конференц-зал","short":"4","id":"4_conference_room","url":"https://maps.tarkov.dev/icebreaker/4_conference_room/{z}/{x}/{y}.png","ext":[{"h":[29.1,31.6]}]},
+    {"name":"5 · Каюты","short":"5","id":"5_cabins","url":"https://maps.tarkov.dev/icebreaker/5_cabins/{z}/{x}/{y}.png","ext":[{"h":[31.6,34.4]}]},
+    {"name":"6 · Офицерская палуба","short":"6","id":"6_officers_deck","url":"https://maps.tarkov.dev/icebreaker/6_officers_deck/{z}/{x}/{y}.png","ext":[{"h":[34.4,37.1]}]},
+    {"name":"7 · Лестницы (закрыты)","short":"7","id":"7_stairs_blocked","url":"https://maps.tarkov.dev/icebreaker/7_stairs_blocked/{z}/{x}/{y}.png","ext":[{"h":[37.1,39.8]}]},
+    {"name":"8 · Мостик","short":"8","id":"8_bridge","url":"https://maps.tarkov.dev/icebreaker/8_bridge/{z}/{x}/{y}.png","ext":[{"h":[39.8,43]}]},
+    {"name":"9 · Крыша мостика","short":"9","id":"9_bridge_roof","url":"https://maps.tarkov.dev/icebreaker/9_bridge_roof/{z}/{x}/{y}.png","ext":[{"h":[43,10000]}]},
+    {"name":"−3 · Машинное отделение","short":"−3","id":"-3_engine_room","url":"https://maps.tarkov.dev/icebreaker/-3_engine_room/{z}/{x}/{y}.png","ext":[{"h":[-100,12.9]}]},
+    {"name":"−2 · Топливные насосы","short":"−2","id":"-2_fuel_pumps","url":"https://maps.tarkov.dev/icebreaker/-2_fuel_pumps/{z}/{x}/{y}.png","ext":[{"h":[5.7,15.6]}]},
+    {"name":"−1 · Склад и охрана","short":"−1","id":"-1_storage_security","url":"https://maps.tarkov.dev/icebreaker/-1_storage_security/{z}/{x}/{y}.png","ext":[{"h":[15.6,18.2]}]}
+  ] },
 };

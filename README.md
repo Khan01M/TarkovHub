@@ -55,7 +55,7 @@ npm run build
 
 ## Безопасность
 - Ссылки из API открываются, только если это http(s) (`safeUrl` в `src/ui.tsx`).
-- Content-Security-Policy: скрипты только из самого приложения, сетевые запросы только к `json.tarkov.dev`, картинки только с `assets.tarkov.dev`.
+- Content-Security-Policy: скрипты только из самого приложения, сетевые запросы только к `json.tarkov.dev`, картинки только с `assets.tarkov.dev`, `maps.tarkov.dev` (плитки Ледокола) и `cdn.discordapp.com` (аватары).
 - В GitHub Actions по умолчанию выдаются права только на чтение. Запись в Pages разрешена только задаче публикации.
 
 ## Структура
