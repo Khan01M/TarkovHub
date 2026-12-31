@@ -81,7 +81,7 @@ export default function Story() {
           {n === total ? <b>Сюжет пройден.</b> : n ? <>Сейчас: <b>{curCh && chapterTitle(curCh)}</b>.</> : <>Ещё ничего не отмечено — начните с «Тура».</>}{' '}
           Первые три главы идут по порядку, остальные — параллельно, в любом порядке.
         </div>
-        <div className="small muted">
+        <div className="small muted st-where">
           {progress.source === 'account'
             ? <>Отметки сохраняются в аккаунте <b>{progress.auth.name}</b> и видны на всех устройствах и в разделе <a className="link" href="#/terminal">«Терминал»</a>.</>
             : ownerLock(progress.auth) ? <>{ownerLock(progress.auth)}.</>
