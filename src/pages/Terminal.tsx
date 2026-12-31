@@ -8,6 +8,7 @@ import { useProgress, useTeam } from '../progress';
 import { signIn } from '../auth';
 import { STORY_CHAPTERS } from '../guides';
 import PageHeader from '../components/PageHeader';
+import { toast } from '../components/Toast';
 import { Tabs } from '../components/kit';
 import { STORY_TABS, chapterTitle } from './Story';
 import { Face } from '../components/TeamPlan';
@@ -76,7 +77,7 @@ export default function Terminal() {
   const mode = getGameMode();
   const { data, error, loading } = useData(loadTerminal);
   const progress = useProgress(mode);
-  const { done, toggle, setMarks, auth } = progress;
+  const { done, toggle, setMarks, setMarksUndoable, auth } = progress;
   const [spoilers, setSpoilers] = useState(false);
   const [rule, setRule] = usePassRule();
   const team = useTeam(mode, progress.source === 'account', auth.userId, auth.name, auth.avatar, done);
@@ -95,7 +96,16 @@ export default function Terminal() {
   const curIdx = pickedOk ? pickedIdx : currentChapterIndex(done);
   const gaps = chaptersOutOfOrder(done);
   const fill = fillChapterGaps(done);
-  const pick = (slug: string) => { setPicked(slug); setMarks(chapterChanges(slug)).catch(noop); };
+  const pick = (slug: string) => {
+    const before = picked;
+    const changes = chapterChanges(slug);
+    const removed = Object.keys(changes).filter((k) => !changes[k] && done[k]).length;
+    setPicked(slug);
+    const { saved, undo } = setMarksUndoable(changes);
+    saved.catch(noop);
+    // Выбор ранней главы снимает отметки со следующих — говорим об этом и даём вернуть
+    if (undo) toast(removed ? `Снято отметок с глав: ${removed}` : 'Главы отмечены', { undo: () => { const r = undo(); if (r === 'ok') setPicked(before); return r; } });
+  };
   const openSpoilers = () => { setSpoilers(true); setTimeout(() => goTo('pg-tm-route'), 0); };
   const gapsHint = gaps && (
     <div className="small pg-gaps">
@@ -132,7 +142,7 @@ export default function Terminal() {
         </label>
         <details className="small muted tm-more">
           <summary>Подробнее</summary>
-          Выберите главу, которую проходите сейчас, — предыдущие отметятся пройденными. После «Билета» главы идут параллельно:
+          Выберите главу, которую проходите сейчас, — предыдущие отметятся пройденными, со следующих отметки снимутся. После «Билета» главы идут параллельно:
           выбор такой главы не трогает остальные, их отмечайте по одной в разделе <button className="linkbtn" onClick={() => goTo('pg-tm-story')}>«Сюжет»</button>.
           Игра не пишет главы в логи — отмечаете вы.
         </details>

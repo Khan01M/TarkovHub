@@ -172,6 +172,26 @@ describe('marksFromLogs — что отметить выполненным', () 
     expect(m.inferred).toEqual(['B']);
     expect(m.unknown).toBe(1);
   });
+
+  it('«Крепыш»: взят позже, чем следующий квест, — не выводим, а то, что до него, выводим', () => {
+    // C («Отшельник») взят 09.12, B («Крепыш») — 15.12 и 17.12
+    const m = marksFromLogs(res({ started: ['C', 'B'], at: { C: 9, B: 17 }, taken: { C: 9, B: 17 } }), tasks);
+    expect(m.inferred).toEqual(['A']);
+    // C с тех пор сдан — считается время, когда его взяли
+    expect(marksFromLogs(res({ finished: ['C'], started: ['B'], at: { C: 20, B: 17 }, taken: { C: 9, B: 17 } }), tasks).inferred).toEqual(['A']);
+    expect(marksFromLogs(res({ finished: ['C'], failed: ['B'], at: { C: 20, B: 17 }, taken: { C: 9 } }), tasks).inferred).toEqual(['A']);
+  });
+
+  it('взят или провален раньше, чем следующий, — выводим (и после повторного взятия)', () => {
+    expect(marksFromLogs(res({ started: ['B', 'C'], at: { B: 5, C: 9 }, taken: { B: 5, C: 9 } }), tasks).inferred.sort()).toEqual(['A', 'B']);
+    expect(marksFromLogs(res({ started: ['C'], failed: ['B'], at: { B: 5, C: 9 }, taken: { B: 4, C: 9 } }), tasks).inferred.sort()).toEqual(['A', 'B']);
+  });
+
+  it('следующих несколько — решает самый поздний', () => {
+    const more = [...tasks, t('C2', [{ id: 'B', status: ['complete'] }])];
+    const m = marksFromLogs(res({ started: ['C', 'B', 'C2'], at: { C: 9, B: 17, C2: 20 }, taken: { C: 9, B: 17, C2: 20 } }), more);
+    expect(m.inferred.sort()).toEqual(['A', 'B']);
+  });
 });
 
 describe('баг 6: режим переключили, не выходя из игры', () => {

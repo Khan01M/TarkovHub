@@ -62,6 +62,14 @@ export function imageRect(cfg: MapImage) {
   return { x: Math.min(p1[0], p2[0]), y: Math.min(p1[1], p2[1]), w: Math.abs(p1[0] - p2[0]), h: Math.abs(p1[1] - p2[1]) };
 }
 
+/** Точка на картинке карты (с запасом 10 %). В данных бывают точки с координатами чужой карты; карты без картинки не проверяем */
+export function inMapArea(normalizedName: string, p: { x: number; z: number }): boolean {
+  const cfg = mapImage(normalizedName);
+  if (!cfg) return true;
+  const r = imageRect(cfg), [x, y] = projector(cfg.rotation)(p.x, p.z);
+  return x > r.x - r.w * 0.1 && x < r.x + r.w * 1.1 && y > r.y - r.h * 0.1 && y < r.y + r.h * 1.1;
+}
+
 // ---------- загрузка SVG ----------
 const svgText = new Map<string, Promise<string>>();
 export function fetchSvg(file: string) {

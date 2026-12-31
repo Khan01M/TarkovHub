@@ -121,7 +121,7 @@ export const datasetRaw = (name: string) => dataset(name);
 const tr = (ru: Dict, key?: string | null) => (key == null ? '' : ru[key] ?? key);
 
 // В русском переводе tarkov.dev нет некоторых имён — подставляем свои
-const MOB_RU: Record<string, string> = {
+export const MOB_RU: Record<string, string> = {
   // Goons — по-английски, как в игре: не переводим
   bossKnight: 'Knight', followerBigPipe: 'Big Pipe', followerBirdEye: 'Birdeye',
   bossTagillaAgro: 'Тень Тагиллы', bossKillaAgro: 'Мстительный Килла', infectedScreamer: 'Заражённый крикун',
@@ -394,7 +394,8 @@ export const loadTraders = () => load<{ traders: Trader[] }>('traders', async ()
   return { traders };
 });
 
-async function traderNames(): Promise<Record<string, string>> {
+/** id торговца → имя (для сообщений из логов игры, где торговец — id) */
+export async function traderNames(): Promise<Record<string, string>> {
   const info = await traderInfo();
   return Object.fromEntries(Object.entries(info).map(([id, t]) => [id, t.name]));
 }

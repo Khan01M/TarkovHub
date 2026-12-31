@@ -54,6 +54,7 @@ import './styles/three-d.css';
 import './styles/ux-quests.css';
 import './styles/ux-needs.css';
 import './styles/ux-ref.css';
+import './styles/holiday.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

@@ -35,6 +35,10 @@ describe('needsRefresh', () => {
   const past = [{ id: 'a', name: 'a', resetAt: T0 - MIN }];
   const future = [{ id: 'a', name: 'a', resetAt: T0 + MIN }];
   it('нет прошедших — не нужно', () => expect(needsRefresh(future, T0, 0)).toBe(false));
+  it('первая загрузка не удалась, данных нет — пробуем ещё, но не чаще раза в минуту', () => {
+    expect(needsRefresh([], T0, T0 - 60000)).toBe(true);
+    expect(needsRefresh([], T0, T0 - 30000)).toBe(false);
+  });
   it('есть прошедшее — нужно', () => expect(needsRefresh(past, T0, 0)).toBe(true));
   it('не чаще раза в минуту', () => {
     expect(needsRefresh(past, T0, T0 - 30000)).toBe(false);

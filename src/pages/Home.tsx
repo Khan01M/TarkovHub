@@ -17,6 +17,7 @@ import RaidStats from '../components/RaidStats';
 import { Draft, useNews, useNow as useClock } from '../components/NewsEvents';
 import { plural } from '../components/PageHeader';
 import { toast } from '../components/Toast';
+import { HolidayHello } from '../components/Holiday';
 import { useNow } from '../components/now/useNow';
 import type { CurTask } from '../components/now/shared';
 import RaidHeader from '../components/now/RaidHeader';
@@ -85,6 +86,8 @@ export default function Home() {
         <span className="ux-home-search-text">Найти предмет, квест, карту, босса</span>
         <kbd className="ux-home-key" aria-hidden="true">/</kbd>
       </button>
+
+      <HolidayHello />
 
       {progress.loadError && (
         <div className="alert ux-home-alert" role="alert">

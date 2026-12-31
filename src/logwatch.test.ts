@@ -136,6 +136,25 @@ describe('planAuto — что применить автоматически', ()
     expect(p.changes).toEqual({ A: true, 'a:A': false });
     expect(Object.values(p.changes).filter((v) => !v)).toHaveLength(1);
   });
+
+  it('взятый позже следующего квеста не отмечаем сданным — и когда его событие уже применено', () => {
+    // C взяли 9, B — 17 (применено), C сдали 20: новое только «C сдан»
+    const r = res({ finished: ['C'], started: ['B'], at: { C: 20, B: 17 }, taken: { C: 9, B: 17 } });
+    expect(planAuto(r, tasks, { A: true, 'a:B': true, 'a:C': true }, 18).changes).toEqual({ C: true, 'a:C': false });
+    // события B в прочитанных папках нет, но на сайте он взят, а когда взяли C — неизвестно
+    expect(planAuto(res({ finished: ['C'], at: { C: 20 } }), tasks, { A: true, 'a:B': true }, 18).changes).toEqual({ C: true });
+  });
+
+  it('следующий квест взяли после — предыдущий сдан, даже если на сайте «взят» или «провален»', () => {
+    const p = planAuto(res({ started: ['C'], at: { C: 20 }, taken: { C: 20 } }), tasks, { A: true, 'f:B': true }, 18);
+    expect(p.changes).toMatchObject({ B: true, 'a:C': true });
+    const q = planAuto(res({ started: ['C'], failed: ['B'], at: { C: 20, B: 19 }, taken: { C: 20 } }), tasks, { A: true }, 18);
+    expect(q.changes).toEqual({ B: true, 'a:C': true });
+  });
+
+  it('mergeResults: taken — самое позднее взятие', () => {
+    expect(mergeResults(res({ started: ['A'], at: { A: 5 }, taken: { A: 5 } }), res({ finished: ['A'], at: { A: 9 }, taken: { A: 7 } })).taken).toEqual({ A: 7 });
+  });
 });
 
 describe('autoToastText', () => {

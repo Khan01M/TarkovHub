@@ -35,9 +35,9 @@ export function formatLeft(resetAt: number, now: number): string {
   return `${m} мин`;
 }
 
-/** Нужен ли перезапрос: есть торговец с прошедшим временем и с прошлой попытки прошла минута */
+/** Нужен ли перезапрос: данных ещё нет или есть торговец с прошедшим временем, и с прошлой попытки прошла минута */
 export function needsRefresh(timers: TraderTimer[], now: number, lastTry: number): boolean {
-  return timers.some((t) => t.resetAt <= now) && now - lastTry >= REFRESH_MIN_GAP_MS;
+  return (!timers.length || timers.some((t) => t.resetAt <= now)) && now - lastTry >= REFRESH_MIN_GAP_MS;
 }
 
 /** Первая загрузка (с названиями, через общий кэш api.ts) */

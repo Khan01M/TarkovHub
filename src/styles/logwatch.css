@@ -21,3 +21,17 @@
   .lw-dot:not(.paused):not(.off)::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--st-done);
     pointer-events: none; animation: r6-pulse 2.4s var(--ease-out, ease-out) infinite; }
 }
+/* Квесты без сообщений (MissedQuests.tsx): ход чтения и список с галочками; квесты вне справочника (LogQuests.tsx) */
+.lw-miss, .lw-miss-res { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lw-miss { padding-top: 8px; border-top: 1px solid var(--line); }
+.lw-miss .alert { margin: 0; }
+.lw-miss-bar { width: 100%; height: 6px; accent-color: var(--st-done); }
+.lw-miss-group { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.lw-miss-group legend { padding: 0 4px; font-size: 14px; font-weight: 600; }
+.lw-miss-all { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.lw-miss-list { margin: 0; padding: 0; list-style: none; max-height: 420px; overflow-y: auto; }
+.lw-miss-list label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.lw-miss-list label > span { min-width: 0; overflow-wrap: anywhere; }
+.lw-miss-list input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.lw-miss-res summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.lw-told li { overflow-wrap: anywhere; }

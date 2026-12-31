@@ -100,7 +100,7 @@ describe('адреса', () => {
     ['#/weapons', 'weapons'], ['#/bosses', 'bosses'], ['#/hideout', 'hideout'], ['#/needs', 'needs'],
     ['#/collector', 'collector'], ['#/story', 'story'], ['#/terminal', 'terminal'], ['#/promo', 'promo'],
     ['#/guides', 'guides'], ['#/news', 'news'],
-    ['#/bosses/killa', 'bosses'], ['#/guides/start', 'guides'], ['#/maps/live/ABC123', 'maps'], ['#/hideout/items', 'hideout'],
+    ['#/bosses/killa', 'bosses'], ['#/guides/start', 'guides'], ['#/maps/live/ABC123', 'maps'], ['#/maps/woods', 'maps'], ['#/hideout/items', 'hideout'],
     ['#quests', 'quests'],
   ])('%s открывает %s, адрес не меняется', (hash, id) => {
     expect(resolveHash(hash)).toEqual({ id });

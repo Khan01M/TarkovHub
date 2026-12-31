@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extraLayersOn, pickerCounts, toggleExtracts, type Show } from './mapsView';
+import { extraLayersOn, mapHash, mapSlug, pickerCounts, toggleExtracts, type Show } from './mapsView';
 
 const show: Show = { pmc: true, shared: true, scav: true, spawns: false, quests: true, loot: false };
 
@@ -25,4 +25,17 @@ describe('toggleExtracts', () => {
 describe('pickerCounts', () => {
   it('вариант карты получает число основной, пустая карта — ноль', () =>
     expect(pickerCounts(['Завод', 'Ночной Завод', 'Лес'], [{ map: 'Завод', tasks: [1, 2] }])).toEqual({ 'Завод': 2, 'Ночной Завод': 2, 'Лес': 0 }));
+});
+
+describe('адрес карты', () => {
+  it('читает карту из адреса, трансляцию и другие страницы — нет', () => {
+    expect(mapSlug('#/maps/woods')).toBe('woods');
+    expect(mapSlug('#/maps/streets-of-tarkov/')).toBe('streets-of-tarkov');
+    for (const h of ['', '#/maps', '#/maps/', '#/maps/live', '#/maps/live/ABC123', '#/bosses/killa', '#/maps/%E0%A4%A']) expect(mapSlug(h)).toBe('');
+  });
+  it('меняет адрес только на странице карт и только если он другой', () => {
+    expect(mapHash('#/maps', 'woods')).toBe('#/maps/woods');
+    expect(mapHash('#/maps/нет-такой', 'woods')).toBe('#/maps/woods');
+    for (const h of ['#/maps/woods', '#/maps/live/ABC123', '#/maps/live', '#/home', '#/mapsx']) expect(mapHash(h, 'woods')).toBeNull();
+  });
 });

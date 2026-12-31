@@ -41,6 +41,8 @@
   .r6s-term .guide-links a,
   .r6s-term p > a.link,
   .r6s-term .tm-hideout + .small > a.link { display: inline-flex; align-items: center; min-height: 44px; }
+  /* Ссылка внутри фразы: зона нажатия 44 px, а строка обычной высоты */
+  :is(.r6s-story, .r6s-term) .linkbtn:not(.small) { margin-block: -12px; }
   .r6s-term .tm-chapters label { min-height: 44px; }
   .r6s-term button.tm-unv { min-width: 44px; min-height: 44px; }
 }

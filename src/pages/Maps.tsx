@@ -9,7 +9,7 @@ import { rub } from '../api';
 import { parseScreenshotName, Pos } from '../position';
 import { initShotWatch, onShot, pickShots, resumeShots, stopShots, useShotWatch, type ShotState } from '../shotwatch';
 import { raidLocation, useLogWatch } from '../logwatch';
-import { loadPois, POI_META, POI_KINDS, type Poi, type PoiKind } from '../mapLayers';
+import { isUnTroop, loadPois, poiEnabled, POI_META, POI_KINDS, type Poi, type PoiKind } from '../mapLayers';
 import { connectLive, msgToPos, newCode, normCode, CODE_RE, type LiveConn, type LiveMsg } from '../livePos';
 import MapView, { hasMapImage, type MapMark } from '../components/MapView';
 import { loadLoot, LootPoint } from '../loot';
@@ -20,14 +20,16 @@ import { PinMark, QuestPin } from '../components/Pin';
 import { ObjIcon } from '../icons';
 import PageHeader from '../components/PageHeader';
 import { extractGroups } from '../raid';
-import { takeMapLink, useCurrentMap } from '../currentMap';
+import { findMap, takeMapLink, useCurrentMap } from '../currentMap';
 import { canonMap, pointsOn, questMaps, questsByMap, questsOnMap } from '../mapQuests';
-import { extraLayersOn, FACTIONS, pickerCounts, toggleExtracts, type Faction, type Show } from '../mapsView';
-import { floorOf, floorName, floorSpread, floorsOf } from '../mapFloors';
+import { extraLayersOn, FACTIONS, mapHash, mapSlug, pickerCounts, toggleExtracts, type Faction, type Show } from '../mapsView';
+import { floorList, floorOf, floorName, floorSpread, floorsOf } from '../mapFloors';
 import { useShared } from '../storage';
 import SharedAlert from '../components/SharedAlert';
 import MapPicker from '../components/MapPicker';
 import MapLayers, { FACTION } from '../components/MapLayers';
+import MapLegend from '../components/MapLegend';
+import { inMapArea } from '../mapImages';
 import { Section, Seg, Tabs } from '../components/kit';
 import { showQuest } from '../components/hideout/data';
 
@@ -55,17 +57,47 @@ const loadView = (id: string): View => { try { return JSON.parse(localStorage.ge
 export default function Maps() {
   const { data, error, loading, reload } = useData(loadMaps);
   const mapRef = useRef<HTMLDivElement>(null);
-  const maps = useMemo(() => (data?.maps || []).filter((m: any) => m.name).sort((a: any, b: any) => a.name.localeCompare(b.name, 'ru')), [data]);
+  const maps = useMemo(() => (data?.maps || []).filter((m: any) => m.name)
+    // В данных бывают выходы чужой карты (у Эпицентра — «Южный пост ООН» из Леса): их координаты далеко за схемой
+    .map((m) => ({ ...m, extracts: m.extracts.filter((e) => !e.position || inMapArea(m.normalizedName, e.position)) }))
+    .sort((a: any, b: any) => a.name.localeCompare(b.name, 'ru')), [data]);
   // Карта общая с «Рейдом» и Главной
   const cur = useCurrentMap<any>(maps, getGameMode());
   const map = cur.map;
   // Переход по ссылке «На карте →»: карта и квест, который выделить
   const pendingTask = useRef<{ map: string; task: string } | null>(null);
-  useEffect(() => {
+  // Карта из адреса «#/maps/woods»: пока она не открылась, адрес не трогаем
+  const wanted = useRef('');
+  const seenHash = useRef(location.hash);
+  const openFromLink = () => {
     const link = takeMapLink<any>(maps);
-    if (link) { pick(link.map.normalizedName); pendingTask.current = link.task ? { map: link.map.id, task: link.task } : null; }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maps]);
+    if (link) { pick(link.map.normalizedName); pendingTask.current = link.task ? { map: link.map.id, task: link.task } : null; return; }
+    const m = findMap<any>(maps, mapSlug(location.hash));
+    if (m && m.normalizedName !== map?.normalizedName) { pick(m.normalizedName); wanted.current = m.normalizedName; }
+  };
+  /** Адрес — от открытой карты. Запись истории заменяем, а не добавляем: «Назад» уходит со страницы, а не листает карты */
+  const syncHash = () => {
+    if (!map || (wanted.current && wanted.current !== map.normalizedName)) return;
+    wanted.current = '';
+    // Открыто окно — в истории лежит его запись; адрес поправим, когда её снимут (popstate)
+    if (history.state?.thModal && document.querySelector('[aria-modal="true"]')) return;
+    const to = mapHash(location.hash, map.normalizedName);
+    if (to) history.replaceState(history.state, '', to);
+    seenHash.current = location.hash;
+  };
+  const nav = useRef({ openFromLink, syncHash });
+  nav.current = { openFromLink, syncHash };
+  useEffect(() => { nav.current.openFromLink(); }, [maps]);
+  useEffect(() => { nav.current.syncHash(); }, [map?.normalizedName]);
+  useEffect(() => {
+    // Другая карта в адресе: ссылка, поиск, правка руками, «Назад»
+    const onHash = () => { nav.current.openFromLink(); nav.current.syncHash(); };
+    // Адрес тот же — значит, закрылось окно
+    const onPop = () => { if (location.hash === seenHash.current) nav.current.syncHash(); };
+    addEventListener('hashchange', onHash);
+    addEventListener('popstate', onPop);
+    return () => { removeEventListener('hashchange', onHash); removeEventListener('popstate', onPop); };
+  }, []);
   // Боссы, у которых есть страница в «Боссах» (там тот же список data.bosses) — только на них ставим ссылку
   const bossPages = useMemo(() => new Set((data?.bosses || []).map((b) => b.normalizedName)), [data]);
 
@@ -241,12 +273,12 @@ export default function Maps() {
   // Слои справки: боссы, схроны, ключи, мины… Включённые слои помним между визитами
   const [poiOn, setPoiOn] = useState<Record<PoiKind, boolean>>(() => {
     try { const v = JSON.parse(localStorage.getItem('mapPoi') || 'null'); if (v && typeof v === 'object') return v; } catch { /* ignore */ }
-    return { boss: true } as Record<PoiKind, boolean>;
+    return {} as Record<PoiKind, boolean>;
   });
   // all и none — для слоёв панели «Слои»; «Боссы» включаются своей кнопкой, их не трогаем
   const togglePoi = (k: PoiKind | 'all' | 'none') => setPoiOn((o) => {
-    const n = k === 'all' ? Object.fromEntries(POI_KINDS.map((x) => [x, x === 'boss' ? !!o.boss : true])) as Record<PoiKind, boolean>
-      : k === 'none' ? { boss: !!o.boss } as Record<PoiKind, boolean> : { ...o, [k]: !o[k] };
+    const n = k === 'all' ? Object.fromEntries(POI_KINDS.map((x) => [x, x === 'boss' ? poiEnabled(o, 'boss') : true])) as Record<PoiKind, boolean>
+      : k === 'none' ? { boss: poiEnabled(o, 'boss'), un: false } as Record<PoiKind, boolean> : { ...o, [k]: !poiEnabled(o, k) };
     try { localStorage.setItem('mapPoi', JSON.stringify(n)); } catch { /* ignore */ }
     return n;
   });
@@ -263,7 +295,7 @@ export default function Maps() {
   useEffect(() => setSelPoi(null), [map?.id, poiOn]);
   const mapPois = (poiAll && map && poiAll[map.normalizedName]) || NO_LIST;
   const poiCount = useMemo(() => { const c: Partial<Record<PoiKind, number>> = {}; for (const p of mapPois) c[p.kind] = (c[p.kind] || 0) + 1; return c; }, [mapPois]);
-  const pois = useMemo(() => mapPois.filter((p) => poiOn[p.kind]), [mapPois, poiOn]);
+  const pois = useMemo(() => mapPois.filter((p) => poiEnabled(poiOn, p.kind)), [mapPois, poiOn]);
   const sp = selPoi != null ? pois[selPoi] : undefined;
   const poiBox = sp ? (
     <div className="map-sel poi-sel">
@@ -271,6 +303,7 @@ export default function Maps() {
         {sp.icon ? <img src={sp.icon} alt="" width={32} height={32} loading="lazy" /> : <span className={'poi-chip poi-' + sp.kind}>{POI_META[sp.kind].glyph}</span>}
         <div><b>{sp.label}</b><div className="muted small">{POI_META[sp.kind].label}{sp.sub ? ' · ' + sp.sub : ''}{floorText(sp)}</div></div>
       </div>
+      {sp.kind === 'boss' && sp.slug && bossPages.has(sp.slug) && <a className="k-link small" href={`#/bosses/${encodeURIComponent(sp.slug)}`}>О боссе →</a>}
       <button className="linkbtn small" onClick={() => setSelPoi(null)}>Закрыть</button>
     </div>
   ) : null;
@@ -287,7 +320,7 @@ export default function Maps() {
   };
   useEffect(() => setMarking(false), [map?.id]);
 
-  const pick = (n: string) => { cur.pick(n); setTrack([]); };
+  const pick = (n: string) => { wanted.current = ''; cur.pick(n); setTrack([]); };
 
   // Позиция из папки скриншотов. Вместе с ней смотрим в логах (если папка подключена на «Квестах»), какая карта загружена
   const shots = useShotWatch();
@@ -358,6 +391,9 @@ export default function Maps() {
   const lastEx = useRef<Faction[]>([]);
   const flipExtracts = () => { if (exOn.length) lastEx.current = exOn; setShow((s) => toggleExtracts(s, lastEx.current)); };
   const noBosses = (!hasImage && dim !== '3d') || (!!poiAll && !poiCount.boss);
+  const bossOn = poiEnabled(poiOn, 'boss') && !noBosses;
+  // Бойцы ООН бывают только в «Сезоне»
+  const bosses = (map?.bosses || []).filter((b: any) => getGameMode() === 'pvp-season' || !isUnTroop(b.mob));
   const layerCls = (on: boolean) => (on ? 'chip r3-layer on' : 'chip r3-layer');
 
   return (
@@ -383,7 +419,7 @@ export default function Maps() {
                   title="Точки заданий: что найти, отметить или заложить">
                   Квесты <b>{onMap ? onMap.length : progress.loadError ? '—' : '…'}</b>
                 </button>
-                <button type="button" className={layerCls(!!poiOn.boss && !noBosses)} aria-pressed={!!poiOn.boss && !noBosses} disabled={noBosses} onClick={() => togglePoi('boss')}
+                <button type="button" className={layerCls(bossOn)} aria-pressed={bossOn} disabled={noBosses} onClick={() => togglePoi('boss')}
                   title={noBosses ? 'На этой схеме точек боссов нет' : POI_META.boss.hint}>
                   Боссы
                 </button>
@@ -415,7 +451,9 @@ export default function Maps() {
                 ? <><MapView map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} focus={focus} marks={marks} below={<>{selBox}{lootBox}{poiBox}</>} onFsChange={setMapFs}
                     loot={loot} selLoot={selLoot} onLoot={setSelLoot}
                     pois={pois} selPoi={selPoi} onPoi={setSelPoi} myMarks={myMarks} onMapClick={marking ? addMy : undefined}
-                    floor={floor} onFloor={setFloor} />{legend}</>
+                    floor={floor} onFloor={setFloor} />
+                    <MapLegend extracts={map.extracts || []} pois={pois} show={show} quests={show.quests && questPoints.length > 0} poiOn={poiOn} poiCount={poiCount} transit={marks.length > 0}
+                      mine={myMarks.length > 0} me={track.length > 0} floors={floorList(map.normalizedName).length > 0} />{legend}</>
                 : <>
                     <MapCanvas map={map} track={track} show={show} quests={show.quests ? questPoints : []} selected={selTask} onSelect={(id) => chooseTask(id, false)} />
                     {selBox}
@@ -444,10 +482,10 @@ export default function Maps() {
                 </Section>
               )}
 
-              {map.bosses?.length > 0 && (
+              {bosses.length > 0 && (
                 <Section title="Боссы" aside="шанс, что босс будет в рейде">
                   <div>
-                    {dedupe(map.bosses).map((b: any) => (
+                    {dedupe(bosses).map((b: any) => (
                       <div key={b.name} className="rr-boss-row">
                         <div className="kv">
                           {b.slug && bossPages.has(b.slug) ? <a className="ref-boss-link" href={`#/bosses/${encodeURIComponent(b.slug)}`}>{b.name}</a> : <span>{b.name}</span>}
@@ -480,7 +518,10 @@ export default function Maps() {
                   <summary>Как читать схему</summary>
                   <ul className="ux-maps-help">
                     <li>Оранжевые булавки показывают точки квестов. Нажмите на булавку, чтобы увидеть, что там сделать.</li>
-                    <li>Цветные кружки с подписью показывают выходы. Цвета те же, что в списке «Выходы».</li>
+                    <li>Цветные кружки показывают выходы. Цвета те же, что в списке «Выходы»; двухцветный кружок — выход и для ЧВК, и для Дикого. Белое кольцо — выход, где теперь ООН.</li>
+                    <li>Подпись видна, если ей хватает места. Наведите на метку, нажмите на неё или приблизьте карту — подпись появится.</li>
+                    <li>Кружок или булавка с числом — несколько точек рядом. Нажмите, чтобы приблизить.</li>
+                    <li>Имя и процент у красной метки — босс и шанс, что он будет в рейде.</li>
                     <li>Условия выходов (оплата, рубильник, без рюкзака) есть на подробной карте tarkov.dev.</li>
                     {marks.length > 0 && <li>Фиолетовый ромб показывает зону, откуда можно перейти на карту «Терминал».</li>}
                     <li>Если у карты есть этажи и подвалы, они переключаются списком на самой схеме.</li>

@@ -15,19 +15,26 @@ function useTraderTimers() {
 
   useEffect(() => {
     let alive = true;
-    loadTraderTimers()
-      .then((r) => { if (!alive) return; ru.current = r.ru; cur.current = r.timers; lastTry.current = Date.now(); setTimers(r.timers); })
-      .catch(() => alive && setFailed(true));
+    // Первая загрузка; не удалась (нет сети) — tick повторит её, пока данные не придут
+    const first = () => {
+      busy.current = true; lastTry.current = Date.now();
+      loadTraderTimers()
+        .then((r) => { if (!alive) return; ru.current = r.ru; cur.current = r.timers; setTimers(r.timers); })
+        .catch(() => { if (alive) setFailed(true); })
+        .finally(() => { if (alive) busy.current = false; });
+    };
+    first();
 
     const tick = () => {
       const t = Date.now();
       setNow(t);
       if (busy.current || !needsRefresh(cur.current, t, lastTry.current)) return;
+      if (!cur.current.length) { first(); return; }
       busy.current = true; lastTry.current = t;
       refreshTraderTimers(ru.current)
         .then((n) => { if (alive && n.length) { cur.current = n; setTimers(n); } })
         .catch(() => { /* оставляем прежние данные */ })
-        .finally(() => { busy.current = false; });
+        .finally(() => { if (alive) busy.current = false; });
     };
     let id: number | undefined;
     const start = () => { if (id === undefined) id = window.setInterval(tick, TICK_MS); };

@@ -13,7 +13,9 @@ import { GAME_MODES, MODE_NAME } from './api';
 import type { GameMode, Task } from './api';
 import { ownerLock } from './account';
 import type { AuthState } from './auth';
+import { isOutputLog } from './logDumps';
 import { marksFromLogs, parseLogs, type LogResult } from './logimport';
+import { clearQuests } from './logQuests';
 import { flag, json, readKey, str, writeKey, K } from './storage';
 
 // ---------- чистая логика ----------
@@ -67,10 +69,12 @@ export function mergeResults(a: LogResult, b: LogResult): LogResult {
     r.failed.forEach((id) => put(id, 11));
   }
   const pick = (t: number) => Object.keys(type).filter((id) => type[id] === t);
+  const taken = { ...a.taken };
+  for (const [id, t] of Object.entries(b.taken || {})) taken[id] = Math.max(t, taken[id] ?? 0);
   const raids = Object.values(Object.fromEntries([...a.raids, ...b.raids].map((x) => [x.id, x])));
   return {
     mode: a.mode, finished: pick(12), started: pick(10), failed: pick(11), raids,
-    sessions: a.sessions + b.sessions, from: Math.min(a.from, b.from), to: Math.max(a.to, b.to), at,
+    sessions: a.sessions + b.sessions, from: Math.min(a.from, b.from), to: Math.max(a.to, b.to), at, taken,
     dirs: { ...a.dirs, ...b.dirs },
   };
 }
@@ -115,7 +119,7 @@ export function logChanges(r: Pick<LogResult, 'finished' | 'started' | 'failed'>
   for (const id of ids) ch[id] = true;
   for (const id of r.finished) { ch['a:' + id] = false; ch['f:' + id] = false; }
   for (const id of r.started) if (known(id) && !ch[id] && !keepDone?.[id]) { ch['a:' + id] = true; ch['f:' + id] = false; }
-  for (const id of r.failed) if (known(id) && !keepDone?.[id]) { ch['f:' + id] = true; ch['a:' + id] = false; }
+  for (const id of r.failed) if (known(id) && !ch[id] && !keepDone?.[id]) { ch['f:' + id] = true; ch['a:' + id] = false; }
   return ch;
 }
 
@@ -134,7 +138,9 @@ export function planAuto(r: LogResult, tasks: Task[], cur: Record<string, true>,
   const newer = only(r, (e) => isNew(e, mark));
   const found = later ? mergeResults(later, newer) : newer;
   const fresh = only(found, (e) => known.has(e.id));
-  const m = marksFromLogs(fresh, tasks);
+  // Своё событие предыдущего квеста могло быть применено раньше (или лежать в другой папке) — сверяем и с ним
+  const own = later ? mergeResults(later, r) : r;
+  const m = marksFromLogs(fresh, tasks, (id) => !cur[id] && (!!cur['a:' + id] || !!cur['f:' + id]), own);
   const ids = [...m.fromLog, ...m.inferred];
   const all = logChanges(fresh, ids, (id) => known.has(id), cur);
   const changes: Changes = {};
@@ -356,7 +362,7 @@ const newestFirst = (a: FsDir, b: FsDir) => rank(a.name) - rank(b.name) || b.nam
 
 /** Логи в выбранной папке и на 1–2 уровня глубже: подойдёт и сама log_…, и Logs, и папка над Logs.
  *  cut — предел исчерпан и логи прочитаны не все (или не найдены) */
-async function walk(root: FsDir) {
+async function walk(root: FsDir, take: (name: string) => boolean = isLogFile) {
   const list: { path: string; file: File }[] = [];
   let seen = 0;
   let cut = false;
@@ -365,7 +371,7 @@ async function walk(root: FsDir) {
     for await (const e of dir.values()) {
       if (e.kind === 'directory') { if (depth < 2) dirs.push(e); continue; }
       if (++seen > MAX_ENTRIES) { if (rank(dir.name) < 2 || !list.length) cut = true; break; }
-      if (isLogFile(e.name)) list.push({ path: prefix + e.name, file: await e.getFile() });
+      if (take(e.name)) list.push({ path: prefix + e.name, file: await e.getFile() });
     }
     for (const d of dirs.sort(newestFirst)) {
       if (++seen > MAX_ENTRIES) { if (rank(d.name) < 2 || !list.length) cut = true; return; }
@@ -380,6 +386,13 @@ async function walk(root: FsDir) {
 const dirSig = (dir: string, seen: Seen) =>
   JSON.stringify(Object.entries(seen).filter(([p]) => dirOf(p) === dir).map(([p, x]) => [p, x.size, x.mtime]).sort());
 const sigs = (dirs: string[], seen: Seen) => Object.fromEntries(dirs.map((d) => [d, dirSig(d, seen)]));
+
+/** Файлы папки для поиска квестов без сообщений (logDumps.ts): вместе с output-логами. Только чтение и только по кнопке —
+ *  состояние слежения не меняется. null — папки нет или браузер ждёт разрешения */
+export async function folderFiles(): Promise<{ path: string; file: File }[] | null> {
+  if (!handle || (await handle.queryPermission({ mode: 'read' })) !== 'granted') return null;
+  return (await walk(handle, (n) => isLogFile(n) || isOutputLog(n))).list;
+}
 
 async function parse(list: { path: string; file: File }[]) {
   const paths = new Map(list.map((x) => [x.file, x.path] as const));
@@ -612,6 +625,7 @@ export async function disconnectWatch() {
   baselining = false;
   writeSeen({}); writeDirty([]); writeWaiting([]); writePaused(false); writeOwner(''); writeMarks({}); writeLater({});
   writeKey(ls(), K.logwatch.since, {}, {}, json(isSince));
+  clearQuests();
   set({ status: 'off', folder: '', checkedAt: null, error: null, review: null, empty: false, pending: {}, later: [] });
   try { await dropHandle(); } catch { /* ignore */ }
 }
