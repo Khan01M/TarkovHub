@@ -36,6 +36,12 @@
 .mk-tools { flex-wrap: wrap; }
 .mk-tools .mk-loot { margin: 0; flex: 1 1 100%; }
 
+/* Торговцы: свои значки (components/TraderIcon.tsx) */
+.tr-rail a { display: flex; align-items: center; gap: 10px; }
+.tr-ico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); color: var(--muted); }
+.tr-rail a[aria-current] .tr-ico { border-color: var(--accent); background: var(--sel-bg); color: var(--sel-fg); }
+.tr-head .tr-ico { width: 52px; height: 52px; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent); }
+
 /* Ссылка внутри фразы не рвёт строку */
 .r6s-story div.st-where.small button.linkbtn { display: inline; min-height: 0; }
 
@@ -80,6 +86,10 @@
   /* Торговцы: лентой, список товаров виден сразу */
   .tr-rail { display: flex; flex-direction: row; gap: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
   .tr-rail a { flex: none; padding: 4px 12px; border-left: 0; border-bottom: 3px solid transparent; }
+  .tr-rail a { gap: 6px; padding-inline: 10px; }
+  .tr-rail .tr-ico { width: 24px; height: 24px; border: 0; background: none; }
+  .tr-head > .k-grow { flex-basis: 0; }
+  .tr-rail a[aria-current] .tr-ico { background: none; }
   .tr-rail a[aria-current] { border-bottom-color: var(--accent); background: none; }
 
   .ux-home-head .ov-level .level-input { width: 86px; }

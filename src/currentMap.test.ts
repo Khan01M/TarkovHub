@@ -100,6 +100,12 @@ describe('какую карту показать', () => {
     expect(at({ map: 'moon', t: 5 }, saved('mars', 1))).toEqual(['shoreline', false]);
     expect(resolveMap([], null, saved('customs', 1)).map).toBeUndefined();
   });
+  it('ничего не выбрано — карта, где больше всего квестов; выбор и рейд важнее', () => {
+    const r = (raid: { map: string; t: number } | null, s: ReturnType<typeof saved> | null) => { const x = resolveMap(MAPS, raid, s, 'Таможня'); return [x.map?.normalizedName, x.chosen]; };
+    expect(r(null, null)).toEqual(['customs', false]);
+    expect(r(null, saved('shoreline', 1))).toEqual(['shoreline', true]);
+    expect(resolveMap(MAPS, null, null, 'Марс').map?.normalizedName).toBe('shoreline');
+  });
   it('findMap: основная карта раньше варианта, вариант — когда другой нет', () => {
     expect(findMap(MAPS, 'Завод')?.id).toBe('id-day');
     expect(findMap(MAPS, 'Завод (ночь)')?.id).toBe('id-day');

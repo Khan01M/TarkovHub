@@ -1,7 +1,7 @@
 // Одна выбранная карта на «Рейд», «Карты» и Главную.
 // Хранится в localStorage вместе со временем выбора: «<время>|<карта>», карта — normalizedName (старые записи — название).
 // Рейд из логов позже выбора важнее: игрок уже сходил на другую карту.
-import { useCallback, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { GameMode } from './api';
 import { readRaids, locName } from './logimport';
 import { canonMap } from './mapQuests';
@@ -73,14 +73,17 @@ export function lastRaid<R extends { t: number }>(raids: R[]): R | null {
 }
 
 /**
- * Какую карту показать: последний рейд из логов, если он позже выбора; иначе выбранная; иначе первая по алфавиту.
- * Карты, которой нет в списке, не возвращаем. chosen — карту выбрал игрок или рейд, а не алфавит.
+ * Какую карту показать: последний рейд из логов, если он позже выбора; иначе выбранная; иначе best —
+ * где больше всего открытых квестов; пока его нет — первая по алфавиту.
+ * Карты, которой нет в списке, не возвращаем. chosen — карту выбрал игрок или рейд, а не сайт.
  */
-export function resolveMap<M extends MapLite>(maps: M[], raid: RaidLite | null, saved: SavedMap | null): { map: M | undefined; chosen: boolean } {
+export function resolveMap<M extends MapLite>(maps: M[], raid: RaidLite | null, saved: SavedMap | null, best = ''): { map: M | undefined; chosen: boolean } {
   const pick = saved ? findMap(maps, saved.map) : undefined;
   const played = raid ? raidMap(maps, raid) : undefined;
   if (played && (!pick || raid!.t > saved!.at)) return { map: played, chosen: true };
   if (pick) return { map: pick, chosen: true };
+  const top = findMap(maps, best);
+  if (top) return { map: top, chosen: false };
   const first = [...maps].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
   return { map: first.find((m) => canonMap(m.name) === m.name) || first[0], chosen: false };
 }
@@ -97,11 +100,17 @@ export function takeMapLink<M extends MapLite>(maps: M[]): { map: M; task: strin
   return map ? { map, task } : null;
 }
 
-/** Выбранная карта для страницы. pick принимает normalizedName, id или название */
-export function useCurrentMap<M extends MapLite>(maps: M[], mode: GameMode) {
+/** Выбранная карта для страницы. pick принимает normalizedName, id или название.
+ *  best — карта, где больше всего открытых квестов ('' — ещё не посчитано). Берём первое значение и держим его, пока
+ *  страница открыта: иначе, отмечая квесты, игрок терял бы карту из-под рук. */
+export function useCurrentMap<M extends MapLite>(maps: M[], mode: GameMode, best = '') {
+  const held = useRef({ mode, best: '' });
+  if (held.current.mode !== mode) held.current = { mode, best: '' };
+  if (!held.current.best) held.current.best = best;
+  const top = held.current.best;
   const [saved, setSaved] = useState(readSavedMap);
   const raid = useMemo(() => lastRaid(readRaids(mode)), [mode]);
-  const { map, chosen } = useMemo(() => resolveMap(maps, raid, saved), [maps, raid, saved]);
+  const { map, chosen } = useMemo(() => resolveMap(maps, raid, saved, top), [maps, raid, saved, top]);
   // Часы игры могут спешить: выбор игрока всё равно новее уже известного рейда
   const pick = useCallback((key: string) => setSaved(saveMap(findMap(maps, key)?.normalizedName || key, Math.max(Date.now(), (raid?.t || 0) + 1))), [maps, raid]);
   return { map, name: map ? canonMap(map.name) : '', chosen, raid, pick };
