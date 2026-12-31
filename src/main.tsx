@@ -54,6 +54,8 @@ import './styles/three-d.css';
 import './styles/ux-quests.css';
 import './styles/ux-needs.css';
 import './styles/ux-ref.css';
+// Правила, общие для всех страниц: спокойный выбор, компактный верх на телефоне, меню тем
+import './styles/design-pass.css';
 
 // Тему применяем до первой отрисовки, чтобы не мигало
 applyTheme(getTheme());

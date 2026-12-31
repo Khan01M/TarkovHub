@@ -112,10 +112,10 @@ function Guns() {
           {calibers.map((c) => <option key={c} value={c}>{caliberName(c)}</option>)}
         </select>
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" title="Сортировка">
-          <option value="recoil">Сначала меньше отдача</option>
-          <option value="ergo">Сначала больше эргономика</option>
-          <option value="rate">Сначала скорострельные</option>
-          <option value="price">Сначала дешёвые</option>
+          <option value="recoil">Меньше отдача</option>
+          <option value="ergo">Больше эргономика</option>
+          <option value="rate">Скорострельные</option>
+          <option value="price">Дешёвые</option>
         </select>
       </div>
       <details className="ref-legend">
@@ -208,8 +208,6 @@ function Ammo() {
 
   return (
     <>
-      <p className="lead wp-lead">Главное в патроне — пробитие: оно решает, пробьёт ли пуля бронежилет и шлем. Ориентир: пробитие ≥ 10 × класс брони противника.</p>
-      <PenLegend />
       <div className="toolbar">
         <Search value={q} onChange={setQ} placeholder="M995, BS, ПС…" />
         <select value={cal} onChange={(e) => setCal(e.target.value)} aria-label="Калибр" title="Калибр">
@@ -217,22 +215,24 @@ function Ammo() {
           {calibers.map((c) => <option key={c} value={c}>{caliberName(c)}</option>)}
         </select>
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" title="Сортировка">
-          <option value="pen">Сначала большее пробитие</option>
-          <option value="dmg">Сначала больший урон</option>
-          <option value="armor">Сначала больший урон броне</option>
-          <option value="price">Сначала дешёвые</option>
+          <option value="pen">Больше пробитие</option>
+          <option value="dmg">Больше урон</option>
+          <option value="armor">Больше урон броне</option>
+          <option value="price">Дешёвые</option>
         </select>
       </div>
       <div className="chips wp-pen-chips" role="group" aria-label="Какую броню пробивает патрон">
+        <span className="wp-pen-cap">Пробивает</span>
         {PEN_CHIPS.map((c) => (
           <button key={c} type="button" className={pen === c ? 'chip on' : 'chip'} aria-pressed={pen === c}
-            title={penChipTitle(c)} onClick={() => setPen(pen === c ? '' : c)}>Пробивает {c} класс</button>
+            title={penChipTitle(c)} onClick={() => setPen(pen === c ? '' : c)} aria-label={`Пробивает ${c} класс`}><span className={`pen pen${c}`}>{c}</span> класс</button>
         ))}
       </div>
       <details className="ref-legend">
-        <summary>Что значат колонки</summary>
+        <summary>Как читать таблицу</summary>
         <ul>
-          <li><b>Пробитие</b> — главное. Цвет показывает класс брони, который патрон пробивает с хорошим шансом (шкала выше). Чем больше запас пробития над классом × 10, тем надёжнее.</li>
+          <li>Главное в патроне — пробитие: оно решает, пробьёт ли пуля бронежилет и шлем. Ориентир: пробитие ≥ 10 × класс брони противника. <PenLegend /></li>
+          <li><b>Пробитие</b> — главное. Цвет показывает класс брони, который патрон пробивает с хорошим шансом (шкала строкой выше). Чем больше запас пробития над классом × 10, тем надёжнее.</li>
           <li><b>Урон</b> — по телу без брони. У дроби «25×8» — урон одной дробинки × их число.</li>
           <li><b>Урон броне</b> — насколько быстро патрон ломает броню.</li>
           <li><b>Цена</b> — дешевле всего купить; «—» — купить нельзя, только найти или скрафтить.</li>

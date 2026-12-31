@@ -29,7 +29,7 @@ export const NEED_TABS: TabItem[] = [
 ];
 
 const VIEWS: [KeepView, string][] = [
-  ['all', 'Все'], ['quests', 'Квесты'], ['hideout', 'Убежище'], ['fir', 'Найдено в рейде'], ['kappa', 'Каппа'],
+  ['all', 'Все'], ['quests', 'Квесты'], ['hideout', 'Убежище'], ['fir', 'Из рейда'], ['kappa', 'Каппа'],
 ];
 const oneOf = <T extends string>(xs: T[]): Codec<T> => ({ dec: (r) => (xs.includes(r as T) ? (r as T) : undefined), enc: (v) => v });
 const VIEW_C = oneOf(VIEWS.map(([v]) => v));

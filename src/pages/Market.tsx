@@ -80,12 +80,12 @@ export default function Market() {
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Сортировка" title="Сортировка">
           {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
+        <button type="button" className="mk-loot" aria-pressed={loot} onClick={toggleLoot}>
+          <b className="mk-loot-name">Дорогой лут</b>
+          <span className="mk-loot-text">{loot ? 'Показан по цене за клетку. Нажмите, чтобы вернуть весь список' : 'Что выгоднее нести из рейда: цена за клетку рюкзака'}</span>
+        </button>
       </div>
       {fleaClosed && <div className="alert info">Барахолка сезона пока закрыта: игроки вместе собирают топливо для Миротворца. Здесь — цены торговцев, а цены барахолки появятся сами, когда она откроется. <a className="link" href="#/guides/season-2">Подробнее</a></div>}
-      <button type="button" className="mk-loot" aria-pressed={loot} onClick={toggleLoot}>
-        <b className="mk-loot-name">Дорогой лут</b>
-        <span className="mk-loot-text">{loot ? 'Показан по цене за клетку. Нажмите, чтобы вернуть весь список' : 'Что выгоднее нести из рейда: цена за клетку рюкзака'}</span>
-      </button>
       <div className="chips mk-cats">
         {CATS.map(([v, l]) => <button key={v} className={cat === v ? 'chip on' : 'chip'} onClick={() => { setCat(v); setLimit(60); }}>{l}</button>)}
       </div>

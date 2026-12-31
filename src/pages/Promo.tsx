@@ -123,7 +123,7 @@ export default function Promo() {
   const gameMode = getGameMode();
   const [copied, setCopied] = useState('');
   // «Как активировать» раскрыта только при первом заходе — дальше не занимает первый экран
-  const [howtoOpen] = useState(() => { try { return !localStorage.getItem('promoHowtoSeen'); } catch { return true; } });
+  const [howtoOpen] = useState(() => { if (window.matchMedia?.('(max-width: 640px)').matches) return false; try { return !localStorage.getItem('promoHowtoSeen'); } catch { return true; } });
   useEffect(() => { try { localStorage.setItem('promoHowtoSeen', '1'); } catch { /* ignore */ } }, []);
 
   // Рабочие коды: все и «мой режим» («режим уточняется» — всем)

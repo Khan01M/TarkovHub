@@ -9,7 +9,7 @@
      темы ([data-theme] ниже) задают базу, производные пересчитываются от неё сами. Тема может их переопределить. */
   --panel3: color-mix(in srgb, var(--panel2) 90%, var(--text));
   --line-strong: color-mix(in srgb, var(--line) 75%, var(--text));
-  /* Статусы: текст на --panel/--panel2/своём фоне — не ниже 4.5:1 во всех пяти темах */
+  /* Статусы: текст на --panel/--panel2/своём фоне — не ниже 4.5:1 во всех темах */
   --st-done: var(--ok);
   --st-taken: #6fa8dc;
   --st-bad: color-mix(in srgb, var(--bad) 70%, var(--text));
@@ -329,19 +329,17 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
   --info-bg: #20241a; --hero: #262b1b;
   --pattern: radial-gradient(ellipse at 15% 0%, rgba(140,150,80,.08), transparent 55%), radial-gradient(ellipse at 90% 100%, rgba(110,120,60,.07), transparent 50%);
 }
-/* Чёрный мультикам: пятна разных оттенков чёрного */
+/* Чёрный мультикам: крупные мягкие пятна разных оттенков чёрного — без резких краёв, чтобы не спорили с текстом */
 [data-theme="multicam-black"] {
-  --bg: #0b0b0b; --panel: #151515; --panel2: #1e1e1e; --line: #2b2b2b; --text: #e3e3e3; --muted: #8f8f8f;
-  --accent: #9aa58a; --on-accent: #0b0b0b; --accent2: #d9573b; --sunken: #070707; --topbar: rgba(11,11,11,.93);
+  --bg: #0b0b0b; --panel: #151515; --panel2: #1e1e1e; --line: #2d2d2d; --text: #e6e6e4; --muted: #969693;
+  --accent: #a3b08f; --on-accent: #0b0b0b; --accent2: #d9573b; --sunken: #070707; --topbar: rgba(11,11,11,.93);
   --info-bg: #1b1d18; --hero: #191a17;
   --pattern:
-    radial-gradient(ellipse 70px 34px at 12% 22%, #1b1b1b 98%, transparent 100%),
-    radial-gradient(ellipse 52px 80px at 62% 14%, #161816 98%, transparent 100%),
-    radial-gradient(ellipse 90px 40px at 78% 68%, #1a1a1a 98%, transparent 100%),
-    radial-gradient(ellipse 44px 60px at 30% 76%, #141614 98%, transparent 100%),
-    radial-gradient(ellipse 30px 22px at 48% 46%, #202020 98%, transparent 100%),
-    radial-gradient(ellipse 26px 40px at 92% 34%, #121212 98%, transparent 100%);
-  --pattern-size: 340px 300px;
+    radial-gradient(ellipse 150px 70px at 190px 136px, #171816 45%, transparent 100%),
+    radial-gradient(ellipse 110px 160px at 532px 204px, #131512 45%, transparent 100%),
+    radial-gradient(ellipse 180px 80px at 494px 560px, #161616 45%, transparent 100%),
+    radial-gradient(ellipse 90px 120px at 137px 476px, #121411 45%, transparent 100%);
+  --pattern-size: 760px 680px;
 }
 /* Металл: шлифованная сталь */
 [data-theme="metal"] {
@@ -360,15 +358,35 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
   --info-bg: #182640; --hero: #182a4a;
   /* Акцент почти белый (≈1.1:1 к тексту) — ссылки и цены красим --link (7:1 к --panel), см. styles/r3-misc.css */
   --link: #5eb0ff;
-  --pattern: repeating-linear-gradient(180deg, rgba(255,255,255,.03) 0 9px, transparent 9px 24px);
+  --pattern: repeating-linear-gradient(180deg, rgba(255,255,255,.018) 0 9px, transparent 9px 24px);
 }
-/* Снаряжение: койот и кордура */
+/* Снаряжение: койот и кордура. Теплее и рыжее «Оливы», чтобы темы не путались */
 [data-theme="gear"] {
-  --bg: #15120e; --panel: #1e1a14; --panel2: #28221a; --line: #3a3125; --text: #eee4d1; --muted: #9d9380;
-  --accent: #caa86a; --on-accent: #17130b; --accent2: #d9573b; --sunken: #0e0c09; --topbar: rgba(21,18,14,.92);
-  --info-bg: #262016; --hero: #2a2318;
-  --pattern: repeating-linear-gradient(45deg, rgba(202,168,106,.025) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(-45deg, rgba(202,168,106,.025) 0 2px, transparent 2px 6px);
+  --bg: #17110b; --panel: #211910; --panel2: #2d2216; --line: #423222; --text: #f1e5d2; --muted: #a8987f;
+  --accent: #dd9f5c; --on-accent: #1a1007; --accent2: #e0603f; --sunken: #0f0b07; --topbar: rgba(23,17,11,.92);
+  --info-bg: #2a1f13; --hero: #2f2215;
+  --pattern: repeating-linear-gradient(45deg, rgba(221,159,92,.022) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(-45deg, rgba(221,159,92,.022) 0 2px, transparent 2px 6px);
+}
+/* Ночное видение: зелёный люминофор и строки развёртки */
+[data-theme="nvg"] {
+  --bg: #060d08; --panel: #0c1710; --panel2: #13231a; --line: #21402c; --text: #d8f3dc; --muted: #83ab8d;
+  --accent: #72e08a; --on-accent: #04110a; --accent2: #ff7a5c; --sunken: #030805; --topbar: rgba(6,13,8,.93);
+  --info-bg: #10201a; --hero: #11281a; --ok: #72e08a;
+  --pattern: radial-gradient(ellipse at 50% 0%, rgba(114,224,138,.09), transparent 60%),
+    repeating-linear-gradient(180deg, rgba(114,224,138,.02) 0 1px, transparent 1px 3px);
+}
+/* Бумажная карта: светлая, для улицы и яркого экрана. Сетка — как на топографической карте.
+   Статусы и цвета фракций темнее: на светлом янтарь и салатовый не читаются */
+[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #e8e2cf; --panel: #f4f0e2; --panel2: #e3dcc5; --line: #c8bfa4; --text: #22251a; --muted: #585a47;
+  --accent: #4f5a1e; --on-accent: #f8f4e6; --accent2: #ad3617; --sunken: #fbf8ee; --topbar: rgba(240,235,219,.95);
+  --info-bg: #ebe5d2; --hero: #dfd8bf; --ok: #2a6b34; --bad: #a82a1c;
+  --st-taken: #1d5684; --st-warn: #7d5000; --sh-2: 0 6px 18px rgba(60,50,20,.18); --sh-pop: 0 12px 32px rgba(60,50,20,.28);
+  --grain: none;
+  --pattern: linear-gradient(rgba(90,96,40,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(90,96,40,.07) 1px, transparent 1px);
+  --pattern-size: 40px 40px;
 }
 /* В теме «Тельняшка» акцент белый — у полос шанса и прогресса оставляем цветные заливки */
 [data-theme="telnyashka"] .bar i { background-color: var(--accent2); }
@@ -384,12 +402,6 @@ ul.plain { margin: 0; padding-left: 18px; font-size: 14px; }
   padding: 7px 8px; border-radius: 8px; cursor: pointer; text-align: left; }
 @media (hover: hover) { .theme-item:hover { background: var(--panel2); } }
 .theme-item.on { background: var(--panel2); box-shadow: inset 0 0 0 1px var(--accent); }
-.theme-swatch { width: 34px; height: 22px; border-radius: 5px; border: 1px solid rgba(255,255,255,.15); flex-shrink: 0; }
-.sw-olive { background: linear-gradient(90deg, #11130e 0 40%, #22261a 40% 70%, #c4b86a 70%); }
-.sw-multicam-black { background: radial-gradient(ellipse 8px 5px at 30% 40%, #2a2a2a 98%, transparent), radial-gradient(ellipse 6px 8px at 70% 60%, #202420 98%, transparent), #0b0b0b; }
-.sw-metal { background: repeating-linear-gradient(90deg, rgba(255,255,255,.12) 0 1px, transparent 1px 3px), linear-gradient(135deg, #3a434b, #1b1f23 60%, #a9bccd); }
-.sw-telnyashka { background: repeating-linear-gradient(180deg, #e8eef8 0 3px, #13203a 3px 7px); }
-.sw-gear { background: repeating-linear-gradient(45deg, rgba(0,0,0,.18) 0 2px, transparent 2px 5px), linear-gradient(90deg, #caa86a, #8a6f43); }
 
 /* Обзор */
 .level-input.search { width: 90px; min-width: 0; flex: none; padding: 6px 10px; }
