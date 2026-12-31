@@ -1,0 +1,100 @@
+/* Проход дизайна 31.12.2026. Подключён последним: общие правила для всех страниц и тем. Цвета — только токены. */
+:root { --sel-bg: color-mix(in srgb, var(--accent) 16%, var(--panel)); --sel-fg: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+
+/* ---------- Выбранное — тонировка с рамкой. Заливка акцентом остаётся главной кнопке ---------- */
+.chip.on, .mode button.on, .seg button.on, .k-seg button[aria-pressed="true"], .k-levels button[aria-pressed="true"],
+.ll-pick button.on, .hd-levels button.on {
+  background: var(--sel-bg); color: var(--sel-fg); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+.chip.on, .k-levels button[aria-pressed="true"], .ll-pick button.on, .hd-levels button.on { border-color: var(--accent); box-shadow: none; }
+.k-levels button[aria-pressed="true"]:disabled { color: var(--sel-fg); }
+.k-seg button[aria-pressed="true"]:focus-visible { outline-color: var(--accent); }
+.wp-tabs::after { background: var(--sel-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+.wp-tabs button.on { color: var(--sel-fg); }
+
+/* ---------- Меню тем: превью красится переменными самой темы ---------- */
+.theme-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: min(360px, calc(100vw - 24px)); }
+.theme-item { min-height: 52px; line-height: 1.2; }
+.theme-item small { display: block; color: var(--muted); font-size: 12px; }
+.theme-prev { flex: none; display: grid; grid-template-columns: 1fr 10px; gap: 4px; align-content: center; width: 44px; height: 32px; padding: 5px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--bg); }
+.theme-prev i { height: 4px; border-radius: 1px; background: var(--text); }
+.theme-prev i + i { grid-row: 2; width: 70%; background: var(--muted); }
+.theme-prev b { grid-column: 2; grid-row: 1 / 3; border-radius: 2px; background: var(--accent); }
+
+/* ---------- Светлая тема: то, что рассчитано на тёмный фон ---------- */
+[data-theme="paper"] .badge.ll { color: #7a4308; }
+/* Сцена с 3D-боссом и портрет остаются тёмными — подписи на них светлые */
+[data-theme="paper"] .boss3d > :is(.boss3d-hint, .boss3d-load) { color: #b9c2bb; }
+[data-theme="paper"] .im-backdrop, [data-theme="paper"] .gs-backdrop { background: color-mix(in srgb, var(--text) 55%, transparent); }
+
+/* ---------- Патроны ---------- */
+.wp-pen-cap { align-self: center; flex: none; color: var(--muted); font-size: 14px; }
+.wp-pen-chips .chip { display: inline-flex; align-items: center; gap: 6px; }
+.wp-page .ref-legend .ref-pen-legend { margin: 6px 0; }
+
+/* Цены: «Дорогой лут» — в одной рамке с поиском */
+.mk-tools { flex-wrap: wrap; }
+.mk-tools .mk-loot { margin: 0; flex: 1 1 100%; }
+
+/* Торговцы: свои значки (components/TraderIcon.tsx) */
+.tr-rail a { display: flex; align-items: center; gap: 10px; }
+.tr-ico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel); color: var(--muted); }
+.tr-rail a[aria-current] .tr-ico { border-color: var(--accent); background: var(--sel-bg); color: var(--sel-fg); }
+.tr-head .tr-ico { width: 52px; height: 52px; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent); }
+
+/* Ссылка внутри фразы не рвёт строку */
+.r6s-story div.st-where.small button.linkbtn { display: inline; min-height: 0; }
+
+@media (max-width: 640px) {
+  /* Меню тем — во всю ширину под шапкой: от кнопки оно уходило бы за край экрана */
+  .theme { position: static; }
+  .theme-menu { left: 12px; right: 12px; top: calc(100% + 6px); width: auto; }
+
+  /* Нижнее меню непрозрачное: список под ним не просвечивает */
+  .tabbar { background: color-mix(in srgb, var(--panel) 70%, var(--bg)); box-shadow: 0 -4px 14px color-mix(in srgb, var(--bg) 70%, transparent); }
+  .tabbar .nav-more-btn { max-width: 100%; letter-spacing: 0; }
+
+  /* Верх страницы в одну строку: название и числа; пояснение раздела не показываем */
+  .page-head:not(:has(.page-head-back)) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; padding-bottom: 8px; }
+  .page-head:not(:has(.page-head-back)) .page-head-row { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title actions"; align-items: center; }
+  .page-head:not(:has(.page-head-back)) :is(.page-head-icon, .page-head-sub) { display: none; }
+  .page-head:not(:has(.page-head-back)) .page-head-actions { margin: 0; justify-content: flex-end; }
+  .page-head:not(:has(.page-head-back)) .page-head-meta { margin: 0; }
+
+  /* Цены: поиск, под ним сортировка и «Дорогой лут»; категории — одной лентой */
+  .mk-tools { display: grid; grid-template-columns: 3fr 2fr; gap: 6px; margin-bottom: 8px; }
+  .mk-tools .search { grid-column: 1 / -1; }
+  .mk-tools select { width: 100%; min-width: 0; }
+  .mk-tools .mk-loot { min-height: 46px; padding: 8px 12px; align-items: center; }
+  .mk-tools .mk-loot-text, .mk-avg { display: none; }
+  .mk-tools .mk-loot-name { font-size: 16px; }
+  .chips.mk-cats { flex-wrap: nowrap; overflow-x: auto; padding-right: 32px; margin-bottom: 0;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+  .ref-page .ref-legend { margin-bottom: 4px; }
+
+  /* Оружие и патроны: два списка в один ряд, классы брони — лентой */
+  .wp-page .wp-tabs { margin: 0 0 8px; max-width: none; }
+  .wp-page .toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .wp-page .toolbar .search { grid-column: 1 / -1; }
+  .wp-page .toolbar select { width: 100%; min-width: 0; }
+  .wp-page .wp-pen-chips { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin-bottom: 0; }
+  .wp-page .wp-pen-chips .chip { padding-inline: 9px; }
+
+  /* Квесты: пока список неточный, плашка сама ведёт к логам — вторую строку о том же прячем */
+  .ux-quests .log-import:not([open]):has(~ .ux-quests-inexact) { display: none; }
+
+  /* Торговцы: лентой, список товаров виден сразу */
+  .tr-rail { display: flex; flex-direction: row; gap: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+  .tr-rail a { flex: none; padding: 4px 12px; border-left: 0; border-bottom: 3px solid transparent; }
+  .tr-rail a { gap: 6px; padding-inline: 10px; }
+  .tr-rail .tr-ico { width: 24px; height: 24px; border: 0; background: none; }
+  .tr-head > .k-grow { flex-basis: 0; }
+  .tr-rail a[aria-current] .tr-ico { background: none; }
+  .tr-rail a[aria-current] { border-bottom-color: var(--accent); background: none; }
+
+  .ux-home-head .ov-level .level-input { width: 86px; }
+}
+
+/* Убежище без света: темнота мягче, контуры непостроенных станций читаются. На бумаге «темнота» светлая и съедала бы чертёж */
+.bk-dark { opacity: calc(var(--dark) * .62); }
+[data-theme="paper"] .bk-dark { opacity: calc(var(--dark) * .3); }

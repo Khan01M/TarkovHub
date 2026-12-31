@@ -13,6 +13,7 @@ import PageHeader, { plural } from '../components/PageHeader';
 import RefEmpty from '../components/RefEmpty';
 import MoreButton from '../components/MoreButton';
 import { Fold, LevelPicker, Reqs, Seg, Status, bringUp } from '../components/kit';
+import TraderIcon from '../components/TraderIcon';
 import { accessReqs, cash, traderHref, useWorld } from '../components/hideout/data';
 import { subPath } from '../components/hideout/view';
 
@@ -78,7 +79,7 @@ export default function Traders() {
               const open = list.filter((e) => e.access === 'ok').length;
               return (
                 <a key={t.id} href={traderHref(t)} aria-current={!nq && t.id === cur.t.id ? 'page' : undefined} onClick={() => setQ('')}>
-                  <b>{t.name}</b><small>доступно <span className="k-num">{open}</span> из <span className="k-num">{list.length}</span></small>
+                  <TraderIcon slug={t.slug} /><span><b>{t.name}</b><small>доступно <span className="k-num">{open}</span> из <span className="k-num">{list.length}</span></small></span>
                 </a>
               );
             })}
@@ -114,6 +115,7 @@ function TraderHead({ t, player, level, disabled, onLevel }: { t: Trader; player
   const task = opens && !opens.ok ? player.tasks.get(opens.task) : undefined;
   return (
     <div className="tr-head">
+      <TraderIcon slug={t.slug} size={30} />
       <div className="k-grow">
         <h2>{t.name}</h2>
         <p>{level ? `Ваша лояльность ${level}.` : min > 1 ? `Лояльность не указана. По квестам она не ниже ${min}.` : 'Выберите свою лояльность, чтобы увидеть, что вам доступно.'}</p>

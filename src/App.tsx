@@ -248,7 +248,7 @@ function AuthButton({ mode }: { mode: GameMode }) {
   if (a.status === 'loading') return <span className="auth muted small" role="status"><span className="spinner" aria-hidden="true" /><span className="nav-sr">Проверяем вход</span></span>;
   if (a.status === 'signedOut' || (a.status === 'error' && !a.userId)) {
     return (
-      <button className="btn small auth-btn nav-login" onClick={() => { signIn().catch((e) => console.warn('signIn:', e)); }}
+      <button className="btn ghost small auth-btn nav-login" onClick={() => { signIn().catch((e) => console.warn('signIn:', e)); }}
         title={a.error ? `Ошибка входа: ${a.error}` : 'Вход через Discord: отметки квестов сохранятся в аккаунте и будут видны вашей команде'}>
         Войти<span className="nav-wide"> через Discord</span>
       </button>
@@ -331,7 +331,9 @@ function ThemeButton() {
         <div className="theme-menu" role="menu">
           {THEMES.map((t) => (
             <button key={t.id} role="menuitemradio" aria-checked={t.id === cur} className={`theme-item ${t.id === cur ? 'on' : ''}`} onClick={() => pick(t.id)}>
-              <span className={`theme-swatch sw-${t.id}`} />{t.name}
+              {/* Превью красится переменными самой темы: отдельных цветов для меню нет */}
+              <span className="theme-prev" data-theme={t.id} aria-hidden="true"><i /><i /><b /></span>
+              <span>{t.name}{t.light && <small>светлая</small>}</span>
             </button>
           ))}
           {isHoliday(new Date()) && (

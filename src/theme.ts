@@ -1,12 +1,14 @@
 // Темы оформления. Переключаются атрибутом data-theme на <html>, цвета заданы в styles.css.
-export type ThemeId = 'olive' | 'multicam-black' | 'metal' | 'telnyashka' | 'gear';
+export type ThemeId = 'olive' | 'multicam-black' | 'metal' | 'telnyashka' | 'gear' | 'nvg' | 'paper';
 
-export const THEMES: { id: ThemeId; name: string; color: string }[] = [
+export const THEMES: { id: ThemeId; name: string; color: string; light?: boolean }[] = [
   { id: 'olive', name: 'Олива', color: '#11130e' },
   { id: 'multicam-black', name: 'Чёрный мультикам', color: '#0b0b0b' },
   { id: 'metal', name: 'Металл', color: '#121518' },
   { id: 'telnyashka', name: 'Тельняшка', color: '#0d1626' },
-  { id: 'gear', name: 'Снаряжение', color: '#15120e' },
+  { id: 'gear', name: 'Снаряжение', color: '#17110b' },
+  { id: 'nvg', name: 'Ночное видение', color: '#060d08' },
+  { id: 'paper', name: 'Бумажная карта', color: '#e8e2cf', light: true },
 ];
 
 const KEY = 'theme';

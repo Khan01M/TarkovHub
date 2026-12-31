@@ -62,8 +62,17 @@ export default function Maps() {
     .map((m) => ({ ...m, extracts: m.extracts.filter((e) => !e.position || inMapArea(m.normalizedName, e.position)) }))
     .sort((a: any, b: any) => a.name.localeCompare(b.name, 'ru')), [data]);
   // Карта общая с «Рейдом» и Главной
-  const cur = useCurrentMap<any>(maps, getGameMode());
-  const map = cur.map;
+  const progress = useProgress(getGameMode());
+  // Текущие — те же «открытые сейчас», что на странице «Квесты»
+  const open = useOpenTaskIds(progress.done);
+  const openIds = progress.loadError ? null : open.ids; // без прогресса числа были бы как у новичка
+  const tasksD = useData(loadTasks);
+  // Числа квестов готовы, когда загружены и отметки: раньше они были бы как у новичка
+  const counted = !!tasksD.data && !!openIds && !progress.loading;
+  const byMap = useMemo(() => (tasksD.data && openIds ? questsByMap(tasksD.data.tasks, openIds).maps : null), [tasksD.data, openIds]);
+  const cur = useCurrentMap<any>(maps, getGameMode(), counted ? byMap?.[0]?.map : '');
+  // Карта не выбрана — ждём подсчёта, чтобы схема не перескакивала с карты на карту
+  const map = cur.chosen || counted || progress.loadError || open.error || tasksD.error ? cur.map : undefined;
   // Переход по ссылке «На карте →»: карта и квест, который выделить
   const pendingTask = useRef<{ map: string; task: string } | null>(null);
   // Карта из адреса «#/maps/woods»: пока она не открылась, адрес не трогаем
@@ -103,7 +112,6 @@ export default function Maps() {
 
   // Слой квестов: точки текущих заданий на этой карте
   const qd = useData(loadQuestData);
-  const progress = useProgress(getGameMode());
   // Какие квесты показывать: текущие (по прогрессу) или все квесты этой карты
   const [questScope, setQuestScope] = useState<'current' | 'all'>(() => { try { return (localStorage.getItem('mapQuestScope') as any) || 'current'; } catch { return 'current'; } });
   const setScope = (v: 'current' | 'all') => { setQuestScope(v); try { localStorage.setItem('mapQuestScope', v); } catch { /* ignore */ } };
@@ -117,13 +125,9 @@ export default function Maps() {
   useEffect(() => setFloor(''), [map?.id]);
   const floorAt = (p: { x: number; y?: number; z: number }) => (map ? floorOf(map.normalizedName, p.x, p.y, p.z) : '');
 
-  // Текущие — те же «открытые сейчас», что на странице «Квесты»
-  const open = useOpenTaskIds(progress.done);
-  const openIds = progress.loadError ? null : open.ids; // без прогресса числа были бы как у новичка
   // Пока текущие не посчитаны — загрузка или ошибка вместо «текущих квестов нет»
   const openWait = { loading: open.loading || progress.loading, error: open.error, noMarks: !!progress.loadError };
   // Квесты этой карты — то же правило и число, что в «Рейде», «Квестах» и на Главной
-  const tasksD = useData(loadTasks);
   const onMap = useMemo(() => {
     if (!tasksD.data || !map) return null;
     if (questScope === 'all') return tasksD.data.tasks.filter((t) => questMaps(t).includes(canonMap(map.name)));
@@ -383,7 +387,7 @@ export default function Maps() {
 
   const hasImage = !!map && hasMapImage(map.normalizedName);
   // Числа в ленте — открытые сейчас квесты, как на «Квестах»; пока не посчитаны, чисел нет
-  const counts = useMemo(() => (tasksD.data && openIds ? pickerCounts(maps.map((m: any) => m.name), questsByMap(tasksD.data.tasks, openIds).maps) : undefined), [tasksD.data, openIds, maps]);
+  const counts = useMemo(() => (byMap ? pickerCounts(maps.map((m: any) => m.name), byMap) : undefined), [byMap, maps]);
   const [layersOpen, setLayersOpen] = useState(false);
   const extra = extraLayersOn(show, poiOn, poiCount, hasImage);
   const exOn = FACTIONS.filter((f) => show[f]);
@@ -404,7 +408,7 @@ export default function Maps() {
         <div className="alert">Не удалось загрузить прогресс из аккаунта: {progress.loadError}. Пока его нет, открытые сейчас квесты не посчитать.{' '}
           <button className="btn small" onClick={progress.reload}>Повторить</button></div>
       )}
-      <State loading={loading} error={error} onRetry={reload} />
+      <State loading={loading || (!map && !error && maps.length > 0)} error={error} onRetry={reload} />
       {map && (
         <>
           <MapPicker maps={maps.map((m: any) => m.name)} selected={map.name} counts={counts} onPick={pick} className="rr-mapsel ux-maps-pick" label="Выбор карты, число — открытые квесты" />

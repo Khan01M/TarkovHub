@@ -25,9 +25,9 @@ export function useNow() {
     const maps = new Map((tasks || []).map((t) => [t.id, questMaps(t)]));
     return data.tasks.filter((t) => openIds.has(t.id)).map((t) => ({ ...t, maps: maps.get(t.id) }));
   }, [data, openIds, tasks]);
-  // Карта общая с «Рейдом» и «Картами»
-  const maps = useData(loadMaps).data?.maps;
-  const cur = useCurrentMap(maps || NO_MAPS, mode);
   const mapRows = useMemo<MapRow[]>(() => (tasks && openIds ? questsByMap(tasks, openIds).maps.map((g) => ({ name: g.map, tasks: g.tasks.length })) : []), [tasks, openIds]);
+  // Карта общая с «Рейдом» и «Картами». Лучшую считаем, только когда отметки уже загружены
+  const maps = useData(loadMaps).data?.maps;
+  const cur = useCurrentMap(maps || NO_MAPS, mode, progress.loading || progress.loadError ? '' : mapRows[0]?.name);
   return { mode, data, error, loading, progress, open, openIds, current, cur, mapRows };
 }
