@@ -29,6 +29,13 @@ export function ServerAlert() {
   const g = data?.general;
   const id = g ? `${g.tone}:${g.since ?? ''}` : '';
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('ssHide') || ''; } catch { return ''; } });
+  // Всё починили — забываем «скрыто»: без времени начала у следующего сбоя был бы тот же id, и баннер не показался бы
+  const recovered = g?.tone === 'ok';
+  useEffect(() => {
+    if (!recovered) return;
+    setHidden('');
+    try { localStorage.removeItem('ssHide'); } catch { /* приватный режим */ }
+  }, [recovered]);
   if (!g || g.tone === 'ok' || g.tone === 'unknown' || hidden === id) return null;
   const down = data!.services.filter((s) => s.tone !== 'ok').map((s) => s.name.toLowerCase());
   const hide = () => { setHidden(id); try { localStorage.setItem('ssHide', id); } catch { /* приватный режим */ } };

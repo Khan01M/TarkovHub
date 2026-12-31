@@ -116,3 +116,5 @@ ol.ux-quests-fold-body { display: grid; gap: 8px; margin: 0; padding-left: 32px;
 @media (prefers-reduced-motion: no-preference) {
   .ux-quests-chev, .ux-quests-fold > summary::after { transition: transform .15s; }
 }
+/* Квест только для одной фракции: строка в раскрытой карточке (factionPairs.ts) */
+.ux-quests-fac { margin: 0 0 8px; }

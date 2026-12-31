@@ -25,6 +25,8 @@ import { useAuth, signIn, signOut, recheckAuth } from './auth';
 import { ownerLock, saveAlert } from './account';
 import { useSaveState } from './progress';
 import { failText } from './failText';
+import { holidayOn, isHoliday, setHoliday } from './holiday';
+import { Garland, Snow } from './components/Holiday';
 import { THEMES, getTheme, setTheme, ThemeId } from './theme';
 import { Icon } from './icons';
 import { ROUTES, Route, RouteId, menuId, moreGroups, moreRoutes, resolveHash, routeById, shortName } from './routes';
@@ -105,7 +107,9 @@ export default function App() {
             <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)}>{MODE_NAME[m]}</button>
           ))}
         </div>
+        <Garland />
       </header>
+      {current.id !== 'maps' && <Snow />}
       <ToastHost />
       {/* Слежение за папкой Logs: новые события применяются, пока открыт сайт, на любой странице */}
       <LogWatchApplier siteMode={mode} />
@@ -311,6 +315,7 @@ function ThemeButton() {
     document.addEventListener('mousedown', close); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
+  const holiday = holidayOn();
   const pick = (id: ThemeId) => { setTheme(id); setCur(id); setOpen(false); };
   return (
     <div className="theme" ref={ref}>
@@ -331,6 +336,12 @@ function ThemeButton() {
               <span>{t.name}{t.light && <small>светлая</small>}</span>
             </button>
           ))}
+          {isHoliday(new Date()) && (
+            <button role="menuitem" className="theme-item hol-toggle"
+              onClick={() => { setHoliday(!holiday); setOpen(false); }}>
+              {holiday ? 'Убрать новогоднее' : 'Вернуть новогоднее'}
+            </button>
+          )}
         </div>
       )}
     </div>

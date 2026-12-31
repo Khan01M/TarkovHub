@@ -16,7 +16,7 @@ import type { QuestPin } from './Pin';
 import { FACTION_COLOR, FsClose, type MapMark } from './MapView';
 
 const BUILDINGS = /^(buildings?|roofs|structure|bunker_entr|wall|unacessible)$/i;
-const POI_COLOR: Record<string, string> = { boss: '#ff3b30', sniper: '#ff8a65', stash: '#c9a26b', container: '#c98a3a', lock: '#ff5fd2', hazard: '#ff5722', switch: '#ffe066', transit: '#7ad7ff', stationary: '#b0bec5' };
+const POI_COLOR: Record<string, string> = { boss: '#ff3b30', un: '#e6ebe8', aipmc: '#8fb08a', sniper: '#ff8a65', stash: '#c9a26b', container: '#c98a3a', lock: '#ff5fd2', hazard: '#ff5722', switch: '#ffe066', transit: '#7ad7ff', stationary: '#b0bec5' };
 const ALL = '*';
 const LEVEL_COLORS = [0x5b6b66, 0x6f8078, 0x86978c, 0x9caca0, 0xb1c0b4, 0xc5d2c7];
 

@@ -1,0 +1,69 @@
+/* Новогоднее оформление (components/Holiday.tsx). Только transform и opacity; при «уменьшить движение» снега нет,
+   гирлянда просто горит. Слои ниже окон (899+), нажатия проходят насквозь. */
+.hol-snow { position: fixed; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; contain: strict; display: none; }
+.hol-snow i { position: absolute; top: -10px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%;
+  background: #fff; opacity: var(--o); }
+/* Светлая тема: белый снег не виден */
+[data-theme="paper"] .hol-snow i { background: #7f94a3; }
+
+.topbar .hol-garland { position: absolute; left: 0; right: 0; top: 100%; height: 14px; overflow: hidden; pointer-events: none;
+  display: flex; justify-content: space-between; padding: 0 6px; border-top: 1px solid color-mix(in srgb, var(--text) 22%, transparent); }
+.hol-garland i { flex: none; width: 6px; height: 9px; border-radius: 2px 2px 50% 50%; background: var(--c); box-shadow: 0 0 6px var(--c); opacity: .85; }
+.hol-garland i:nth-child(4n+1) { --c: #e5533d; }
+.hol-garland i:nth-child(4n+2) { --c: #f0c04a; }
+.hol-garland i:nth-child(4n+3) { --c: #58b368; }
+.hol-garland i:nth-child(4n) { --c: #4f9bd9; }
+@media (max-width: 1000px) { .hol-garland i:nth-child(n+33) { display: none; } }
+@media (max-width: 640px) { .hol-garland i:nth-child(n+19) { display: none; } }
+
+.hol-hello { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 10px 16px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius); }
+.hol-hello svg { flex: none; }
+.hol-hello p { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.hol-hello b { font-family: var(--font-head); font-weight: 600; font-size: 20px; line-height: 1.25; color: var(--text); }
+.hol-hello span { color: var(--muted); }
+.hol-tree { fill: #3f8f57; } .hol-trunk { fill: #7a5a3a; } .hol-star { fill: #f0c04a; }
+.hol-b1 { fill: #e5533d; } .hol-b2 { fill: #f0c04a; } .hol-b3 { fill: #4f9bd9; }
+
+/* Выключатель в меню «Оформление» */
+.hol-toggle { border-top: 1px solid var(--line); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hol-snow { display: block; }
+  .hol-snow i { animation: hol-fall var(--t) linear infinite; animation-delay: var(--d); }
+  .hol-garland i { animation: hol-glow 2.4s ease-in-out infinite; }
+  .hol-garland i:nth-child(even) { animation-delay: -1.2s; }
+}
+@media (max-width: 640px) { .hol-snow i:nth-child(n+15) { display: none; } }
+@keyframes hol-fall { from { transform: translate3d(0, -2vh, 0); } 50% { transform: translate3d(var(--w), 52vh, 0); } to { transform: translate3d(0, 106vh, 0); } }
+@keyframes hol-glow { 0%, 100% { opacity: .95; } 50% { opacity: .35; } }
+
+/* Снежинки: место, размер, скорость. Постоянные, чтобы снег не «прыгал» при перерисовке */
+.hol-snow i:nth-child(1) { --x: 42%; --s: 3px; --t: 18s; --d: -1s; --w: -46px; --o: 0.46; }
+.hol-snow i:nth-child(2) { --x: 75%; --s: 4px; --t: 21s; --d: -1s; --w: -14px; --o: 0.53; }
+.hol-snow i:nth-child(3) { --x: 12%; --s: 4px; --t: 18s; --d: -2s; --w: -17px; --o: 0.53; }
+.hol-snow i:nth-child(4) { --x: 56%; --s: 4px; --t: 12s; --d: -9s; --w: -26px; --o: 0.53; }
+.hol-snow i:nth-child(5) { --x: 85%; --s: 5px; --t: 21s; --d: -12s; --w: -26px; --o: 0.6; }
+.hol-snow i:nth-child(6) { --x: 22%; --s: 5px; --t: 14s; --d: -4s; --w: 21px; --o: 0.6; }
+.hol-snow i:nth-child(7) { --x: 67%; --s: 3px; --t: 21s; --d: -9s; --w: -18px; --o: 0.46; }
+.hol-snow i:nth-child(8) { --x: 99%; --s: 4px; --t: 13s; --d: -8s; --w: -15px; --o: 0.53; }
+.hol-snow i:nth-child(9) { --x: 36%; --s: 4px; --t: 22s; --d: -17s; --w: 32px; --o: 0.53; }
+.hol-snow i:nth-child(10) { --x: 77%; --s: 5px; --t: 19s; --d: -11s; --w: 27px; --o: 0.6; }
+.hol-snow i:nth-child(11) { --x: 9%; --s: 6px; --t: 24s; --d: -7s; --w: -31px; --o: 0.67; }
+.hol-snow i:nth-child(12) { --x: 52%; --s: 4px; --t: 17s; --d: -14s; --w: 16px; --o: 0.53; }
+.hol-snow i:nth-child(13) { --x: 82%; --s: 5px; --t: 18s; --d: -5s; --w: 21px; --o: 0.6; }
+.hol-snow i:nth-child(14) { --x: 25%; --s: 4px; --t: 12s; --d: -10s; --w: -32px; --o: 0.53; }
+.hol-snow i:nth-child(15) { --x: 60%; --s: 6px; --t: 17s; --d: -15s; --w: 16px; --o: 0.67; }
+.hol-snow i:nth-child(16) { --x: 93%; --s: 4px; --t: 19s; --d: -2s; --w: -31px; --o: 0.53; }
+.hol-snow i:nth-child(17) { --x: 36%; --s: 4px; --t: 23s; --d: -12s; --w: 13px; --o: 0.53; }
+.hol-snow i:nth-child(18) { --x: 73%; --s: 4px; --t: 14s; --d: -9s; --w: -43px; --o: 0.53; }
+.hol-snow i:nth-child(19) { --x: 3%; --s: 3px; --t: 24s; --d: -9s; --w: -27px; --o: 0.46; }
+.hol-snow i:nth-child(20) { --x: 46%; --s: 4px; --t: 19s; --d: -2s; --w: -40px; --o: 0.53; }
+.hol-snow i:nth-child(21) { --x: 83%; --s: 5px; --t: 16s; --d: -4s; --w: 29px; --o: 0.6; }
+.hol-snow i:nth-child(22) { --x: 20%; --s: 4px; --t: 22s; --d: -12s; --w: -21px; --o: 0.53; }
+.hol-snow i:nth-child(23) { --x: 52%; --s: 3px; --t: 14s; --d: -3s; --w: -12px; --o: 0.46; }
+.hol-snow i:nth-child(24) { --x: 95%; --s: 5px; --t: 14s; --d: -4s; --w: 12px; --o: 0.6; }
+.hol-snow i:nth-child(25) { --x: 27%; --s: 4px; --t: 20s; --d: -11s; --w: 20px; --o: 0.53; }
+.hol-snow i:nth-child(26) { --x: 70%; --s: 5px; --t: 22s; --d: -21s; --w: -41px; --o: 0.6; }
+.hol-snow i:nth-child(27) { --x: 7%; --s: 4px; --t: 18s; --d: -12s; --w: 18px; --o: 0.53; }
+.hol-snow i:nth-child(28) { --x: 43%; --s: 6px; --t: 18s; --d: -1s; --w: -16px; --o: 0.67; }

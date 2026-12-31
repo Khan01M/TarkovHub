@@ -98,3 +98,44 @@
   .ux-maps-layers .chip { font-size: 13px; padding: 0 4px; }
   .ux-maps-dots { display: none; }
 }
+
+/* ---------- метки схемы: выходы, группы, подписи ---------- */
+.map-real :is(.map-exit, .map-group) { cursor: pointer; }
+.map-exit-un { fill: none; stroke: #fff; }
+.map-group-bg { fill: #12181a; stroke: none; }
+.map-group text, .pin-group text { fill: #fff; text-anchor: middle; font-family: var(--font-head); font-weight: 600; pointer-events: none; }
+.map-group.boss .map-group-bg { fill: #8f2a1c; }
+.pin-group text { fill: #1a0f08; font-weight: 700; }
+.map-real .map-group.off { opacity: .35; }
+.map-real.has-sel .map-group { opacity: .3; }
+.map-labels { pointer-events: none; }
+.map-real .lab-boss .map-label { fill: #ffc2b5; }
+.map-real .lab-un .map-label { fill: #e6ebe8; font-style: italic; }
+.map-real .map-lab.off { opacity: .5; }
+.map-real.has-sel .lab-boss { opacity: .4; }
+.map-lab-plate { fill: rgba(15, 17, 16, .88); stroke: rgba(255, 255, 255, .35); stroke-width: 1; vector-effect: non-scaling-stroke; }
+@media (hover: hover) { .map-real :is(.map-exit, .map-group):hover { filter: brightness(1.2); } }
+.poi-un circle { fill: #e6ebe8; } .poi-chip.poi-un { background: #e6ebe8; }
+.poi-aipmc circle { fill: #8fb08a; } .poi-chip.poi-aipmc { background: #8fb08a; }
+
+/* ---------- обозначения под схемой ---------- */
+.ux-maps-legend { margin-top: 6px; font-size: 14px; }
+.ux-maps-legend summary { display: list-item; min-height: var(--k-hit); align-content: center; color: var(--text); cursor: pointer; }
+.ux-maps-legend ul { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 4px; padding: 0; list-style: none; color: var(--muted); }
+.ux-maps-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.lg-ico { display: inline-grid; place-items: center; min-width: 18px; }
+.lg-ico .poi-chip { margin: 0; }
+.lg-ico i { display: inline-block; font-style: normal; }
+.lg-dot { width: 12px; height: 12px; border: 2px solid #0f1110; border-radius: 50%; }
+.lg-dot.un { background: #5fbf6a; box-shadow: 0 0 0 2px #fff; }
+.lg-dot.small { width: 8px; height: 8px; border: 0; background: #bbb; }
+.lg-dot.me { background: #d9573b; border-color: #fff; }
+.lg-mark { width: 10px; height: 10px; background: #b07cff; transform: rotate(45deg); }
+.lg-pin { width: 10px; height: 14px; background: #ff8a3d; clip-path: path('M5 14 C4 10 0 8 0 5 A5 5 0 1 1 10 5 C10 8 6 10 5 14 Z'); }
+.lg-pin.mine { background: #c86bff; }
+.lg-floor, .lg-group { display: grid !important; place-items: center; font: 600 11px/1 var(--font-head); color: #fff; background: #0f1110; }
+.lg-floor { width: 14px; height: 13px; border: 1px solid var(--accent); border-radius: 3px; }
+.lg-group { width: 18px; height: 18px; border: 2px solid #9b8366; border-radius: 50%; }
+
+/* Ромб перехода лежит поверх меток: нажатие проходит к группе под ним */
+.map-mark { pointer-events: none; }

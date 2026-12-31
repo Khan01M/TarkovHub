@@ -1,6 +1,6 @@
 // «Карты»: панель «Слои» — всё, что кроме выходов, квестов и боссов можно показать на схеме.
 import type { ReactNode } from 'react';
-import { POI_KINDS, POI_META, type PoiKind } from '../mapLayers';
+import { poiEnabled, POI_KINDS, POI_META, type PoiKind } from '../mapLayers';
 import { FACTIONS, type Faction, type Show } from '../mapsView';
 import { Section, Seg, Sheet } from './kit';
 
@@ -52,12 +52,12 @@ export default function MapLayers({ mapName, hasImage, onCount, show, setShow, p
         <div className="ux-maps-llist">
           <Row on={show.spawns} set={() => setShow('spawns')} icon={<i style={{ background: '#888' }} />} label="Появление" hint="Где игроки появляются в начале рейда" />
           {hasImage && kinds.map((k) => (
-            <Row key={k} on={!!poi.on[k]} set={() => poi.toggle(k)} icon={<span className={'poi-chip poi-' + k}>{POI_META[k].glyph}</span>} label={POI_META[k].label} hint={POI_META[k].hint} count={poi.count[k]} />
+            <Row key={k} on={poiEnabled(poi.on, k)} set={() => poi.toggle(k)} icon={<span className={'poi-chip poi-' + k}>{POI_META[k].glyph}</span>} label={POI_META[k].label} hint={POI_META[k].hint} count={poi.count[k]} />
           ))}
         </div>
         {hasImage && poi.loading && <p className="k-note"><span className="spinner" /> Загружаю слои…</p>}
         {hasImage && poi.error && <p className="k-note">Схроны, ключи и другие метки не загрузились. <button type="button" className="k-link" onClick={poi.retry}>Попробовать ещё раз</button></p>}
-        {hasImage && kinds.some((k) => !poi.on[k]) && <button type="button" className="btn ghost ux-maps-none" onClick={() => poi.toggle('all')}>Показать всё на местности</button>}
+        {hasImage && kinds.some((k) => !poiEnabled(poi.on, k)) && <button type="button" className="btn ghost ux-maps-none" onClick={() => poi.toggle('all')}>Показать всё на местности</button>}
       </Section>
       {hasImage && (
         <Section title="Лут">

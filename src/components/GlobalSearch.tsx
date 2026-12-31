@@ -68,29 +68,37 @@ export default function GlobalSearch() {
 
 type Loaded = Omit<SearchSource, 'routes'>;
 
-type Src = { data: Loaded; items: Item[] | null; loading: boolean };
+type Src = { data: Loaded; items: Item[] | null; loading: boolean; failed: boolean; retry: () => void };
 function useSearchData(active: boolean): Src {
   const [d, setD] = useState<Loaded>({ guides: GUIDES });
   const [items, setItems] = useState<Item[] | null>(null);
   const [pending, setPending] = useState(4);
-  const [started, setStarted] = useState(false);
-  if (active && !started) setStarted(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [wasActive, setWasActive] = useState(false);
+  const retry = () => { setPending(4); setFailed(false); setAttempt((n) => n + 1); };
+  if (active !== wasActive) {
+    setWasActive(active);
+    // Первое открытие или прошлая загрузка сорвалась (не было сети) — грузим; удачные наборы придут из кэша
+    if (active && (!attempt || (failed && !pending))) retry();
+  }
   useEffect(() => {
-    if (!started) return;
+    if (!attempt) return;
     let alive = true;
+    const fail = (what: string) => (e: unknown) => { console.warn(`search ${what}:`, e); if (alive) setFailed(true); };
     const done = () => { if (alive) setPending((n) => n - 1); };
     // Данные грузятся при первом открытии окна (предметы тяжёлые, при старте сайта их не тянем); дальше — из кэша api.ts
-    loadItems().then((r) => { if (alive) { setItems(r.items); setD((x) => ({ ...x, items: r.items })); } }).catch((e) => console.warn('search items:', e)).finally(done);
-    loadTasks().then((r) => { if (alive) setD((x) => ({ ...x, quests: r.tasks })); }).catch((e) => console.warn('search tasks:', e)).finally(done);
+    loadItems().then((r) => { if (alive) { setItems(r.items); setD((x) => ({ ...x, items: r.items })); } }).catch(fail('items')).finally(done);
+    loadTasks().then((r) => { if (alive) setD((x) => ({ ...x, quests: r.tasks })); }).catch(fail('tasks')).finally(done);
     // Только торговцы с товаром: у Скупщика и Смотрителя страницы нет
     Promise.all([loadTraders(), loadItems()]).then(([t, r]) => {
       const sells = new Set(r.items.flatMap((i) => (i.offers || []).map((o) => o.trader)));
       if (alive) setD((x) => ({ ...x, traders: t.traders.filter((v) => sells.has(v.id)) }));
-    }).catch((e) => console.warn('search traders:', e)).finally(done);
-    loadMaps().then((r) => { if (alive) setD((x) => ({ ...x, maps: r.maps, bosses: r.bosses })); }).catch((e) => console.warn('search maps:', e)).finally(done);
+    }).catch(fail('traders')).finally(done);
+    loadMaps().then((r) => { if (alive) setD((x) => ({ ...x, maps: r.maps, bosses: r.bosses })); }).catch(fail('maps')).finally(done);
     return () => { alive = false; };
-  }, [started]);
-  return { data: d, items, loading: pending > 0 };
+  }, [attempt]);
+  return { data: d, items, loading: pending > 0, failed, retry };
 }
 
 function SearchDialog({ src, initial, onClose, onItem, onQuery }: {
@@ -118,7 +126,7 @@ function SearchDialog({ src, initial, onClose, onItem, onQuery }: {
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   useModalFocus(box);
-  const { data, items, loading } = src;
+  const { data, items, loading, failed, retry } = src;
   const groups = useMemo(() => searchAll(q, { routes: ROUTES, ...data }), [q, data]);
   const hits = useMemo(() => flatHits(groups), [groups]);
   useEffect(() => { setSel(0); }, [q]);
@@ -203,7 +211,8 @@ function SearchDialog({ src, initial, onClose, onItem, onQuery }: {
             </div>
           ))}
           {loading && q.trim().length >= MIN_QUERY && <p className="gs-note muted small" role="status"><span className="spinner" aria-hidden="true" /> Загружаем предметы и квесты…</p>}
-          {empty && !loading && <p className="gs-note muted small" role="status">Ничего не нашлось. Попробуйте короче или другим словом.</p>}
+          {failed && !loading && <p className="gs-note muted small" role="status">Часть данных не загрузилась, найдётся не всё. <button type="button" className="linkbtn" onClick={retry}>Повторить</button></p>}
+          {empty && !loading && !failed && <p className="gs-note muted small" role="status">Ничего не нашлось. Попробуйте короче или другим словом.</p>}
         </div>
         <div className="gs-foot muted small" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> выбрать · <kbd>Enter</kbd> открыть · <kbd>Esc</kbd> закрыть</div>
       </div>

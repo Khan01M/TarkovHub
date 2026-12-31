@@ -8,7 +8,7 @@ import { useProgress, useTeam, Teammate, readLegacy, archiveLegacy, addLocal, re
 import { signIn } from '../auth';
 import { forFaction, playerLevel, playerLL, availabilityFor, storedLevel, levelChanges, llChanges } from '../questAvail';
 import { parseLogs, marksFromLogs, LogResult, saveRaids } from '../logimport';
-import { canAutoApply, closeReview, disconnectWatch, importChanges, keepUnknown, ownerOf, pauseWatch, pickFolder, resumeWatch, useLogWatch, watchSupported } from '../logwatch';
+import { canAutoApply, closeReview, disconnectWatch, folderFiles, importChanges, keepUnknown, ownerOf, pauseWatch, pickFolder, resumeWatch, useLogWatch, watchSupported } from '../logwatch';
 import { isTaken, parsePicked, takenByAll, togglePicked } from '../together';
 import { holdId, listInexact, matchQuest, NO_HELD, outsideFilters, PAGE, portion, questNorm, runs, statusNote, syncHeld } from '../questsView';
 import { loadQuestData } from '../questdata';
@@ -17,6 +17,9 @@ import { Seg, Status } from '../components/kit';
 import type { Task } from '../api';
 import PageHeader from '../components/PageHeader';
 import RefEmpty from '../components/RefEmpty';
+import LogQuests from '../components/LogQuests';
+import MissedQuests, { type LogFiles } from '../components/MissedQuests';
+import { factionNote, factionPairs } from '../factionPairs';
 import { useStored, useSession, flag, K } from '../storage';
 import { activeFilters, allMaps, countByMap, doneByFriends, friendsDoneText, mapChips, onMap, questMaps, validMap } from '../questFilters';
 import { toast } from '../components/Toast';
@@ -71,6 +74,8 @@ export default function Quests() {
 
   // Квесты только для другой фракции (BEAR/USEC) прячем, если фракция выбрана
   const tasks = useMemo(() => forFaction(data?.tasks || [], faction), [data, faction]);
+  // Пары BEAR/USEC — по всем квестам, а не только по видимым: у спрятанной фракции тоже есть название
+  const pairs = useMemo(() => factionPairs(data?.tasks || []), [data]);
   // Указанные уровень/ЛЛ сохраняются с прогрессом; у товарища видны его значения.
   // Доступность считается тем же правилом, что в «Обзоре» и «Картах» (questAvail.availabilityFor).
   const setByUser = storedLevel(done);
@@ -241,6 +246,7 @@ export default function Quests() {
           <div className="title">
             {t.name} {t.kappaRequired && <span className="badge">Каппа</span>}
             {!inStep && t.loyalty > 1 && <span className="badge ll">лояльность {t.loyalty}</span>}
+            {pairs[t.id] && <span className="badge" title={factionNote(pairs[t.id])}>{pairs[t.id].faction}</span>}
             {t.id in unsaved && <span className="badge bad">не сохранено</span>}
             {done[t.id] && <span className="badge ok" aria-hidden="true"><CheckIcon /> выполнен</span>}
             {avail[t.id]?.active && <span className="badge open">взят</span>}
@@ -277,6 +283,7 @@ export default function Quests() {
               {wiki && <a className="btn ghost small q-act" href={wiki} target="_blank" rel="noreferrer">Wiki ↗</a>}
             </div>
           )}
+          {pairs[t.id] && <div className="small ux-quests-fac">{factionNote(pairs[t.id])}</div>}
           {finishers.length > 1 && (
             <div className="also fd-all">
               {finishers.map((o) => <Avatar key={o.userId} p={o} small />)}
@@ -441,6 +448,7 @@ export default function Quests() {
       </div>
 
       {!readOnly && data && <LogImport progress={progress} tasks={data.tasks} mode={mode} />}
+      {!readOnly && data && <LogQuests tasks={data.tasks} mode={mode} />}
 
       {/* При пустом списке сброс — только в q-empty, чтобы не было двух одинаковых кнопок */}
       {panelActive.length > 0 && !(data && nothing) && (
@@ -560,6 +568,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
   const watch = w.status !== 'unsupported' && watchSupported();
   const [localRes, setLocalRes] = useState<LogResult[] | null>(null);
   const [localBusy, setLocalBusy] = useState(false);
+  const [picked, setPicked] = useState<LogFiles | null>(null); // выбранная папка — для поиска квестов без сообщений
   const res = watch ? w.review : localRes;
   const busy = watch ? w.busy || localBusy : localBusy;
   const setBusy = setLocalBusy;
@@ -576,6 +585,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
     e.target.value = '';
     if (!files.length) return;
     setBusy(true); setMsg(null); setLocalRes(null);
+    setPicked(files.map((file) => ({ file, path: file.webkitRelativePath || file.name })));
     try {
       const r = await parseLogs(files);
       if (!r.length) setMsg('В выбранной папке не нашлось сообщений о квестах. Выберите саму папку Logs в папке Escape from Tarkov (пути — в «Где папка Logs» ниже кнопки).');
@@ -635,7 +645,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
         <b>{MODE_NAME[r.mode]}</b>: логи с {date(r.from)} по {date(r.to)}, игровых сессий: {r.sessions}.
         Выполнено по логам: <b>{m.fromLog.length}</b>, взято сейчас: {r.started.filter((id) => names[id]).length}{r.failed.length > 0 && <>, провалено: {r.failed.filter((id) => names[id]).length}</>}, рейдов: {r.raids.length}
         {m.inferred.length > 0 && <>, предыдущих квестов по цепочкам: <b>{m.inferred.length}</b></>}.
-        {m.unknown > 0 && <span className="muted"> Ивентовых и сюжетных сообщений без квеста в справочнике: {m.unknown}.</span>}
+        {m.unknown > 0 && <span className="muted"> Сообщений не из справочника (ежедневные задания, выдачи торговцев, ивенты): {m.unknown}. Если среди них есть квесты, они в блоке «Квесты из логов вне справочника».</span>}
         <details>
           <summary>Что будет отмечено ({fresh.length})</summary>
           <ul className="plain small">
@@ -719,6 +729,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
         {(w.status === 'off' || w.status === 'lost') && help}
         {msg && <div className="alert info">{msg}</div>}
         {review}
+        {on && <MissedQuests progress={progress} tasks={tasks} mode={mode} files={folderFiles} />}
         </div>
       </details>
     );
@@ -737,6 +748,7 @@ function LogImport({ progress, tasks, mode }: { progress: Progress; tasks: Task[
       {help}
       {msg && <div className="alert info">{msg}</div>}
       {review}
+      {picked && <MissedQuests progress={progress} tasks={tasks} mode={mode} files={async () => picked} />}
       </div>
     </details>
   );
