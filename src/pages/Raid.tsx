@@ -34,7 +34,7 @@ const VIEWS = [{ id: 'plan', label: 'План', href: '#/raid' }, { id: 'map', l
 
 export default function Raid() {
   // Данные, отметки и выбранная карта — те же, что у блоков «что сейчас»: числа по картам считаются одним правилом
-  const { mode, data: qd, loading: qdLoading, error: qdError, progress, openIds, current, cur, mapRows } = useNow();
+  const { mode, data: qd, loading: qdLoading, error: qdError, progress, open, openIds, current, cur, mapRows } = useNow();
   const tasksD = useData(loadTasks);
   const mapsD = useData(loadMaps);
   const done = progress.done;
@@ -101,7 +101,9 @@ export default function Raid() {
 
   const loading = (!tasksD.data && tasksD.loading) || (!mapsD.data && mapsD.loading);
   const error = tasksD.error || mapsD.error;
-  const ready = !!tasksD.data && !!mapsD.data && !!map;
+  // Карта не выбрана — ждём подсчёта квестов, чтобы страница не перескакивала с карты на карту
+  const settled = cur.chosen || !!progress.loadError || !!open.error || (!progress.loading && !!openIds);
+  const ready = !!tasksD.data && !!mapsD.data && !!map && settled;
   // Без прогресса план вышел бы как для новичка: оставляем только то, что от него не зависит
   const plan = !progress.loadError;
   // Куда идти, если здесь пусто: карта с наибольшим числом открытых квестов
@@ -113,9 +115,9 @@ export default function Raid() {
       <PageHeader route="raid" sub="План на одну карту: что взять и что сделать." />
 
       <Tabs items={VIEWS} value="plan" label="Вид карты" />
-      <MapPicker className="rp-maps" maps={choices} selected={map} counts={counts} onPick={cur.pick} />
+      <MapPicker className="rp-maps" maps={choices} selected={settled ? map : ''} counts={counts} onPick={cur.pick} />
       {ready && !cur.chosen && (
-        <p className="ux-raid-hint">Карта ещё не выбрана, поэтому показана первая по алфавиту. Нажмите нужную на ленте: число у карты — открытые квесты на ней.</p>
+        <p className="ux-raid-hint">{counts?.[map] ? 'Показана карта, где у вас больше всего открытых квестов. Другую выберите на ленте: число — квесты на ней.' : 'Карта ещё не выбрана. Нажмите нужную на ленте: число — открытые квесты на ней.'}</p>
       )}
       {ready && fromLogs && <p className="ux-raid-hint">«{map}» — карта вашего последнего рейда по логам игры.</p>}
 

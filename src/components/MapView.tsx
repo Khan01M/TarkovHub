@@ -8,6 +8,7 @@ import type { LootPoint } from '../loot';
 import { LOOT_CATS } from '../lootCat';
 import type { Poi } from '../mapLayers';
 import { POI_META } from '../mapLayers';
+import { placeLabels } from '../mapLabels';
 import { useModalHistory } from '../modalHistory';
 import { floorOf, floorList, floorDef, floorsOf, mapKey } from '../mapFloors';
 import { IMAGES, dropLayers, fetchSvg, imageRect, projector, type MapImage, type Tiles } from '../mapImages';
@@ -247,15 +248,22 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
   // Размер меток постоянен на экране (компенсируем масштаб): от ширины карты; у очень узкой и высокой (Ледокол) — от высоты, иначе метки не разглядеть
   const u = ((full.h > full.w * 2 ? full.h : full.w) / 800) * k;
 
-  // Плитки: нужна экранная плотность (пикселей на единицу карты) — следим за размером <svg>
+  // Экранная плотность (пикселей на единицу карты) нужна плиткам и подписям — следим за размером <svg>
   const [box, setBox] = useState({ w: 800, h: 600 });
   useEffect(() => {
     const el = svgRef.current;
-    if (!el || !cfg?.tiles || typeof ResizeObserver === 'undefined') return;
+    if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => { const r = el.getBoundingClientRect(); if (r.width && r.height) setBox({ w: r.width, h: r.height }); });
     ro.observe(el);
     return () => ro.disconnect();
   }, [cfg, fs]);
+  // Подписи выходов и меток (переход на Терминал важнее — первым) расставляем без наложений под текущий масштаб
+  // Подпись — 12 px на экране: на телефоне и на высоких картах (Улицы) схема сжата, и вместе со значками текст стал бы нечитаемым
+  const lu = Math.min(2.5 * u, Math.max(u, 1 / Math.max(1e-6, Math.min(box.w / vb.w, box.h / vb.h))));
+  const labels = placeLabels([
+    ...marks.map((m) => { const [x, y] = project(m.x, m.z); return { x, y, text: m.label }; }),
+    ...extracts.map((e: any) => { const [x, y] = project(e.position.x, e.position.z); return { x, y, text: String(e.name) }; }),
+  ], lu, vb, marks.length);
   const tileLayers = useMemo(() => {
     const t = cfg?.tiles;
     if (!t) return [];
@@ -361,10 +369,12 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
         {spawns.map((s: any, i: number) => { const [x, y] = project(s.position.x, s.position.z); return <circle key={'s' + i} cx={x} cy={y} r={3 * u} fill="#bbb" opacity={0.75} />; })}
         {extracts.map((e: any, i: number) => {
           const [x, y] = project(e.position.x, e.position.z);
+          const at = labels[marks.length + i];
           return (
             <g key={'e' + i}>
               <circle cx={x} cy={y} r={6 * u} fill={FACTION_COLOR[e.faction] || '#ccc'} stroke="#0f1110" strokeWidth={2 * u} />
-              <text x={x + 9 * u} y={y + 4 * u} className="map-label" style={{ fontSize: 12 * u, strokeWidth: 3 * u }}>{e.name}</text>
+              <title>{e.name}</title>
+              {at && <text x={at.x} y={at.y} textAnchor={at.anchor} className="map-label" style={{ fontSize: 12 * lu, strokeWidth: 3 * lu }}>{e.name}</text>}
             </g>
           );
         })}
@@ -375,7 +385,7 @@ export default function MapView({ map, track, show, quests = [], selected, onSel
             <g key={'m' + i} className="map-mark">
               {m.outline && m.outline.length > 2 && <polygon points={m.outline.map(([ox, oz]) => project(ox, oz).join(',')).join(' ')} strokeWidth={2 * u} />}
               <path d={`M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`} strokeWidth={2 * u} />
-              <text x={x + 12 * u} y={y + 4 * u} className="map-label" style={{ fontSize: 13 * u, strokeWidth: 3 * u, fontWeight: 700 }}>{m.label}</text>
+              <text x={labels[i]?.x} y={labels[i]?.y} textAnchor={labels[i]?.anchor} className="map-label" style={{ fontSize: 12 * lu, strokeWidth: 3 * lu, fontWeight: 700 }}>{m.label}</text>
             </g>
           );
         })}

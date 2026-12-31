@@ -17,11 +17,13 @@ type Props = {
 export default function MapPicker({ maps, selected, counts, onPick, className, label = 'Карта рейда' }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   // Число карт в ключе: список может загрузиться позже, чем известна выбранная
-  useChipInView(ref, `${selected}|${maps.length}`);
+  useChipInView(ref, `${selected}|${maps.length}|${!!counts}`);
   if (!maps.length) return null;
+  // Карты без квестов — в конец ленты, порядок остальных не меняем
+  const order = counts ? [...maps].sort((a, b) => Number(!counts[a]) - Number(!counts[b])) : maps;
   return (
     <div className={className ? `chips ${className}` : 'chips'} ref={ref} role="group" aria-label={label}>
-      {maps.map((m) => (
+      {order.map((m) => (
         <button key={m} type="button" className={m === selected ? 'chip on' : 'chip'} aria-pressed={m === selected} onClick={() => onPick(m)}>
           {m}{counts?.[m] !== undefined && <> <b>{counts[m]}</b></>}
         </button>
